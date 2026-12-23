@@ -127,4 +127,23 @@ Shared easing and timing tokens; experiments may define their own inside the can
 
 - `thumb.webp` 1200×750 poster (also the no-WebGL fallback).
 - Optional `thumb.webm` hover loop (≤ 4 s, ≤ 600 KB).
-- `meta.json`: `{ "title", "hook" (≤ 80 chars), "tags": [], "date" }` — the gallery reads this.
+- `meta.json` (shape already in M0: `slug`, `title`, `summary`, `tags`, `date`, `status`). Design rule: `summary` is the card's one-line theory hook, **≤ 80 characters**; tags lowercase (`tsl`, `webgpu`, `gsap`, `shader` …), max 4 on a card.
+
+## 8. Corrections to the M0 scaffold (PR #1, `claude/m0-scaffold`)
+
+M0's `src/lab/lab.css`, `chrome.js` and `src/gallery.css` are already close. These are the deltas, smallest first; the Lead decides what lands in M0 and what waits.
+
+| Where | M0 now | Change to | Why |
+|---|---|---|---|
+| tokens | `--bg #0b0c10`, `--surface #15171e`, `--line`, `--muted #9aa0b0`, `--accent #7cf3c8` | §1 values and names (`--border`, `--text-muted`; add `--surface-2`, `--border-strong`, `--warm`, `--cool`, `--danger`) | one source of truth; M0 values are within 1–2 steps, so this is a rename plus additions, not a visual change |
+| `.card a:hover` | `border-color: var(--accent)`, `translateY(-2px)` | `--border-strong` border, `--surface-2` bg, thumbnail `scale(1.03)`, no lift; 200 ms `cubic-bezier(0.2,0,0,1)` | accent reserved for focus/links, so focus and hover stay distinguishable |
+| card text | h2 18 px, margins 16/20 | `--fs-h3` 20/26 px, body padding 16 px; summary one line with ellipsis | §2 scale, §4 card |
+| tags | mono 12 px, outlined, all `--muted` | `--fs-tag` sans 12 px uppercase 0.04em, filled `--surface-2`, colour by family | scannable by colour; mono reads as code |
+| `.card-thumb` | CSS gradient placeholder | keep as the fallback when `thumb.webp` is missing | — |
+| `.lab-bar` | gradient bg, padding 12/20, no auto-hide | 56 px, `rgba(20,23,28,0.8)` + blur 12 px; auto-hide after 2500 ms (§5) — **auto-hide can wait until after M1** | legibility over bright canvases |
+| `.lab-title` | `<h1>` 16 px in bar | keep (fine) | — |
+| Theory drawer | floating card, `hidden` toggle, no animation, no focus trap | full-height right drawer, slide 320 ms open / 240 ms close, scrim, `T` key, `role="dialog"` + focus trap and return | keyboard and screen-reader users; matches §5 |
+| `.lab-note` text | "Reduced motion is on: animation is slowed or paused." | add the "[Play full version]" opt-in link (sessionStorage, this page only) | user choice |
+| pause control | missing | add 40×40 bottom-right button, `P` key | WCAG 2.2.2 for continuous motion |
+| `showNoGL` | centred text only | add the experiment's `thumb.webp` as a still behind the message plus the `--danger` 4 px left-border banner | page is never empty |
+| gallery max-width | 1120 px | 1440 px, side padding 16/24/32 | wider grid for 4 columns at ≥ 1280 |

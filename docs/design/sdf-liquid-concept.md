@@ -1,4 +1,4 @@
-# Concept: SDF liquid sculpture
+# Concept: SDF liquid sculpture (`sdf-liquid`)
 
 Source idea: Researcher shortlist #1 (ranked top). Shared chrome, palette and tokens: [lab-visual-language.md](lab-visual-language.md).
 
@@ -17,7 +17,17 @@ The pointer pulls the blend radius and the cluster, so the viewer feels the "liq
   - Key light direction normalize(-0.4, 0.8, 0.5), colour `#E8EAED`, intensity 1.0; Blinn-Phong spec exponent 64, strength 0.6.
   - Soft shadow k = 8, 24 steps max. AO: 5 samples along n, step 0.08, strength 0.6.
   - Tone: ACES filmic, exposure 1.0, output sRGB.
-- Raymarch budget: 80 steps max, hit epsilon 0.001 × t, far 12. Render scale 0.75× DPR (DPR capped at 2), bilinear upscale. Drop to 0.5× if frame time > 20 ms for 60 frames (lab rule).
+- Raymarch budget: hit epsilon 0.001 × t, far 12, early-out on the r 2.2 bounding sphere.
+- **Perf knob plan** (two uniforms, `uSteps`, `uRenderScale`; DPR capped at 2, bilinear upscale). The page starts at tier 1 and moves down a tier when the median frame time over 60 frames is > 20 ms. It moves up one tier only after 5 s at < 12 ms, and at most once per 10 s to avoid flapping.
+
+  | Tier | uSteps | uRenderScale (× DPR) | Soft-shadow steps | AO samples |
+  |---|---|---|---|---|
+  | 0 (high, desktop dGPU) | 96 | 0.75 | 24 | 5 |
+  | 1 (default) | 80 | 0.75 | 16 | 5 |
+  | 2 | 64 | 0.6 | 12 | 3 |
+  | 3 (floor) | 64 | 0.5 | 0 (off) | 3 |
+
+  Tier changes are instant (no tween): a resolution change mid-tween looks worse than a step. `?tier=N` forces a tier for QA.
 
 ## Storyboard (time-based loop, 24 s, seamless)
 
@@ -46,10 +56,10 @@ Key frames for QA/visual regression: t = 2 s (apart), 10 s (mid-melt), 13.5 s (l
 
 ## Interaction
 - **Pointer move** (over canvas): normalized x ∈ [-1, 1] → camera yaw ±12°; y → pitch ±6°. Pointer distance from centre (0 → 1) adds up to +0.25 to k ("closer to the edge = more liquid"). Cluster centre is pulled toward the pointer by up to 0.3 units.
-- **Pointer down / hold** (press ≥ 120 ms): k ramps toward 1.2 over 600 ms `power2.out` ("squeeze"); release returns in 900 ms `elastic.out(1, 0.5)`.
+- **Pointer down / hold** (press ≥ 120 ms): `squeeze` 0 → 1 over 600 ms `power2.out` (adds +0.3 to k); release returns `squeeze` to 0 over 900 ms `elastic.out(1, 0.5)`.
 - **Touch**: same as pointer; one-finger drag = pointer move; no pinch zoom (pass to page).
 - **Keys**: `←/→` yaw 6° per press (300 ms `power2.out`); `↑/↓` k ± 0.1; `Space`/`P` pause; `T` Theory drawer; `R` reset to t = 0.
-- **Theory sliders** (inside the drawer, live): k 0–1.5 (step 0.01), steps 16–128, render scale 0.5–1.0, toggle "show step count" heatmap (steps 0 → max mapped `#14171C` → `#FFB86B`). Sliders pause the timeline while dragged and resume on release.
+- **Theory sliders** (inside the drawer, live): k 0–1.5 (step 0.01, default follows timeline), steps 16–96 (step 8; below 48 the holes and banding are the lesson), render scale 0.5–0.75 (step 0.05), toggle "show step count" heatmap (steps 0 → max mapped `#14171C` → `#FFB86B`). Sliders pause the timeline while dragged and resume on release.
 
 ## prefers-reduced-motion
 - No autoplay loop. Scene renders the **"Hold liquid" frame (t = 13.5 s)** as a still, with camera orbit disabled.
@@ -61,6 +71,23 @@ Key frames for QA/visual regression: t = 2 s (apart), 10 s (mid-melt), 13.5 s (l
 - Show `thumb.webp` (still from t = 13.5 s, 2400×1500 source, displayed `object-fit: cover`) in place of the canvas, plus the lab's standard banner.
 - Theory drawer fully works; its diagrams fall back to static SVGs: (1) sphere-tracing steps along a ray, (2) min vs smin curve plot with k = 0.1/0.5/1.0.
 - If the shader compiles but runs slowly (< 30 fps after the 0.5× fallback for 3 s), keep rendering at 0.5× and show a small note: "Running at reduced quality."
+
+## GSAP-drivable parameters (uniform contract)
+
+One plain object, tweened by GSAP and copied to TSL uniforms once per frame:
+
+| Param | Type | Range | Default (t = 0) | Notes |
+|---|---|---|---|---|
+| `k` | float | 0.0–1.5 | 0.10 | smin blend radius; timeline + pointer add-on, clamp result to 1.5 |
+| `sphere` | vec3 | each axis −2.0…2.0 | (−1.6, 0, 0) | |
+| `torus` | vec3 + `torusRotX` deg | — / 0–360 | (0, 0, 0) / 0 | |
+| `box` | vec3 + `boxRotY` deg | — / 0–360 | (1.6, 0, 0) / 0 | |
+| `pull` | vec2 | −0.3…0.3 | (0, 0) | cluster offset toward pointer |
+| `iriOffset` | float | 0–1 (wraps) | 0 | iridescence ramp phase |
+| `yaw`, `pitch` | deg | ±12 / ±6 | 0 | camera |
+| `squeeze` | float | 0–1 | 0 | pointer-hold, adds up to +0.3 to k |
+
+Final k in the shader = clamp(timeline k + pointer-edge term (0–0.25) + 0.3 × squeeze, 0, 1.5).
 
 ## Open questions
 - TSL on the WebGL 2 backend: confirm the 80-step `Loop` with `Break` compiles there (Researcher says yes; QA to verify).
