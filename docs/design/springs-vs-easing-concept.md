@@ -23,7 +23,7 @@ A third panel puts three integrators (explicit Euler, semi-implicit Euler, close
 
 ## Storyboard
 
-### A. Race (one run, triggered by `Run` or on first scroll into view)
+### A. Race (one run, triggered only by `Run`; decided by the Lead: no auto-run on scroll-in)
 | t (ms) | Ease lane | Spring lane | Plots |
 |---|---|---|---|
 | 0 | puck at x = 0 | puck at x = 0 | axes drawn, empty curves |
@@ -80,5 +80,4 @@ Not applicable: page uses no WebGL. If JS is disabled, show three static SVG fig
 5. Designer's cheat sheet: ζ/ω₀ ↔ GSAP-ish feel; settle ≈ 4/(ζω₀) for ζ < 1, ≈ 5.8/ω₀ at ζ = 1; "ζ 1, ω₀ 16.5 ≈ a 350 ms power3.out".
 
 ## Open questions
-- Reuse: the spring utility built here should become the lab's shared `spring()` helper (the SDF page's pointer smoothing uses ζ 1, ω₀ 16.5). Lead to decide where it lives.
-- Whether the race auto-runs on scroll-in (current spec) or waits for `Run`.
+- Reuse: the spring utility built here should become the lab's shared `spring()` helper (the SDF page's pointer smoothing uses ζ 1, ω₀ 16.5). Decided: `src/lab/spring.js`, written by the Lead with this ζ/ω₀ parameterisation.
