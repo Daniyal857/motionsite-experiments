@@ -44,6 +44,7 @@ export function mountChrome({ title }) {
 export function showNoGL(stage) {
   const box = document.createElement('div');
   box.className = 'lab-nogl';
+  box.dataset.labFallback = '';
   box.setAttribute('role', 'status');
   box.innerHTML = `
     <h2>This experiment needs WebGPU or WebGL 2</h2>
@@ -51,5 +52,4 @@ export function showNoGL(stage) {
     Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration enabled.
     The theory write-up is still available from the “Theory” button.</p>`;
   stage.append(box);
-  document.documentElement.dataset.labNogl = '1';
 }

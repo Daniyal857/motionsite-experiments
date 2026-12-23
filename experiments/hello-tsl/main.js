@@ -2,7 +2,7 @@ import { Scene, OrthographicCamera, Mesh, PlaneGeometry, MeshBasicNodeMaterial }
 import { Fn, uniform, uv, vec2, vec3, cos, sin, length, mix } from 'three/tsl';
 import gsap from 'gsap';
 import { flags, setReady } from '../../src/lab/hooks.js';
-import { createRenderer } from '../../src/lab/renderer.js';
+import { boot } from '../../src/lab/renderer.js';
 import { startLoop } from '../../src/lab/clock.js';
 import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
 import './style.css';
@@ -11,11 +11,8 @@ mountChrome({ title: 'Cosine palettes in TSL' });
 const stage = document.getElementById('stage');
 const caption = document.getElementById('caption');
 
-const created = await createRenderer(stage);
-if (!created) {
-  showNoGL(stage);
-  setReady('none');
-} else {
+const created = await boot(stage, showNoGL);
+if (created) {
   const { renderer, backend } = created;
 
   // --- uniforms -----------------------------------------------------------
@@ -48,7 +45,7 @@ if (!created) {
   intro.fromTo(caption, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power3.out' }, 0.3);
   const blend = gsap.to(uMix, { value: 1, duration: 2.4, ease: 'sine.inOut', yoyo: true, repeat: -1, paused: true });
 
-  startLoop(renderer, (time) => {
+  await startLoop(renderer, (time) => {
     if (flags.reducedMotion) {
       // Still frame: intro finished, palettes half-blended.
       intro.progress(1);
@@ -62,6 +59,5 @@ if (!created) {
     renderer.render(scene, camera);
   });
 
-  // Wait for the first frame to reach the screen before signalling ready.
-  requestAnimationFrame(() => setReady(backend));
+  setReady(backend);
 }

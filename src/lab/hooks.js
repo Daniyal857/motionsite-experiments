@@ -1,5 +1,6 @@
 // Deterministic test hooks shared by every experiment.
 //   ?webgl        force the WebGL 2 backend
+//   ?webgpu       require WebGPU: fail (data-lab-ready="error") instead of falling back
 //   ?nogl         pretend WebGL/WebGPU are unavailable (fallback message)
 //   ?freeze       fixed 1/60 s timestep + seeded randomness
 //   ?t=<seconds>  render the scene at that time, then hold (GSAP timelines seeked too)
@@ -17,6 +18,7 @@ const t = num('t');
 
 export const flags = {
   webgl: params.has('webgl'),
+  webgpu: params.has('webgpu'),
   nogl: params.has('nogl'),
   freeze: params.has('freeze') || t !== null,
   t,
@@ -39,22 +41,55 @@ function mulberry32(a) {
 export const random = flags.freeze ? mulberry32(flags.seed) : Math.random;
 
 let markReady;
-const ready = new Promise((r) => (markReady = r));
+const ready = new Promise((resolve, reject) => (markReady = { resolve, reject }));
+ready.catch(() => {}); // rejection is for test harnesses; never an unhandled rejection
 
 export const lab = {
+  /** Bumped whenever this contract changes (harness checks it). */
+  contract: 1,
+  /** Resolves with the backend once drawn (or 'none' for the fallback); rejects on init error. */
   ready,
-  backend: 'pending',
-  /** Advance n frames (fixed step when frozen) and resolve after they render. */
-  frame: async () => {},
-  /** Mean frames per second over the last ~60 frames. */
-  fps: () => 0,
+  backend: 'pending', // 'webgpu' | 'webgl2' | 'none'
+  backendReason: '',
+  reducedMotion: flags.reducedMotion,
   flags,
+  /** Errors seen: shader/validation errors, uncaught exceptions, rejections. */
+  errors: [],
+  /** Advance n frames (fixed step when frozen); resolves after they are presented. */
+  frame: async () => {},
+  /** Jump to time t (seconds) without reloading; resolves after the frame is presented. */
+  seek: async () => {},
+  /** Mean frames per second over the last ~60 frames (information only headless). */
+  fps: () => 0,
+  /** Renderer work counters: draw calls, triangles, geometries, textures… */
+  stats: () => ({}),
 };
 window.__lab = lab;
 
-export function setReady(backend) {
+addEventListener('error', (e) => lab.errors.push(`error: ${e.message}`));
+addEventListener('unhandledrejection', (e) => lab.errors.push(`unhandledrejection: ${e.reason?.message ?? e.reason}`));
+// three.js reports shader compile errors through console.error: mirror them.
+const consoleError = console.error.bind(console);
+console.error = (...args) => {
+  lab.errors.push(args.map(String).join(' ').slice(0, 2000));
+  consoleError(...args);
+};
+
+const root = document.documentElement;
+
+/** First frame drawn (backend 'webgpu' | 'webgl2'), or fallback shown (backend 'none'). */
+export function setReady(backend, reason = lab.backendReason) {
   lab.backend = backend;
-  document.documentElement.dataset.labBackend = backend;
-  document.documentElement.dataset.labReady = '1';
-  markReady(backend);
+  lab.backendReason = reason;
+  root.dataset.labBackend = backend;
+  root.dataset.labReady = backend === 'none' ? 'fallback' : '1';
+  markReady.resolve(backend);
+}
+
+/** Initialisation failed. */
+export function setError(message) {
+  lab.errors.push(message);
+  lab.backendReason = message;
+  root.dataset.labReady = 'error';
+  markReady.reject(new Error(message));
 }

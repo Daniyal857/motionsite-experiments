@@ -27,11 +27,16 @@ Create `experiments/<slug>/` with `index.html`, `main.js`, `meta.json` (title, s
 | Param | Effect |
 |-------|--------|
 | `?webgl` | force the WebGL 2 backend |
+| `?webgpu` | require WebGPU; fail (`data-lab-ready="error"`) instead of falling back |
 | `?nogl` | simulate no WebGL/WebGPU (graceful message) |
 | `?freeze` | fixed 1/60 s timestep, seeded randomness (`?seed=n`) |
 | `?t=2` | render at t = 2 s and hold; GSAP timelines are seeked from the same clock |
 | `?motion=reduce` | force the reduced-motion path |
 
-`window.__lab` exposes `ready` (Promise), `backend` (`webgpu` / `webgl2` / `none`), `frame(n)`, `fps()`; `<html data-lab-ready="1">` is set once the first frame is drawn.
+`window.__lab` (contract 1) exposes `ready` (Promise), `backend` (`webgpu` / `webgl2` / `none`), `backendReason`, `reducedMotion`, `errors[]` (shader/GPU errors, uncaught exceptions), `frame(n)`, `seek(t)`, `fps()`, `stats()` (draw calls, triangles, geometries, textures of the last frame).
+
+`<html data-lab-ready>` is `1` once the first frame is presented, `fallback` when the no-GL message is shown, `error` when initialisation failed. Under `?freeze` the pixel ratio is fixed to 1.
+
+The gallery manifest is the set of `experiments/*/meta.json` files (readable from Node with `fs`, so the test harness discovers experiments synchronously). An optional `qa` block (`times`, `maxDiffPixelRatio`, `skip` + `reason`) tunes per-experiment checks.
 
 Roadmap: [ROADMAP.md](ROADMAP.md)

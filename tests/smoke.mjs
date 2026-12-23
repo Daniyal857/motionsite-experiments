@@ -31,9 +31,17 @@ for (const { slug, path } of manifest) {
   await page.waitForTimeout(300);
   await page.screenshot({ path: `test-results/${slug}.png` });
 
+  const lab = await page.evaluate(() => ({ contract: __lab.contract, errors: __lab.errors, stats: __lab.stats() }));
+  check(lab.contract === 1 && lab.errors.length === 0, `${slug}: contract ${lab.contract}, __lab.errors ${JSON.stringify(lab.errors)}, stats ${JSON.stringify(lab.stats)}`);
+
   await page.goto(`${base}${path}?nogl`);
-  await page.waitForSelector('html[data-lab-ready="1"]', { state: 'attached', timeout: 60_000 });
-  check(await page.isVisible('.lab-nogl'), `${slug}: ?nogl shows fallback message`);
+  await page.waitForSelector('html[data-lab-ready="fallback"]', { state: 'attached', timeout: 60_000 });
+  check(await page.isVisible('[data-lab-fallback]'), `${slug}: ?nogl shows fallback message`);
+
+  await page.goto(`${base}${path}?webgpu`);
+  await page.waitForSelector('html[data-lab-ready="error"], html[data-lab-ready="1"]', { state: 'attached', timeout: 60_000 });
+  const r = await page.evaluate(() => [document.documentElement.dataset.labReady, __lab.backend, __lab.backendReason]);
+  check(r[0] === 'error' || r[1] === 'webgpu', `${slug}: ?webgpu never falls back silently (${r.join(', ')})`);
 }
 
 check(errors.length === 0, `no console errors${errors.length ? ':\n  ' + errors.join('\n  ') : ''}`);

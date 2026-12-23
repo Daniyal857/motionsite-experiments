@@ -2,7 +2,15 @@ import { flags, lab } from './hooks.js';
 
 // Drives an experiment's update(time, dt) + render() with the lab's rules:
 // real time normally, fixed 1/60 s steps under ?freeze, a single held frame under ?t.
-export function startLoop(renderer, step) {
+/**
+ * Starts the loop and resolves once the first frame has been presented and
+ * fonts are loaded (call setReady after it).
+ */
+export async function startLoop(renderer, experimentStep) {
+  const step = (t, dt) => {
+    renderer.info.reset();
+    experimentStep(t, dt);
+  };
   const FIXED = 1 / 60;
   let time = flags.t ?? 0;
   let last = performance.now();
@@ -35,6 +43,12 @@ export function startLoop(renderer, step) {
   if (flags.t !== null) {
     // Hold at t: render once, then only on demand via __lab.frame(n).
     step(time, 0);
+    await afterPresent();
+    lab.seek = async (t) => {
+      time = t;
+      step(time, 0);
+      await new Promise(requestAnimationFrame);
+    };
     lab.frame = async (n = 1) => {
       for (let i = 0; i < n; i++) {
         time += FIXED;
@@ -45,10 +59,21 @@ export function startLoop(renderer, step) {
     return;
   }
 
+  lab.seek = async (t) => {
+    time = t;
+    await lab.frame(1);
+  };
   lab.frame = (n = 1) =>
     new Promise((resolve) => {
       pending = Math.max(pending, n);
       waiters.push(resolve);
     });
   renderer.setAnimationLoop(tick);
+  await lab.frame(1);
+  await afterPresent();
+}
+
+async function afterPresent() {
+  await document.fonts.ready;
+  await new Promise(requestAnimationFrame);
 }
