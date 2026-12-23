@@ -1,0 +1,35 @@
+# Roadmap
+
+Status: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked
+
+## M0: scaffold, gallery, test harness, preview pipeline
+| Item | Owner | Status |
+|------|-------|--------|
+| Vite multi-page site; experiments auto-discovered from `experiments/<slug>/index.html` | Lead | 🟡 PR open |
+| Gallery index built from each experiment's `meta.json` | Lead | 🟡 PR open |
+| Shared lab kit (`src/lab/`): renderer (WebGPU → WebGL 2 → graceful message), clock, chrome (back link, Theory drawer, reduced-motion note) | Lead | 🟡 PR open |
+| Test hooks: `?webgl`, `?nogl`, `?freeze`, `?t=`, `?seed=`, `?motion=reduce`, `window.__lab` | Lead | 🟡 PR open |
+| Demo experiment `hello-tsl` (cosine palettes, TSL + GSAP) | Lead | 🟡 PR open |
+| Smoke test (`npm run smoke`) | Lead | 🟡 PR open |
+| Full Playwright harness: console/shader errors, visual regression, perf + bundle budget, a11y, CI | QA | 🟡 plan in progress |
+| Lab visual language (gallery + experiment chrome) | Designer | 🟡 in progress |
+| Vercel project linked to the repo, preview per branch | Owner → Lead | ⛔ owner must import the repo into Vercel |
+| Preview-check tool (Vercel API `readyState`) + Protection Bypass for Automation | Lead | ⬜ after import; secret needs the owner's OK |
+
+## M1: first experiment (TSL shader study + theory write-up)
+| Item | Owner | Status |
+|------|-------|--------|
+| Pick the experiment from the Researcher's top 3 | Lead | ⬜ |
+| Concept, storyboard, motion targets in numbers | Designer | ⬜ |
+| Build in `experiments/<slug>/` on its own branch/PR | Lead | ⬜ |
+| Theory write-up (README + Theory drawer) with references | Lead + Researcher | ⬜ |
+| QA pass: harness green, 60 fps target, reduced motion, `?nogl` | QA | ⬜ |
+
+## Backlog (experiment ideas)
+Filled from `docs/research/ideas-shortlist.md` (Researcher) and the Designer's concepts once delivered.
+
+## Quality bar (every experiment)
+- 60 fps on a mid-range laptop; JS budget 300 kB gzip per page.
+- `prefers-reduced-motion` path (still or slowed), works with WebGL off (graceful message, theory still readable).
+- Deterministic hooks (`?freeze`, `?t=`) so screenshots are reproducible.
+- A README with the theory, references, and hooks.

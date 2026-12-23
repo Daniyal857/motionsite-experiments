@@ -1,0 +1,7 @@
+.caption {
+  position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%);
+  margin: 0; padding: 8px 16px; border-radius: 999px;
+  font: 15px/1.4 var(--mono); color: var(--text);
+  background: rgb(11 12 16 / 0.6); backdrop-filter: blur(6px);
+  white-space: nowrap; visibility: hidden;
+}

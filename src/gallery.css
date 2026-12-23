@@ -1,0 +1,12 @@
+.gallery { max-width: 1120px; margin: 0 auto; padding: 64px 24px; }
+.gallery-head h1 { font-size: clamp(32px, 5vw, 56px); line-height: 1.05; margin: 0 0 12px; letter-spacing: -0.02em; }
+.gallery-head p { color: var(--muted); max-width: 60ch; margin: 0 0 40px; }
+.gallery-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.card a { display: block; height: 100%; color: inherit; text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: border-color 200ms ease, transform 200ms ease; }
+.card a:hover, .card a:focus-visible { border-color: var(--accent); transform: translateY(-2px); }
+.card-thumb { aspect-ratio: 16 / 10; background: radial-gradient(circle at 30% 30%, #7cf3c8, #3b6ef5 45%, #1a1030 80%) center / cover; }
+.card h2 { font-size: 18px; margin: 16px 20px 6px; }
+.card p { color: var(--muted); font-size: 14px; margin: 0 20px 12px; }
+.tags { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px 20px; margin: 0; }
+.tags li { font: 12px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
+@media (prefers-reduced-motion: reduce) { .card a { transition: none; } .card a:hover { transform: none; } }

@@ -1,0 +1,54 @@
+import { flags, lab } from './hooks.js';
+
+// Drives an experiment's update(time, dt) + render() with the lab's rules:
+// real time normally, fixed 1/60 s steps under ?freeze, a single held frame under ?t.
+export function startLoop(renderer, step) {
+  const FIXED = 1 / 60;
+  let time = flags.t ?? 0;
+  let last = performance.now();
+  const samples = [];
+  let pending = 0;
+  let waiters = [];
+
+  const tick = (now = performance.now()) => {
+    const realDt = Math.min((now - last) / 1000, 0.1);
+    samples.push(now - last);
+    if (samples.length > 60) samples.shift();
+    last = now;
+
+    const dt = flags.freeze ? FIXED : realDt;
+    time += dt;
+    step(time, dt);
+
+    if (pending > 0 && --pending === 0) {
+      waiters.forEach((w) => w());
+      waiters = [];
+    }
+  };
+
+  lab.fps = () => {
+    if (!samples.length) return 0;
+    const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
+    return mean > 0 ? 1000 / mean : 0;
+  };
+
+  if (flags.t !== null) {
+    // Hold at t: render once, then only on demand via __lab.frame(n).
+    step(time, 0);
+    lab.frame = async (n = 1) => {
+      for (let i = 0; i < n; i++) {
+        time += FIXED;
+        step(time, FIXED);
+      }
+      await new Promise(requestAnimationFrame);
+    };
+    return;
+  }
+
+  lab.frame = (n = 1) =>
+    new Promise((resolve) => {
+      pending = Math.max(pending, n);
+      waiters.push(resolve);
+    });
+  renderer.setAnimationLoop(tick);
+}
