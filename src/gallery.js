@@ -8,6 +8,13 @@ const metas = Object.values(import.meta.glob('/experiments/*/meta.json', { eager
 export const manifest = metas;
 window.__labManifest = metas.map((m) => ({ slug: m.slug, path: `/experiments/${m.slug}/` }));
 
+// Tag colour families (docs/design/lab-visual-language.md §4); max 4 tags per card.
+const FAMILY = {
+  gsap: 'motion', scroll: 'motion', animation: 'motion',
+  webgpu: 'gpu', tsl: 'gpu', wgsl: 'gpu', compute: 'gpu',
+  shader: 'theory', theory: 'theory', maths: 'theory', sdf: 'theory',
+};
+
 const grid = document.getElementById('grid');
 for (const m of metas) {
   const li = document.createElement('li');
@@ -15,16 +22,19 @@ for (const m of metas) {
   li.innerHTML = `
     <a href="/experiments/${m.slug}/">
       <div class="card-thumb" aria-hidden="true"></div>
-      <h2></h2>
-      <p></p>
-      <ul class="tags"></ul>
+      <div class="card-body">
+        <h2></h2>
+        <p></p>
+        <ul class="tags"></ul>
+      </div>
     </a>`;
   li.querySelector('h2').textContent = m.title;
   li.querySelector('p').textContent = m.summary;
   const tags = li.querySelector('.tags');
-  for (const t of m.tags) {
+  for (const t of m.tags.slice(0, 4)) {
     const tag = document.createElement('li');
     tag.textContent = t;
+    tag.dataset.family = FAMILY[t] ?? '';
     tags.append(tag);
   }
   // Thumbnail: a static poster if the experiment has one, else a generated gradient.

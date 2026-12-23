@@ -19,6 +19,10 @@ export async function startLoop(renderer, experimentStep) {
   let waiters = [];
 
   const tick = (now = performance.now()) => {
+    if (lab.paused && pending === 0) {
+      last = now;
+      return;
+    }
     const realDt = Math.min((now - last) / 1000, 0.1);
     samples.push(now - last);
     if (samples.length > 60) samples.shift();

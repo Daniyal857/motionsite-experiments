@@ -16,6 +16,9 @@ const num = (key) => {
 
 const t = num('t');
 
+/** sessionStorage key: the visitor opted into full motion on this page. */
+export const FULL_MOTION_KEY = `lab:full-motion:${location.pathname}`;
+
 export const flags = {
   webgl: params.has('webgl'),
   webgpu: params.has('webgpu'),
@@ -25,7 +28,7 @@ export const flags = {
   seed: num('seed') ?? 1,
   reducedMotion:
     params.get('motion') === 'reduce' ||
-    matchMedia('(prefers-reduced-motion: reduce)').matches,
+    (matchMedia('(prefers-reduced-motion: reduce)').matches && sessionStorage.getItem(FULL_MOTION_KEY) !== '1'),
 };
 
 // mulberry32: tiny seeded PRNG. Use lab.random() instead of Math.random().
@@ -52,6 +55,8 @@ export const lab = {
   backend: 'pending', // 'webgpu' | 'webgl2' | 'none'
   backendReason: '',
   reducedMotion: flags.reducedMotion,
+  /** Set by the pause button (P): the clock stops advancing and nothing is rendered. */
+  paused: false,
   flags,
   /** Errors seen: shader/validation errors, uncaught exceptions, rejections. */
   errors: [],
