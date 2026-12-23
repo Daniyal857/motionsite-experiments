@@ -42,17 +42,53 @@ for (const exp of experiments) {
       expect(s.errors.join('\n')).toContain('?webgpu');
     });
 
-    test('page basics: title, lang, one h1, theory drawer opens and closes', async ({ page, lab }) => {
+    test('page basics: title, lang, one h1, canvas hidden from assistive tech', async ({ page, lab }) => {
       await lab.open(exp.path, 'webgl&freeze&t=2');
       await expect(page).toHaveTitle(new RegExp(exp.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
       await expect(page.locator('html')).toHaveAttribute('lang', /.+/);
       await expect(page.locator('h1')).toHaveCount(1);
+      await expect(page.locator('canvas')).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    test('Theory dialog: opens by button and T, traps focus, Esc closes and returns focus', async ({ page, lab }) => {
+      await lab.open(exp.path, 'webgl&freeze&t=2');
       const btn = page.getByRole('button', { name: 'Theory' });
+      const dialog = page.getByRole('dialog');
+      await expect(btn).toHaveAttribute('aria-haspopup', 'dialog');
+
       await btn.click();
-      await expect(btn).toHaveAttribute('aria-expanded', 'true');
-      await expect(page.locator('#lab-theory')).toBeVisible();
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAttribute('aria-modal', 'true');
+      await expect(dialog).toHaveAccessibleName(/\S/);
+      // Focus starts inside and stays inside for a full Tab cycle in both directions.
+      for (const key of ['Tab', 'Shift+Tab']) {
+        for (let i = 0; i < 12; i++) {
+          await page.keyboard.press(key);
+          expect(await dialog.evaluate((d) => d.contains(document.activeElement)), `focus left the dialog on ${key} #${i + 1}`).toBe(true);
+        }
+      }
       await page.keyboard.press('Escape');
-      await expect(page.locator('#lab-theory')).toBeHidden();
+      await expect(dialog).toBeHidden();
+      await expect(btn).toBeFocused();
+
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press('t');
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    });
+
+    test('pause button: P toggles it, labelled, present only when running', async ({ page, lab }) => {
+      await lab.open(exp.path, 'webgl');
+      const pause = page.locator('.lab-pause');
+      await expect(pause).toBeVisible();
+      await expect(pause).toHaveAccessibleName(/pause|play/i);
+      const before = await pause.getAttribute('aria-label');
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press('p');
+      await expect(pause).not.toHaveAttribute('aria-label', before);
+      await page.keyboard.press('p');
+      await expect(pause).toHaveAttribute('aria-label', before);
     });
   });
 }

@@ -18,6 +18,8 @@ for (const exp of experiments) {
     expect(s.backend).toBe('none');
     expect(s.backendReason).toMatch(/no WebGL 2/);
     await expect(page.locator('[data-lab-fallback]')).toBeVisible();
+    await expect(page.locator('[data-lab-fallback] [role="status"]')).toBeVisible();
+    await expect(page.locator('.lab-pause')).toBeHidden();
     await expect(page.locator('canvas')).toHaveCount(0);
   });
 }

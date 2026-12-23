@@ -13,10 +13,12 @@ for (const exp of experiments) {
       const msg = page.locator('[data-lab-fallback]');
       await expect(msg).toBeVisible();
       await expect(msg).toHaveText(/\S{10,}/);
+      await expect(msg.getByRole('status')).toHaveText(/\S{10,}/);
       await expect(page.locator('canvas')).toHaveCount(0);
+      await expect(page.locator('.lab-pause'), 'no pause button without animation').toBeHidden();
       // The write-up must stay reachable without graphics.
       await page.getByRole('button', { name: 'Theory' }).click();
-      await expect(page.locator('#lab-theory')).toBeVisible();
+      await expect(page.getByRole('dialog')).toBeVisible();
     });
   });
 }
