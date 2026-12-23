@@ -17,7 +17,8 @@ Separate from the Rainy Forest project: its own repo, its own agent team (tag `m
 ```
 npm install
 npm run dev          # http://localhost:5173
-npm run build && npm run smoke   # headless smoke test (WebGL 2 fallback)
+npm run test:e2e                 # build + Playwright harness (see docs/qa/README.md)
+npm run size                     # JS bundle budget (after a build)
 ```
 
 ## Add an experiment
