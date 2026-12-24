@@ -26,7 +26,7 @@ html[data-lab-ready='fallback'] .lab-nogl.has-poster { place-items: start start;
 html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #EADFC8; background-size: cover; }
 /* Phone landscape / short viewports: a compact caption bottom-left, clear of Gus. */
 @media (max-height: 480px) and (orientation: landscape) {
-  .caption { left: 16px; bottom: 12px; transform: none; text-align: left; width: min(40ch, 45vw); }
+  .caption { left: 16px; bottom: 12px; transform: none; text-align: left; width: min(40ch, 45vw, 340px); }
   .caption h2 { font-size: 18px; line-height: 22px; }
   .caption p { font-size: 13px; line-height: 18px; }
 }
