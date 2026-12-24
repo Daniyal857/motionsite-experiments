@@ -27,6 +27,22 @@ for (const [name, viewport, min] of [['desktop', { width: 1280, height: 720 }, 2
   });
 }
 
+test('double-tapping Print keeps the drawing', async ({ page, lab }) => {
+  await lab.open(URL, 'webgl');
+  await page.waitForTimeout(4500); // the hello ticket has gone
+  await page.getByRole('button', { name: 'Draw a ticket' }).click();
+  const pad = await page.locator('.pad-area').boundingBox();
+  await page.mouse.click(pad.x + 100, pad.y + 100);
+  const print = await page.getByRole('button', { name: 'Print your drawing' }).boundingBox();
+  const at = [print.x + print.width / 2, print.y + print.height / 2];
+  await page.mouse.click(...at);
+  await page.mouse.click(...at); // the pad is gone: this one lands on the canvas
+  await page.waitForTimeout(100);
+  await page.mouse.click(...at);
+  await expect(live(page)).toHaveText(/Tikk says: (MINIMALIST|ONE LINE|LESS IS MORE)/);
+  await expect(page.locator('html')).toHaveClass(/tikk-showing/);
+});
+
 test('keyboard only: open, stamp, print; focus returns; Esc closes; P and T do nothing in the pad', async ({ page, lab }) => {
   await lab.open(URL, 'webgl');
   const draw = page.getByRole('button', { name: 'Draw a ticket' });

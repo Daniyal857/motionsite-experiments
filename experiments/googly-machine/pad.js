@@ -98,7 +98,7 @@ const icon = (d, extra = '') => `<svg viewBox="0 0 24 24" width="24" height="24"
 const PRINTER = icon('M5 9V4h14v5M5 17H3v-8h18v8h-2M7 13h10v8H7z');
 
 /** Builds the dialog. onPrint(marks, canvas) runs when Print is pressed. */
-export function createPad({ opener, onPrint, onToggle, canPrint, sound }) {
+export function createPad({ opener, onPrint, onToggle, onBusy, canPrint, sound }) {
   const root = document.createElement('div');
   root.className = 'pad-wrap';
   root.hidden = true;
@@ -211,7 +211,7 @@ export function createPad({ opener, onPrint, onToggle, canPrint, sound }) {
   root.addEventListener('pointerdown', (e) => e.target === root && close());
 
   const print = () => {
-    if (!canPrint()) return;
+    if (!canPrint()) return onBusy();
     cursor = null;
     stroke = null;
     paint();
