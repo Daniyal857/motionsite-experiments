@@ -1,5 +1,24 @@
 # Look sign-off: `pocket-planet` (Dibble)
 
+## Round 3: commit 51d2c11, 2026-12-24
+
+**Verdict: SIGNED OFF.** Dibble now reads as a mole at every framing, the phone layout is fine, and the no-GL banner is in place. Two optional nits below, no re-review. Shots: `r3-t6.webp`, `r3-thumb-300.webp`, `r3-zoom-delight-tumble-burrow-nogl-night.webp`, `r3-phone-dpr3-dpr1.webp`. 61 draw calls (the holiday props add 8); `__lab.errors` empty.
+
+| Item | Result |
+|---|---|
+| R2-1 face in the default view | **PASS**: in `r3-t6` he faces three-quarters toward screen-left. Snout, eye arcs, belly patch and both spade paws are visible, and the face is lit by the fill. At 300 px the pink snout and paws read (`r3-thumb-300`). |
+| R2-2 phone | **PASS**: the planet is round, the dial is visible lower right above the tag, and nothing is clipped (`r3-phone-dpr3-dpr1`, full iPhone 13 profile at DPR 3 and at DPR 1; inner viewport 390×664, canvas 390×664 in both). |
+| R2-3 no-GL banner | **PASS**: bottom-left, 24 px. |
+
+**Correction from me (R2-2 / B4):** the "vertical ellipse" in rounds 1 and 2 was **my montage's fault**, not the build's. The iPhone 13 profile's inner viewport is 390×664 (browser chrome included), and I resized the 1170×1992 screenshots into a 390×844 cell, which stretched them ×1.27 vertically. Sorry for the wild-goose chase. The layout changes made for it (planet 74vw at 36 %, dial visible, relayout on `visualViewport` resize) are improvements anyway.
+
+### Optional nits
+
+- **N1 tree vs Dibble:** in the tumble band (`?zoom`) the new holiday tree hides Dibble completely. Keep the tree ≥ **0.35** (great-circle distance) from his home and out of the camera-side arc between the camera and the burrow, e.g. on the far side of the burrow.
+- **N2 holiday layer** (Santa hat, tree, the "P.S. … happy holidays" line): on-style and charming, especially the hat sticking out of the burrow in protest. As with the snail, gate it behind a date check or flag so it comes down in January.
+
+---
+
 ## Round 2: commit ea61dd1, 2026-12-24
 
 **Verdict: NOT signed off yet, but close.** 7 of 10 round-1 items pass. Three remain:
