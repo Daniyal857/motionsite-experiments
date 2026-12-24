@@ -28,3 +28,8 @@ html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #05060C
   .tag p { display: none; }
 }
 .tag .ps { font-size: 13px; font-style: italic; color: #8A3A30; margin-top: -4px; }
+
+.kbd-zone { font-size: 14px; color: #2B2118; background: #F3E6CF; border: 1px solid #8A6A55; border-radius: 999px; padding: 4px 14px; opacity: 0; pointer-events: none; white-space: nowrap; }
+.kbd-zone:focus-within { opacity: 1; pointer-events: auto; }
+.kbd-zone select { font: inherit; color: inherit; background: #FFF8EC; border: 1px solid #8A6A55; border-radius: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

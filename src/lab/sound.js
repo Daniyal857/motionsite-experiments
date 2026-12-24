@@ -206,23 +206,31 @@ export function createSound({ voices, accent, guards = {} }) {
     return v;
   };
 
-  /** A continuous band of noise (wind, whoosh). Call every frame; it fades out by itself if the calls stop. */
-  S.loop = (name, { gain, f, q = 0.8 }) => {
+  /** A continuous sound: a band of noise (wind, whoosh), or a soft sine with `tone`. Call every frame; it fades out by itself if the calls stop. */
+  S.loop = (name, { gain, f, q = 0.8, tone = false }) => {
     if (!usable()) return;
     let L = loops[name];
     if (!L) {
       if (gain < 0.01) return;
-      const src = ctx.createBufferSource();
-      src.buffer = noiseBuffer(ctx);
-      src.loop = true;
-      const b = ctx.createBiquadFilter();
-      b.type = 'bandpass';
-      b.Q.value = q;
-      b.frequency.value = f;
       const g = ctx.createGain();
       g.gain.value = 0;
-      src.connect(b).connect(g).connect(master);
-      src.start();
+      g.connect(master);
+      let b; // whatever carries the frequency
+      if (tone) {
+        b = ctx.createOscillator();
+        b.connect(g);
+        b.start();
+      } else {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer(ctx);
+        src.loop = true;
+        b = ctx.createBiquadFilter();
+        b.type = 'bandpass';
+        b.Q.value = q;
+        src.connect(b).connect(g);
+        src.start();
+      }
+      b.frequency.value = f;
       L = loops[name] = { b, g };
     }
     const now = ctx.currentTime;
@@ -230,7 +238,7 @@ export function createSound({ voices, accent, guards = {} }) {
     L.g.gain.cancelScheduledValues(now);
     L.g.gain.setTargetAtTime(gain * UNIT, now, 0.12);
     L.g.gain.setTargetAtTime(0, now + 0.3, 0.1);
-    if (gain > 0.03) meter(0.15);
+    if (gain > 0.03 && !tone) meter(0.15);
   };
 
   /** Test hook: render a voice offline and report its peak and length. */

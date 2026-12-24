@@ -49,17 +49,18 @@ export const LIGHT = {
 /**
  * Clay material.
  * opts: { w, terminator, jitter, boil (bool), haze (planet aerial haze), emissive (node), glossy,
+ *         base (colour node instead of hex: the ground's latitude zones),
  *         fill (camera-relative warm face fill, Dibble only, so his front never reads olive) }
  */
 export function clay(hex, opts = {}) {
-  const { w = 0.4, terminator = 0.45, sat = 1.35, jitter = 0.004, freq = 3, boil = false, haze = 0, glossy = false, fill = false } = opts;
+  const { w = 0.4, terminator = 0.45, sat = 1.35, jitter = 0.004, freq = 3, boil = false, haze = 0, glossy = false, fill = false, base: baseNode = null } = opts;
   const m = new MeshBasicNodeMaterial();
   if (jitter > 0) {
     const seed = boil ? LIGHT.boil.mul(13.7) : float(0);
     const n = mx_noise_float(positionLocal.mul(freq).add(seed));
     m.positionNode = positionLocal.add(normalLocal.mul(n.mul(jitter)));
   }
-  const base = color(hex);
+  const base = baseNode ?? color(hex);
   m.colorNode = Fn(() => {
     const N = normalize(normalWorld);
     const V = normalize(cameraPosition.sub(positionWorld));

@@ -2,9 +2,9 @@ import { flags } from '../../src/lab/hooks.js';
 // Dibble's planet: geometry from primitives (docs/design/pocket-planet-concept.md).
 import {
   Group, Mesh, IcosahedronGeometry, SphereGeometry, CapsuleGeometry, CylinderGeometry, ConeGeometry, TorusGeometry, CircleGeometry,
-  BoxGeometry, Sprite, SpriteNodeMaterial, AdditiveBlending, Vector3, Quaternion, Matrix4, MeshBasicNodeMaterial, InstancedMesh, Object3D,
+  BoxGeometry, Sprite, SpriteNodeMaterial, AdditiveBlending, Vector3, Quaternion, Matrix4, MeshBasicNodeMaterial, InstancedMesh, Object3D, DoubleSide,
 } from 'three/webgpu';
-import { uv, length, exp, color, float, uniform, smoothstep } from 'three/tsl';
+import { uv, length, exp, color, float, uniform, smoothstep, mix, normalize, positionLocal, mx_noise_float } from 'three/tsl';
 import { clay, atmosphere, sky, PALETTE, LIGHT } from './clay.js';
 
 export const R = 1;
@@ -47,7 +47,14 @@ export function buildWorld(rand, time, starBoost) {
   planet.name = 'planet';
   root.add(planet);
 
-  const ground = new Mesh(new IcosahedronGeometry(R, 12), clay(PALETTE.planet, { w: 0.3, terminator: 0.45, sat: 1.5, jitter: 0.014, freq: 2.5, haze: 0.65 }));
+  // Latitude zones (they decide what grows): meadow, a lighter middle band, and white frost caps.
+  const lat = normalize(positionLocal).y.abs().add(mx_noise_float(positionLocal.mul(5)).mul(0.03));
+  const zones = mix(
+    mix(color(PALETTE.planet), color('#9CC284'), smoothstep(0.37, 0.47, lat)),
+    color('#DCEBEF'),
+    smoothstep(0.86, 0.88, lat),
+  );
+  const ground = new Mesh(new IcosahedronGeometry(R, 12), clay(PALETTE.planet, { base: zones, w: 0.3, terminator: 0.45, sat: 1.5, jitter: 0.014, freq: 2.5, haze: 0.65 }));
   ground.name = 'ground';
   planet.add(ground);
 
@@ -291,7 +298,20 @@ function buildDibble() {
   shadow.position.y = 0.003;
   root.add(shadow);
 
-  return { root, lean, body, snout, paws, feet, chain, shadow, shadowAlpha, scarf };
+  // Leaf-cup for watering, held in front in both paws.
+  const cup = new Group();
+  cup.position.set(0, 0.15, 0.17);
+  const bowl = new Mesh(new SphereGeometry(0.045, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), clay('#7FA86E', { boil: true, fill: true }));
+  bowl.scale.y = 0.7;
+  bowl.material.side = DoubleSide;
+  const water = new Mesh(new CircleGeometry(0.041, 18), new MeshBasicNodeMaterial({ color: '#8FC7D0' }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = -0.006;
+  cup.add(bowl, water);
+  cup.visible = false;
+  body.add(cup);
+
+  return { root, lean, body, snout, paws, feet, chain, shadow, shadowAlpha, scarf, cup };
 }
 
 export function buildSprout() {

@@ -1,4 +1,4 @@
-import { Scene, PerspectiveCamera, Vector2, Vector3, Quaternion, Raycaster, Sphere, Mesh, TorusGeometry, MeshBasicNodeMaterial } from 'three/webgpu';
+import { InstancedMesh, SphereGeometry, Matrix4, Scene, PerspectiveCamera, Vector2, Vector3, Quaternion, Raycaster, Sphere, Mesh, TorusGeometry, MeshBasicNodeMaterial } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import gsap from 'gsap';
 import { flags, lab, makeRandom, setReady } from '../../src/lab/hooks.js';
@@ -10,6 +10,7 @@ import { voices, guards } from './sound.js';
 import { Spring } from '../../src/lab/spring.js';
 import { buildWorld, buildSprout, placeOnPlanet, tangentQuat, R, LIGHT, deg } from './world.js';
 import { PALETTE } from './clay.js';
+import { buildGarden, SPECIES, speciesAt, OPEN, GLOW, MAX, HEIGHT } from './garden.js';
 import plainPosterUrl from './thumb.webp';
 import holidayPosterUrl from './thumb-holiday.webp';
 import './style.css';
@@ -74,12 +75,21 @@ if (created) {
   const pressRing = new Mesh(new TorusGeometry(0.045, 0.006, 8, 32), new MeshBasicNodeMaterial({ color: PALETTE.glow, transparent: true, opacity: 0.8 }));
   pressRing.visible = false;
   planet.add(pressRing);
-  const sproutPool = Array.from({ length: 8 }, () => {
-    const s = buildSprout();
-    s.root.visible = false;
-    planet.add(s.root);
-    return s;
+  const garden = buildGarden(planet);
+  // Watering: a blue ring per waiting plant, five droplets.
+  const waterMat = new MeshBasicNodeMaterial({ color: '#8FC7D0', transparent: true, opacity: 0.75 });
+  const waterRings = Array.from({ length: 3 }, () => {
+    const m = new Mesh(new TorusGeometry(0.075, 0.007, 8, 32), waterMat);
+    m.visible = false;
+    planet.add(m);
+    return m;
   });
+  const droplets = new InstancedMesh(new SphereGeometry(0.012, 8, 6), new MeshBasicNodeMaterial({ color: '#BFE3E8' }), 5);
+  droplets.frustumCulled = false;
+  droplets.visible = false;
+  planet.add(droplets);
+  const live = document.getElementById('live');
+  const say = (msg) => (live.textContent = msg);
   // Moons are holiday baubles this season (red, gold, mint, plum); otherwise the plucked sprout itself.
   const moonPool = ['#C8323C', '#E9B44C', '#7FD3B0', '#8E5BA8'].map((hex) => {
     const root = flags.holiday ? W.bauble(hex) : buildSprout().root;
@@ -132,6 +142,8 @@ if (created) {
       nextTend: 8,
       tendIdx: 0,
       introPlanted: reduced,
+      waterQ: [], // plant ids waiting for Dibble, max 3
+      selfWater: false,
     };
   }
   let st = initState();
@@ -170,12 +182,69 @@ if (created) {
   const night = () => Math.min(1, Math.max(0, (st.dial.spring.value - 2.2) / 1.0));
 
   function addSprout(u, t, instant = false) {
-    const live = st.sprouts.length;
-    if (live >= 7) return false;
-    st.sprouts.push({ id: ++st.sproutId, u: u.clone(), born: t, grow: new Spring({ zeta: 0.4, omega: 10, value: instant ? 1 : 0 }), bendF: new Spring({ zeta: 0.5, omega: 12 }), bendR: new Spring({ zeta: 0.5, omega: 12 }) });
-    st.sprouts.at(-1).grow.target = 1;
+    // A full garden: the oldest plant wilts back into the soil to make room.
+    const alive = st.sprouts.filter((s) => s.wiltAt === null);
+    if (alive.length >= MAX) {
+      alive[0].wiltAt = t;
+      st.waterQ = st.waterQ.filter((id) => id !== alive[0].id);
+      sound.play('wilt', { t, x: panOf(alive[0].u) });
+    }
+    const species = speciesAt(u);
+    const sky = Math.round(st.dial.spring.value);
+    const soft = (zeta, omega, value) => new Spring({ zeta: reduced ? 1 : zeta, omega: reduced ? 20 : omega, value });
+    const p = {
+      id: ++st.sproutId,
+      u: u.clone(),
+      species,
+      stage: 1,
+      stageAt: t,
+      born: t,
+      wiltAt: null,
+      wiggleAt: -9,
+      sky,
+      skyAt: Infinity,
+      grow: soft(0.4, 10, instant ? 1 : 0),
+      pop: soft(0.4, 10, 1),
+      drink: soft(0.35, 14, 1),
+      open: soft(0.7, 6, OPEN[species][sky]),
+      glow: soft(0.9, 6, GLOW[sky]),
+      bendF: new Spring({ zeta: 0.5, omega: 12 }),
+      bendR: new Spring({ zeta: 0.5, omega: 12 }),
+      // A happy two-swing wiggle when a full-grown plant is watered.
+      wiggle(now) {
+        const e = (now - p.wiggleAt) / 0.7;
+        return e > 0 && e < 1 ? Math.sin(e * Math.PI * 4) * 0.05 * (1 - e) : 0;
+      },
+    };
+    p.grow.target = p.pop.target = p.drink.target = 1;
+    st.sprouts.push(p);
     if (!instant) sound.play('grow', { t, x: panOf(u) });
     return true;
+  }
+
+  function stageUp(p, t) {
+    if (p.stage >= 3) return false;
+    p.stage++;
+    p.stageAt = t;
+    p.pop.value = reduced ? 0.85 : 0.5;
+    sound.play('grow', { t, stage: p.stage, x: panOf(p.u) });
+    return true;
+  }
+  function waterPlant(id) {
+    const p = st.sprouts.find((s) => s.id === id && s.wiltAt === null);
+    if (!p) return false;
+    st.lastInteract = st.t;
+    if (st.waterQ.includes(id) || st.waterQ.length >= 3) return false;
+    st.waterQ.push(id);
+    sound.play('click', { t: st.t, x: panOf(p.u), gain: 0.6 });
+    if (st.dib.mode === 'walk' && st.dib.tending) setMode('idle'); // drops his chores
+    return true;
+  }
+  /** Sun direction for a dial value (pure, so the simulation can use it too). */
+  function sunAt(v, out) {
+    const i0 = Math.max(0, Math.min(3, Math.floor(v)));
+    const e = (ELEV[i0] + (ELEV[i0 + 1] - ELEV[i0]) * (v - i0)) * deg;
+    return out.set(-Math.cos(e) * 0.8, Math.sin(e), Math.cos(e) * 0.6).normalize();
   }
 
   function setMode(mode) {
@@ -189,6 +258,8 @@ if (created) {
     st.dib.target = u.clone();
     st.dib.stop = stop;
     st.dib.then = then;
+    st.dib.tending = false;
+    st.dib.toWater = false;
     setMode('walk');
   }
 
@@ -283,7 +354,7 @@ if (created) {
         dib.tumbleStart = t;
         sound.play('whoop', { t, x: panOf(dib.u) });
       }
-      if (dib.mode === 'walk' || dib.mode === 'sit' || dib.mode === 'sleep') setMode('idle');
+      if (dib.mode === 'walk' || dib.mode === 'water' || dib.mode === 'sit' || dib.mode === 'sleep') setMode('idle');
     } else if (dib.mode === 'walk' && dib.target) {
       const a = angle(dib.u, dib.target);
       if (a <= dib.stop) {
@@ -296,6 +367,34 @@ if (created) {
         const dir = dib.target.clone().addScaledVector(dib.u, -dib.target.dot(dib.u)).normalize();
         dib.fwd.lerp(dir, 1 - Math.exp(-8 * DT)).normalize();
         moveAlong(dib, dib.fwd, 0.35 * (st.dial.target === 1 ? 1.15 : st.dial.target === 2 ? 0.85 : 1) * DT);
+      }
+    } else if (dib.mode === 'water') {
+      const e = t - dib.modeT0;
+      const p = st.sprouts.find((s) => s.id === dib.watering);
+      if (!dib.poured && e >= 0.2) (dib.poured = true), sound.play('pour', { t, x: panOf(dib.u) });
+      if (e >= 0.65) {
+        st.waterQ = st.waterQ.filter((id) => id !== dib.watering);
+        if (p && p.wiltAt === null) {
+          sound.play('glup', { t, x: panOf(p.u) });
+          if (!reduced) p.drink.velocity -= 3;
+          if (!stageUp(p, t)) p.wiggleAt = reduced ? -9 : t;
+          say(`Watered the ${SPECIES[p.species].name}${p.stage === 2 ? "; it's budding" : p.stage === 3 ? "; it's in bloom" : ''}.`);
+        }
+        setMode('pat');
+      }
+    } else if (dib.mode === 'sit' && st.waterQ.length) {
+      setMode('idle'); // up he gets: something is thirsty
+    } else if (dib.mode === 'idle' && st.waterQ.length) {
+      const p = st.sprouts.find((s) => s.id === st.waterQ[0] && s.wiltAt === null);
+      if (!p) st.waterQ.shift();
+      else {
+        walkTo(p.u, 0.17, () => {
+          dib.watering = p.id;
+          dib.poured = false;
+          dib.fwd.copy(p.u).addScaledVector(dib.u, -p.u.dot(dib.u)).normalize();
+          setMode('water');
+        });
+        dib.toWater = true;
       }
     } else if (dib.mode === 'poke' && t - dib.modeT0 > 0.5) {
       setMode('pat');
@@ -314,10 +413,11 @@ if (created) {
       } else if (t > st.nextTend && st.sprouts.length) {
         st.nextTend = t + 6 + st.rnd() * 4;
         const s = st.sprouts[st.tendIdx++ % st.sprouts.length];
-        walkTo(s.u, 0.09, () => {
+        walkTo(s.u, 0.14, () => {
           setMode('pat');
           dib.job = null;
         });
+        dib.tending = true;
       }
     }
     if (dib.replantAt > 0 && t >= dib.replantAt && dib.mode === 'idle') {
@@ -368,9 +468,32 @@ if (created) {
     dib.squash.target = 1;
     dib.squash.step(DT);
 
-    // Sprouts: grow, and bend against the surface motion (inertia).
+    // Plants answer the sky in a ripple: the ones nearest the dial first, 40 ms apart.
+    const stop = Math.round(st.dial.spring.value);
+    if (stop !== (st.dialStop ?? stop)) {
+      sound.play('click', { t, x: 0.6 });
+      [...st.sprouts].sort((a, b) => panOf(b.u) - panOf(a.u)).forEach((s, i) => ((s.skyNext = stop), (s.skyAt = t + (reduced ? 0 : i * 0.04))));
+    }
+    st.dialStop = stop;
+    st.sprouts = st.sprouts.filter((s) => s.wiltAt === null || t < s.wiltAt + 0.95);
+    const sun = sunAt(st.dial.spring.value, new Vector3()).applyQuaternion(invQ);
+    const day = Math.max(0, 1 - Math.abs(st.dial.spring.value - 1)); // full at noon
+
+    // Plants: grow, bend against the surface motion (inertia), open, glow.
     for (const s of st.sprouts) {
       s.grow.step(DT);
+      s.pop.step(DT);
+      s.drink.step(DT);
+      if (t >= s.skyAt) (s.sky = s.skyNext), (s.skyAt = Infinity);
+      s.open.target = OPEN[s.species][s.sky];
+      s.glow.target = GLOW[s.sky];
+      s.open.step(DT);
+      s.glow.step(DT);
+      if (s.wiltAt === null && s.stage < 3 && t - s.stageAt >= 20) {
+        stageUp(s, t);
+        // The first plant to bud on its own: Dibble shows how watering works, once.
+        if (!st.selfWater && s.stage === 2) (st.selfWater = true), st.waterQ.length < 3 && st.waterQ.push(s.id);
+      }
       const sp = tmpV.copy(s.u).applyQuaternion(st.q);
       const sv = new Vector3().crossVectors(st.omega, sp).applyQuaternion(invQ);
       // Project onto the sprout's own tangent frame (the one placeOnPlanet gives it).
@@ -378,13 +501,16 @@ if (created) {
       if (sf.lengthSq() < 1e-6) sf.set(1, 0, 0).addScaledVector(s.u, -s.u.x);
       sf.normalize();
       const sr = new Vector3().crossVectors(s.u, sf);
-      s.bendF.target = Math.max(-0.6, Math.min(0.6, -sv.dot(sf) * 0.5));
-      s.bendR.target = Math.max(-0.6, Math.min(0.6, sv.dot(sr) * 0.5));
+      // Blooms lean up to 15° toward the noon sun.
+      const lean = s.stage === 3 && !reduced ? day * 0.19 : 0;
+      s.bendF.target = Math.max(-0.6, Math.min(0.6, -sv.dot(sf) * 0.5 + lean * sun.dot(sf)));
+      s.bendR.target = Math.max(-0.6, Math.min(0.6, sv.dot(sr) * 0.5 - lean * sun.dot(sr)));
       s.bendF.step(DT);
       s.bendR.step(DT);
     }
 
-    // Long-press pluck (450 ms).
+    // Long-press pluck (450 ms). The stretch starts at 150 ms, so ordinary taps stay quiet.
+    if (st.press && !st.press.stretch && t - st.press.t0 >= 0.15) st.press.stretch = sound.play('stretch', { t }) ?? true;
     if (st.press && t - st.press.t0 >= 0.45) pluck(st.press.id, st.press.dir);
 
     // Moons: gravity toward the planet centre plus a gentle settling toward r_target.
@@ -415,9 +541,6 @@ if (created) {
       st.dial.spring.step(DT);
     }
 
-    const stop = Math.round(st.dial.spring.value);
-    if (stop !== (st.dialStop ?? stop)) sound.play('click', { t, x: 0.6 });
-    st.dialStop = stop;
     if (dib.mode === 'sleep' && t >= (st.nextSnore ?? 0)) {
       st.nextSnore = t + 2.4;
       sound.play('snore', { t, x: panOf(dib.u) });
@@ -438,6 +561,7 @@ if (created) {
         modeT0: dib.modeT0,
         band: dib.band,
         shake: reduced ? 0 : I.shake,
+        cup: dib.mode === 'water' || (dib.mode === 'walk' && dib.toWater),
       };
     }
   }
@@ -453,15 +577,13 @@ if (created) {
 
   function plantAt(u) {
     st.lastInteract = st.t;
-    if (st.sprouts.length >= 7) {
-      // Won't overcrowd: tend the oldest instead.
-      const s = st.sprouts[0];
-      walkTo(s.u, 0.09, () => setMode('pat'));
-      return;
-    }
-    walkTo(u, 0.09, () => {
+    walkTo(u, 0.13, () => {
       setMode('poke');
-      st.dib.job = () => addSprout(u, st.t);
+      st.dib.job = () => {
+        addSprout(u, st.t);
+        const sp = SPECIES[speciesAt(u)];
+        say(`Planted a ${sp.name} ${sp.where}.`);
+      };
     });
   }
 
@@ -472,6 +594,8 @@ if (created) {
     if (i < 0) return;
     const s = st.sprouts[i];
     st.sprouts.splice(i, 1);
+    st.waterQ = st.waterQ.filter((q) => q !== s.id);
+    say(`Plucked a ${SPECIES[s.species].name} into a moon.`);
     sound.play('pluck', { t: st.t, x: panOf(s.u) });
     // Launch from the sprout tip with 1.08 × circular speed along the flick (or a tangent).
     const n = s.u.clone().applyQuaternion(st.q);
@@ -502,6 +626,7 @@ if (created) {
   // --- per-frame -----------------------------------------------------------------------------------
   let simT = 0;
   let lastPose = null;
+  const dropM = new Matrix4();
   const par = { x: new Spring({ zeta: 1, omega: 7 }), y: new Spring({ zeta: 1, omega: 7 }) };
   const pointerNdc = new Vector2();
   function frame(time) {
@@ -545,16 +670,35 @@ if (created) {
     }
 
     // Sprouts and moons.
-    sproutPool.forEach((m, i) => {
-      const s = st.sprouts[i];
-      m.root.visible = !!s;
+    const beat = reduced ? 0.5 : 0.5 + 0.5 * Math.sin((2 * Math.PI * simT) / 1.6);
+    garden.draw(st.sprouts, simT, { pulse: beat, sway: reduced ? 0 : Math.sin((2 * Math.PI * simT) / 2.4), facing: tmpQ.copy(planet.quaternion).invert().multiply(camera.quaternion) });
+    // At night each species in bloom hums one quiet note, in time with its glow.
+    for (const k of Object.keys(SPECIES)) {
+      const glow = st.sprouts.reduce((a, s) => (s.species === k && s.stage === 3 && s.wiltAt === null ? Math.max(a, s.glow.value) : a), 0);
+      if (glow > 0.3) sound.loop(`hum-${k}`, { gain: 0.07 * glow * (0.6 + 0.4 * beat), f: SPECIES[k].hz, tone: true });
+    }
+    waterRings.forEach((m, i) => {
+      const s = st.sprouts.find((x) => x.id === st.waterQ[i]);
+      m.visible = !!s;
       if (!s) return;
-      placeOnPlanet(m.root, s.u, new Vector3(0, 0, 1), 0);
-      const g = Math.max(0.001, s.grow.value);
-      m.root.scale.setScalar(g);
-      m.links.forEach((l, k) => l.rotation.set(s.bendF.value * (0.2 + 0.1 * k), 0, s.bendR.value * (0.2 + 0.1 * k)));
-      m.leaves.forEach((l) => (l.visible = g > 0.7));
+      placeOnPlanet(m, s.u, UP, 0.012);
+      m.rotateX(Math.PI / 2);
+      m.scale.setScalar(reduced ? 1 : 1 + 0.08 * Math.sin(simT * 7));
     });
+    {
+      const target = st.dib.mode === 'water' && st.sprouts.find((s) => s.id === st.dib.watering);
+      const e = simT - st.dib.modeT0 - 0.2;
+      droplets.visible = !!target && e > 0 && e < 0.45;
+      if (droplets.visible) {
+        const from = st.dib.u.clone().lerp(target.u, 0.55).normalize();
+        for (let i = 0; i < 5; i++) {
+          const k = reduced ? 0.5 : Math.min(1, Math.max(0, (e - i * 0.05) / 0.24));
+          const at = from.clone().lerp(target.u, 0.4 + 0.12 * i).normalize();
+          droplets.setMatrixAt(i, dropM.makeTranslation(at.multiplyScalar(R + 0.24 * (1 - k * k) + 0.02)));
+        }
+        droplets.instanceMatrix.needsUpdate = true;
+      }
+    }
     moonPool.forEach((m, i) => {
       const mo = st.moons[i];
       m.root.visible = !!mo;
@@ -562,21 +706,20 @@ if (created) {
       m.root.position.copy(mo.pos);
       m.root.rotation.z += fdt * 0.6;
     });
-    if (st.press) {
+    if (st.press && simT - st.press.t0 < 0.15) pressRing.visible = false;
+    else if (st.press) {
       const s = st.sprouts.find((x) => x.id === st.press.id);
       if (s) {
         pressRing.visible = true;
         placeOnPlanet(pressRing, s.u, new Vector3(0, 0, 1), 0.01);
         pressRing.rotateX(Math.PI / 2);
-        pressRing.scale.setScalar(0.4 + 0.6 * Math.min(1, (simT - st.press.t0) / 0.45));
+        pressRing.scale.setScalar(0.4 + 0.6 * Math.min(1, (simT - st.press.t0 - 0.15) / 0.3) * 1.2);
       }
     }
 
     // Weather dial → sun, tints, glow, stars.
     const v = st.dial.spring.value;
-    const i0 = Math.max(0, Math.min(3, Math.floor(v)));
-    const e = (ELEV[i0] + (ELEV[i0 + 1] - ELEV[i0]) * (v - i0)) * deg;
-    LIGHT.sun.value.set(-Math.cos(e) * 0.8, Math.sin(e), Math.cos(e) * 0.6).normalize();
+    sunAt(v, LIGHT.sun.value);
     const n = night();
     LIGHT.night.value = n;
     LIGHT.sunIntensity.value = 2.2 * 0.8 * (1 - 0.75 * n);
@@ -632,9 +775,12 @@ if (created) {
     D.paws.forEach((p, k) => {
       const side = k === 0 ? -1 : 1;
       p.rotation.set(0, 0, running ? side * 45 * deg : 0);
-      if (mode === 'pat' || mode === 'burrow') p.rotation.x = (stroke * (k ? 1 : -1) * 25 - 10) * deg;
+      if (P.cup) p.rotation.x = -75 * deg;
+      else if (mode === 'pat' || mode === 'burrow') p.rotation.x = (stroke * (k ? 1 : -1) * 25 - 10) * deg;
       else p.rotation.x = 0;
     });
+    D.cup.visible = !!P.cup;
+    D.cup.rotation.x = mode === 'water' ? Math.min(1, Math.max(0, (pt - P.modeT0) / 0.25)) * 65 * deg : 0;
     // Snout: pokes (3 dips), sniff while burrowed, yawn when sitting, watch a launched moon.
     let snoutX = 0;
     let snoutY = 0;
@@ -680,6 +826,31 @@ if (created) {
     return out.normalize();
   };
   let down = null;
+  // The plant under a finger: at least 44 px across, centred halfway up, nearest wins.
+  const plantScreen = (s) => {
+    const p = planet.localToWorld(s.u.clone().multiplyScalar(R + HEIGHT * 0.5));
+    const facing = s.u.clone().applyQuaternion(planet.quaternion).dot(camera.position.clone().sub(p).normalize());
+    p.project(camera);
+    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight, front: facing > -0.05 };
+  };
+  const plantAtScreen = (x, y) => {
+    const reach = Math.max(22, (HEIGHT * 0.6 * innerHeight) / (2 * camDist * Math.tan(17.5 * deg)));
+    let best = null;
+    let d = reach;
+    for (const s of st.sprouts) {
+      if (s.wiltAt !== null) continue;
+      const p = plantScreen(s);
+      const e = Math.hypot(p.x - x, p.y - y);
+      if (p.front && e < d) (d = e), (best = s);
+    }
+    return best;
+  };
+  const dropPress = () => {
+    st.press?.stretch?.stop?.();
+    st.press = null;
+    pressRing.visible = false;
+  };
+  const lastXY = [0, 0];
   canvas.addEventListener('pointerdown', (e) => {
     setNdc(e);
     st.lastInteract = simT;
@@ -692,19 +863,25 @@ if (created) {
       return;
     }
     // Sprout? (long-press to pluck)
-    const sproutHit = sproutPool.findIndex((m) => m.root.visible && ray.intersectObject(m.root, true).length);
-    if (sproutHit >= 0 && st.sprouts[sproutHit]) {
-      st.press = { id: st.sprouts[sproutHit].id, t0: simT, dir: null };
-      down = { kind: 'press', x: e.clientX, y: e.clientY, stretch: sound.play('stretch', { t: simT, x: pointerNdc.x }) };
+    // Plant? Tap = water, hold = pluck, drag = spin.
+    const plant = plantAtScreen(e.clientX, e.clientY);
+    const hit = ray.intersectObject(W.ground, false)[0];
+    if (plant) {
+      st.press = { id: plant.id, t0: simT, dir: null, stretch: null };
+      down = { kind: 'press', x: e.clientX, y: e.clientY, prev: arcDir(new Vector3()), point: hit?.point.clone() };
+      canvas.setPointerCapture(e.pointerId);
       return;
     }
-    const hit = ray.intersectObject(W.ground, false)[0];
     if (hit) {
       down = { kind: 'planet', x: e.clientX, y: e.clientY, moved: false, prev: arcDir(new Vector3()), point: hit.point.clone() };
       canvas.setPointerCapture(e.pointerId);
     }
   });
   addEventListener('pointermove', (e) => {
+    // Browsers send a phantom pointermove (no movement) after load or layout: nobody is there.
+    const same = e.clientX === lastXY[0] && e.clientY === lastXY[1];
+    [lastXY[0], lastXY[1]] = [e.clientX, e.clientY];
+    if (e.pointerType !== 'touch' && !e.movementX && !e.movementY && (same || !down)) return;
     setNdc(e);
     if (!down) {
       ray.setFromCamera(pointerNdc, camera);
@@ -720,8 +897,13 @@ if (created) {
     if (down.kind === 'press') {
       const dx = e.clientX - down.x;
       const dy = e.clientY - down.y;
-      if (st.press) st.press.dir = new Vector3(dx, -dy, 0).normalize();
-      return;
+      if (st.press && Math.hypot(dx, dy) < 8) {
+        st.press.dir = new Vector3(dx, -dy, 0).normalize();
+        return;
+      }
+      if (!st.press) return; // already plucked
+      dropPress(); // a real drag: spin the planet, even from a plant
+      down = { ...down, kind: 'planet', moved: true };
     }
     if (down.kind === 'planet') {
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true;
@@ -757,10 +939,9 @@ if (created) {
       syncInput();
     } else if (down.kind === 'press') {
       if (st.press) {
-        // released early: no pluck
-        st.press = null;
-        pressRing.visible = false;
-        down.stretch?.stop();
+        const { id } = st.press;
+        dropPress();
+        waterPlant(id);
       }
     } else if (down.kind === 'planet') {
       if (down.moved) {
@@ -802,13 +983,33 @@ if (created) {
   const kbd = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
   kbd('kbd-spin', () => ((st.lastInteract = simT), st.omega.set(0, reduced ? 1 : 1.6, 0)));
   kbd('kbd-spin-hard', () => ((st.lastInteract = simT), st.omega.set(0, reduced ? 1.5 : 6, 0)));
-  kbd('kbd-plant', () => plantAt(st.dib.u.clone().applyAxisAngle(new Vector3(0, 1, 0), 0.5).addScaledVector(st.dib.fwd, 0.3).normalize()));
-  kbd('kbd-pluck', () => st.sprouts.length && pluck(st.sprouts.at(-1).id, null));
+  const LATS = { equator: 8, middle: 40, pole: 70 };
+  kbd('kbd-plant', () => {
+    // On the side facing the viewer, at the chosen latitude, a little further along each time.
+    const c = NOMINAL_CAM.clone().applyQuaternion(st.q.clone().invert());
+    const lon = Math.atan2(c.x, c.z) + ((st.sproutId % 5) - 2) * 0.32;
+    const la = LATS[document.getElementById('kbd-zone').value] * deg;
+    plantAt(new Vector3(Math.sin(lon) * Math.cos(la), Math.sin(la), Math.cos(lon) * Math.cos(la)));
+  });
+  const alive = () => st.sprouts.filter((s) => s.wiltAt === null);
+  kbd('kbd-water', () => {
+    const p = alive().filter((s) => s.stage < 3 && !st.waterQ.includes(s.id)).at(-1) ?? alive()[0];
+    if (p) waterPlant(p.id);
+  });
+  kbd('kbd-pluck', () => {
+    const p = [...alive()].sort((a, b) => b.stage - a.stage || a.id - b.id)[0];
+    if (p) pluck(p.id, null);
+  });
   lab.plant = (x, y, z) => plantAt(new Vector3(x, y, z).normalize());
   lab.spin = (wx, wy, wz) => st.omega.set(wx, wy, wz);
   lab.pluck = () => st.sprouts[0] && pluck(st.sprouts[0].id, null);
   lab.sky = (v) => ((st.dial.target = v), syncInput());
   lab.mode = () => st.dib.mode;
+  lab.sprout = (x, y, z) => addSprout(new Vector3(x, y, z).normalize(), simT); // plants at once, without the walk
+  lab.tapPlant = (id) => waterPlant(id);
+  lab.holdPlant = (id) => (st.press = { id, t0: simT, dir: null, stretch: null });
+  lab.garden = () => st.sprouts.map((s) => ({ id: s.id, species: s.species, stage: s.stage, open: s.open.value, glow: s.glow.value, wilting: s.wiltAt !== null, at: plantScreen(s) }));
+  lab.moons = () => st.moons.filter((m) => !m.escape).length;
   lab.band = () => st.dib.band;
   await startLoop(renderer, frame);
   setReady(backend);
