@@ -12,11 +12,14 @@
       <button id="kbd-spin" type="button">Spin gently</button>
       <button id="kbd-spin-hard" type="button">Spin hard</button>
       <button id="kbd-plant" type="button">Plant a seed</button>
-      <button id="kbd-pluck" type="button">Pluck a sprout</button>
+      <label class="kbd-zone">Planting zone <select id="kbd-zone"><option value="equator">Equator</option><option value="middle" selected>Middle</option><option value="pole">Pole</option></select></label>
+      <button id="kbd-water" type="button">Water a plant</button>
+      <button id="kbd-pluck" type="button">Pluck a plant</button>
     </div>
+    <p class="sr-only" id="live" aria-live="polite"></p>
     <aside class="tag" id="tag">
       <h2>Dibble's planet</h2>
-      <p>A very small world with one gardener. Spin it gently. Plant something. Turn the sky.</p>
+      <p>A very small world with one gardener. Plant something, water it, turn the sky. Hold a plant to pluck it.</p>
       <p class="ps holiday-only">P.S. Dibble says happy holidays. He wrapped the moons himself.</p>
       <label>Sky <input id="sky" type="range" min="0" max="4" step="1" value="1" aria-valuetext="Noon" /> <output id="sky-label">Noon</output></label>
     </aside>

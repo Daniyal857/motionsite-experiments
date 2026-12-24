@@ -10,21 +10,26 @@
 .tag h2 { margin: 0 0 4px; font-size: 16px; line-height: 22px; font-weight: 600; }
 .tag p { margin: 0 0 8px; font-size: 14px; line-height: 20px; color: #5A4A3A; }
 .tag label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #2B2118; position: relative; z-index: 1; }
-.tag input[type='range'] { flex: 1; accent-color: #E9B44C; }
-.tag output { min-width: 7ch; font-weight: 600; }
+.tag input[type='range'] { flex: 1; min-width: 0; accent-color: #E9B44C; }
+.tag output { min-width: 9.5ch; font-weight: 600; white-space: nowrap; }
 @media (max-width: 640px) {
   .tag { left: 50%; right: auto; bottom: 16px; width: 260px; transform: translateX(-50%) rotate(-3deg); }
 }
 .ctl { display: grid; gap: 8px; margin: 8px 0 16px; padding: 12px; background: var(--surface-2); border-radius: var(--r-sm); font-size: var(--fs-small); }
 html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #05060C; background-size: cover; }
 /* Keyboard actions: visible on focus only. */
-.kbd-actions { position: fixed; z-index: 11; left: 50%; top: 72px; transform: translateX(-50%); display: flex; gap: 8px; }
+.kbd-actions { position: fixed; z-index: 11; left: 16px; right: 16px; top: 72px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: none; } /* an invisible row must not swallow taps */
 .kbd-actions button { font: inherit; font-size: 14px; color: #2B2118; background: #F3E6CF; border: 1px solid #8A6A55; border-radius: 999px; padding: 6px 14px; cursor: pointer; opacity: 0; pointer-events: none; }
 .kbd-actions button:focus-visible { opacity: 1; pointer-events: auto; }
 /* Phone landscape / short viewports: compact tag bottom-left, clear of the dial. */
 @media (max-height: 480px) and (orientation: landscape) {
-  .tag { left: 16px; right: auto; bottom: 12px; width: 200px; padding: 8px 10px; transform: rotate(-2deg); }
+  .tag { left: 16px; right: auto; bottom: 12px; width: auto; min-width: 200px; padding: 8px 12px; transform: rotate(-2deg); }
   .tag::after { display: none; }
   .tag p { display: none; }
 }
 .tag .ps { font-size: 13px; font-style: italic; color: #8A3A30; margin-top: -4px; }
+
+.kbd-zone { font-size: 14px; color: #2B2118; background: #F3E6CF; border: 1px solid #8A6A55; border-radius: 999px; padding: 4px 14px; opacity: 0; pointer-events: none; white-space: nowrap; }
+.kbd-zone:focus-within { opacity: 1; pointer-events: auto; }
+.kbd-zone select { font: inherit; color: inherit; background: #FFF8EC; border: 1px solid #8A6A55; border-radius: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

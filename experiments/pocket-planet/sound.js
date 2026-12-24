@@ -30,8 +30,9 @@ export const voices = {
   pats(k) {
     for (let i = 0; i < 2; i++) k.tone({ at: i * 0.14, f: 170, to: 120, dur: 0.08, gain: 0.4 });
   },
-  grow(k) {
-    k.tone({ f: 300, to: 900, dur: 0.55, gain: 0.22, type: 'triangle', attack: 0.08, vib: 9, depth: 14 });
+  grow(k, { stage = 1 }) {
+    const up = 1.26 ** (stage - 1); // four semitones per stage
+    k.tone({ f: 300 * up, to: 900 * up, dur: 0.55, gain: 0.22, type: 'triangle', attack: 0.08, vib: 9, depth: 14 });
   },
   stretch(k) {
     k.tone({ f: 260, to: 620, dur: 0.47, gain: 0.25, type: 'triangle', attack: 0.3 });
@@ -47,6 +48,15 @@ export const voices = {
     k.noise({ f: 900, q: 3, dur: 0.02, gain: 0.45, attack: 0.001 });
     k.tone({ f: 185, to: 150, dur: 0.05, gain: 0.5 });
   },
+  pour(k) {
+    k.noise({ f: 1500, to: 1100, q: 1.3, dur: 0.4, gain: 0.22, attack: 0.08 });
+    for (let i = 0; i < 5; i++) k.tone({ at: 0.04 + i * 0.075, f: 1100 + Math.random() * 900, to: 800, dur: 0.05, gain: 0.2 });
+  },
+  glup(k) {
+    k.tone({ f: 180, to: 120, dur: 0.15, gain: 0.45, attack: 0.02 });
+    k.tone({ at: 0.06, f: 300, to: 520, dur: 0.08, gain: 0.25, attack: 0.02 });
+  },
+  wilt: (k) => k.tone({ f: 400, to: 200, dur: 0.4, gain: 0.25, type: 'triangle', attack: 0.04, vib: 9, depth: 12 }),
   snore(k) {
     k.noise({ f: 190, to: 260, q: 2, dur: 1.1, gain: 0.12, attack: 0.6 });
     k.noise({ at: 1.2, f: 320, to: 180, q: 1.5, dur: 1, gain: 0.08, attack: 0.25 });
