@@ -5,17 +5,29 @@ Status: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked
 ## M0: scaffold, gallery, test harness, preview pipeline
 | Item | Owner | Status |
 |------|-------|--------|
-| Vite multi-page site; experiments auto-discovered from `experiments/<slug>/index.html` | Lead | 🟡 PR open |
-| Gallery index built from each experiment's `meta.json` | Lead | 🟡 PR open |
-| Shared lab kit (`src/lab/`): renderer (WebGPU → WebGL 2 → graceful message), clock, chrome (back link, Theory drawer, reduced-motion note) | Lead | 🟡 PR open |
-| Test hooks: `?webgl`, `?webgpu`, `?nogl`, `?freeze`, `?t=`, `?seed=`, `?motion=reduce`, `window.__lab` contract 1 (QA requests H2–H6, H9–H11 done) | Lead | 🟡 PR open |
+| Vite multi-page site; experiments auto-discovered from `experiments/<slug>/index.html` | Lead | ✅ |
+| Gallery index built from each experiment's `meta.json` | Lead | ✅ |
+| Shared lab kit (`src/lab/`): renderer (WebGPU → WebGL 2 → graceful message), clock, chrome (back link, Theory drawer, reduced-motion note) | Lead | ✅ |
+| Test hooks: `?webgl`, `?webgpu`, `?nogl`, `?freeze`, `?t=`, `?seed=`, `?motion=reduce`, `window.__lab` contract 1 (QA requests H2–H6, H9–H11 done) | Lead | ✅ |
 | QA hook requests still open: H7 rest (Lenis off, lagSmoothing), H8 `?perf` overlay | Lead | ⬜ |
-| Demo experiment `hello-tsl` (cosine palettes, TSL + GSAP) | Lead | 🟡 PR open |
-| Smoke test (`npm run smoke`) | Lead | 🟡 PR open |
-| Full Playwright harness: console/shader errors, visual regression, perf + bundle budget, a11y, CI (plan: `docs/qa/harness-plan.md` on `claude/qa-harness-plan`) | QA | ⬜ plan done, build next |
-| Lab visual language (gallery + experiment chrome) | Designer | 🟡 in progress |
-| Vercel project linked to the repo, preview per branch | Owner → Lead | ⛔ owner must import the repo into Vercel |
-| Preview-check tool (Vercel API `readyState`) + Protection Bypass for Automation | Lead | ⬜ after import; secret needs the owner's OK |
+| Demo experiment `hello-tsl` (cosine palettes, TSL + GSAP) | Lead | ✅ |
+| Smoke test (`npm run smoke`) | Lead | ✅ |
+| Playwright harness, part 1: smoke, fallbacks, WebGPU init, bundle budget (`npm run test:e2e`, `npm run size`) | QA | ✅ |
+| Harness, part 2: visual regression + determinism, a11y (axe), CI workflow, preview runs | QA | 🟡 |
+| Lab visual language (gallery + experiment chrome) | Designer | ✅ (auto-hide bar and Inter font deferred) |
+| Vercel project linked to the repo, preview per branch | Lead (owner approved) | ✅ |
+| Preview-check tool (`npm run preview:check`) + Protection Bypass for Automation (owner approved) | Lead | ✅ |
+
+## Owner request: `googly-machine` (inspired by the dovetail.com hero; original character)
+| Item | Owner | Status |
+|------|-------|--------|
+| Reference teardown + theory notes | Researcher | ✅ `docs/research/googly-machine.md` |
+| Character "Tikk", storyboard, motion numbers, copy | Designer | ✅ `docs/design/googly-machine-concept.md` |
+| v1 build: look-at, googly physics, print, dither post, glyph field, theory drawer | Lead | 🟡 PR #2 |
+| Look sign-off on the preview | Designer | 🟡 |
+| Code review + determinism check | QA | 🟡 |
+| v2: scroll-out, near/close zones, bored/drowsy, long-press, tilt, CSS-eyes fallback + poster, sound, Blender glTF | Lead | ⬜ |
+| References from motionsites.ai (public pages only) → experiment ideas | Researcher | 🟡 |
 
 ## M1: first experiment (TSL shader study + theory write-up)
 | Item | Owner | Status |
