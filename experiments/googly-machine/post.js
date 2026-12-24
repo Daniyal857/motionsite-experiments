@@ -30,7 +30,7 @@ export function createPost(renderer, scene, machineCam, eyeCam) {
   const eTex = eyePass.getTextureNode('output');
   const bayer = texture(bayerTexture());
 
-  const uCell = uniform(3); // device px per dither cell
+  const uCell = uniform(2); // device px per dither cell
   const uMargin = uniform(8); // device px of clean margin around the silhouette
   const uDither = uniform(1); // 0 = show the raw render (Theory toggle)
 

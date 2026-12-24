@@ -20,9 +20,32 @@ const credit = {
     html.replace('</head>', '    <meta name="author" content="Daniyal Khan" />\n  </head>'),
 };
 
+// Link previews (X, Teams, Slack…): they need absolute URLs, so they always point at the public site.
+const SITE = 'https://daniyal857.github.io/motionsite-experiments/';
+const linkPreview = {
+  name: 'link-preview',
+  transformIndexHtml(html, ctx) {
+    const slug = ctx.path.match(/experiments\/([^/]+)\//)?.[1] ?? '';
+    const pic = `og/${slug || 'gallery'}.jpg`;
+    if (!existsSync(resolve(root, 'public', pic))) return html;
+    const title = html.match(/<title>(.*?)<\/title>/)[1].replace(' · Motionsite Experiments', ' by Daniyal Khan');
+    const text = html.match(/<meta name="description" content="(.*?)"/)?.[1] ?? '';
+    const tags = [
+      ['property', 'og:url', SITE + (slug && `experiments/${slug}/`)],
+      ['property', 'og:image', SITE + pic],
+      ['property', 'og:image:width', '1200'],
+      ['property', 'og:image:height', '630'],
+      ['property', 'og:image:alt', title],
+      ['name', 'twitter:card', 'summary_large_image'],
+    ];
+    if (slug) tags.unshift(['property', 'og:title', title], ['property', 'og:description', text], ['property', 'og:type', 'website']);
+    return html.replace('</head>', tags.map(([k, n, v]) => `    <meta ${k}="${n}" content="${v}" />\n`).join('') + '  </head>');
+  },
+};
+
 export default defineConfig({
   base,
-  plugins: [credit],
+  plugins: [credit, linkPreview],
   build: {
     target: 'es2022',
     // three/webgpu alone is ~900 kB raw (~255 kB gzip). Budget: 300 kB gzip per page (checked by QA).

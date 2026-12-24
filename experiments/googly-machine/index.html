@@ -54,7 +54,7 @@
       </div>
       <h2>4. Ordered dithering</h2>
       <p>
-        The machine is rendered normally, then a post pass cuts the image into 3 px cells and maps each
+        The machine is rendered normally, then a post pass cuts the image into 2 px cells and maps each
         cell's brightness onto 5 tones. In-between brightness becomes a pattern: a 4×4 Bayer matrix gives
         every cell in a block a different threshold, so 30 % of the way from one tone to the next turns on
         about 30 % of the cells. The eyes are rendered in a separate pass and laid on top without
@@ -62,7 +62,7 @@
       </p>
       <div class="ctl">
         <label><input id="ctl-dither" type="checkbox" checked /> Dither</label>
-        <label>Cell <input id="ctl-cell" type="range" min="1" max="8" step="1" value="3" /> <output id="ctl-cell-v">3</output> px</label>
+        <label>Cell <input id="ctl-cell" type="range" min="1" max="8" step="1" value="2" /> <output id="ctl-cell-v">2</output> px</label>
       </div>
       <h2>5. The glyph field</h2>
       <p>

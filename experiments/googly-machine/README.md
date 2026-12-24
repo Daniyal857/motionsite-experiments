@@ -15,7 +15,7 @@ A nosy ticket machine ("Tikk") whose googly eyes follow the cursor; click and it
 
 **3. Googly pupils.** The pupil is a mass loose in a disc: an under-damped spring toward the aim point (ζ 0.22, ω₀ 14), gravity (3 u/s² in eye space), and a pseudo-force of −0.6 × the eye's acceleration (finite differences of its world position, clamped at 40 u/s²). Rim hits clamp the position and reflect the outward velocity with restitution 0.45. Prints shake the body at 30 Hz, so the pupils rattle.
 
-**4. Ordered dithering (TSL post pass).** The machine layer is sampled at the centre of 3 px cells. Luma (sRGB) is mapped into a continuous *tone space* using the Designer's band edges (0.12, 0.32, 0.55, 0.80), then `floor(tone − 0.5 + bayer4x4)` picks one of 5 palette colours. A ring of 8 alpha taps dilates the silhouette into a clean dark margin. The eyes are a separate pass (camera layer 1) composited on top, undithered.
+**4. Ordered dithering (TSL post pass).** The machine layer is sampled at the centre of 2 px cells. Luma (sRGB) is mapped into a continuous *tone space* using the Designer's band edges (0.12, 0.32, 0.55, 0.80), then `floor(tone − 0.5 + bayer4x4)` picks one of 5 palette colours. A ring of 8 alpha taps dilates the silhouette into a clean dark margin. The eyes are a separate pass (camera layer 1) composited on top, undithered.
 
 **5. The ticket.** A 1×32 strip bent on the CPU along an arc-length path (short angled exit, an arc of radius 0.6, then straight down), so it never stretches. Feed = 8 stepped jerks, each eased `power1.out`. After tear-off it becomes a rigid body under gravity. The bend turns the strip ~180° about x, which is why the canvas texture uses `flipY = false`.
 
