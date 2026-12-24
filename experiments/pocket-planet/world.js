@@ -13,7 +13,11 @@ const _m = new Matrix4();
 /** Orientation whose +y is `up` (unit) and +z faces `fwd` (projected onto the tangent plane). */
 export function tangentQuat(up, fwd, out = new Quaternion()) {
   const f = fwd.clone().addScaledVector(up, -fwd.dot(up));
-  if (f.lengthSq() < 1e-8) f.set(1, 0, 0).addScaledVector(up, -up.x);
+  if (f.lengthSq() < 1e-8) {
+    // Degenerate (fwd ∥ up): use the world axis least aligned with up.
+    const a = Math.abs(up.x) < 0.6 ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
+    f.copy(a).addScaledVector(up, -a.dot(up));
+  }
   f.normalize();
   const r = new Vector3().crossVectors(up, f).normalize();
   _m.makeBasis(r, up, f);
@@ -129,6 +133,38 @@ export function buildWorld(rand, time, starBoost) {
   placeOnPlanet(burrow, burrowU, up);
   planet.add(burrow);
 
+  // A little holiday fir tree beside the burrow; its star glows at night.
+  const tree = new Group();
+  const treeMat = clay('#3F7A4A', { w: 0.4, jitter: 0.004 });
+  [[0.11, 0.1, 0.06], [0.085, 0.09, 0.12], [0.06, 0.08, 0.175]].forEach(([r, h, y]) => {
+    const c = new Mesh(new ConeGeometry(r, h, 16), treeMat);
+    c.position.y = y;
+    tree.add(c);
+  });
+  const trunk = new Mesh(new CylinderGeometry(0.018, 0.022, 0.05, 10), clay('#8A5A3C', { jitter: 0.002 }));
+  trunk.position.y = 0.02;
+  tree.add(trunk);
+  const star = ellipsoid(0.022, 0.022, 0.012, clay('#F6E27A', { jitter: 0 }), 8);
+  star.position.y = 0.235;
+  tree.add(star);
+  const starHalo = new Sprite(haloMat);
+  starHalo.scale.setScalar(0.14);
+  starHalo.position.y = 0.235;
+  tree.add(starHalo);
+  halos.push(starHalo);
+  const treeU = burrowU.clone().applyAxisAngle(new Vector3(0, 0, 1), 0.28).normalize();
+  placeOnPlanet(tree, treeU, up);
+  planet.add(tree);
+  // Baubles: plucked moons become festive clay ornaments with a little cap.
+  const bauble = (hex) => {
+    const g = new Group();
+    g.add(ellipsoid(0.05, 0.05, 0.05, clay(hex, { w: 0.4, jitter: 0.002, glossy: true }), 16));
+    const capM = new Mesh(new CylinderGeometry(0.014, 0.014, 0.018, 10), clay('#C9BBA8', { jitter: 0 }));
+    capM.position.y = 0.055;
+    g.add(capM);
+    return g;
+  };
+
   const atm = new Mesh(new SphereGeometry(1.08, 64, 32), atmosphere(1));
   root.add(atm);
 
@@ -139,7 +175,7 @@ export function buildWorld(rand, time, starBoost) {
   const dial = buildDial();
   root.add(dial.root);
 
-  return { root, planet, ground, atm, dibble, burrowU, mound, halos, haloStrength, glowNodes, dial, soilMat };
+  return { root, planet, ground, atm, dibble, burrowU, mound, halos, haloStrength, glowNodes, dial, soilMat, bauble, treeU };
 }
 
 function buildDibble() {
@@ -209,6 +245,19 @@ function buildDibble() {
   scarf.position.set(0, 0.175, 0);
   scarf.rotation.x = Math.PI / 2 + 15 * deg; // tilted forward-down: a scarf, not a headband
   body.add(scarf);
+  // Holiday hat: a red clay cone with a white brim and a pompom, a little askew.
+  const hat = new Group();
+  hat.position.set(0.01, 0.245, -0.005);
+  hat.rotation.set(-0.25, 0, 0.32);
+  const cone = new Mesh(new ConeGeometry(0.07, 0.14, 18), clay('#C8323C', { boil: true }));
+  cone.position.y = 0.07;
+  const brim = new Mesh(new TorusGeometry(0.068, 0.018, 8, 20), clay('#F3E6CF', { boil: true, w: 0.5 }));
+  brim.rotation.x = Math.PI / 2;
+  const pom = ellipsoid(0.026, 0.026, 0.026, clay('#F3E6CF', { boil: true, w: 0.5 }), 10);
+  pom.position.set(0.035, 0.135, 0);
+  hat.add(cone, brim, pom);
+  body.add(hat);
+
   const chain = [];
   let parent = new Group();
   parent.position.set(-0.07, 0.17, -0.03); // hangs from his right shoulder (camera side)

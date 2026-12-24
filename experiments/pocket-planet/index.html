@@ -4,13 +4,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dibble's planet · Motionsite Experiments</title>
-    <meta name="description" content="A tiny clay planet with one mole gardener: spin it, plant sprouts, pluck them into moons, turn the sky." />
+    <meta name="description" content="A tiny clay planet with one mole gardener: spin it, plant sprouts, pluck them into bauble moons, turn the sky. Happy holidays from Dibble." />
   </head>
   <body>
     <main class="lab-stage" id="stage"></main>
+    <div class="kbd-actions" role="group" aria-label="Keyboard actions">
+      <button id="kbd-spin" type="button">Spin gently</button>
+      <button id="kbd-spin-hard" type="button">Spin hard</button>
+      <button id="kbd-plant" type="button">Plant a seed</button>
+      <button id="kbd-pluck" type="button">Pluck a sprout</button>
+    </div>
     <aside class="tag" id="tag">
       <h2>Dibble's planet</h2>
       <p>A very small world with one gardener. Spin it gently. Plant something. Turn the sky.</p>
+      <p class="ps">P.S. Dibble says happy holidays. He wrapped the moons himself.</p>
       <label>Sky <input id="sky" type="range" min="0" max="4" step="1" value="1" aria-valuetext="Noon" /> <output id="sky-label">Noon</output></label>
     </aside>
 

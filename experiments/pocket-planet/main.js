@@ -73,12 +73,13 @@ if (created) {
     planet.add(s.root);
     return s;
   });
-  const moonPool = Array.from({ length: 4 }, () => {
-    const s = buildSprout();
-    s.root.visible = false;
-    s.root.scale.setScalar(1.1); // concept: 0.6; bigger so a moon reads at desktop size
-    W.root.add(s.root);
-    return s;
+  // Moons are holiday baubles this season (red, gold, mint, plum).
+  const moonPool = ['#C8323C', '#E9B44C', '#7FD3B0', '#8E5BA8'].map((hex) => {
+    const root = W.bauble(hex);
+    root.visible = false;
+    root.scale.setScalar(1.3);
+    W.root.add(root);
+    return { root };
   });
 
   // --- simulation state ------------------------------------------------------------------
@@ -151,6 +152,7 @@ if (created) {
   const tmpQ = new Quaternion();
   const invQ = new Quaternion();
   const UP = new Vector3(0, 1, 0);
+  const SPROUT_FWD = new Vector3(0, 0, 1);
   const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.dot(b))));
   const idleFor = () => st.t - st.lastInteract;
   const night = () => Math.min(1, Math.max(0, (st.dial.spring.value - 2.2) / 1.0));
@@ -203,6 +205,8 @@ if (created) {
     }
     const wMax = reduced ? 1.5 : 6;
     if (st.omega.length() > wMax) st.omega.setLength(wMax);
+    // A drag held still: the measured speed decays quickly instead of staying stale.
+    if (st.dragging && t - (st.lastDragMove ?? 0) > 0.08) st.omega.multiplyScalar(Math.exp(-20 * DT));
     const wl = st.omega.length();
     // While dragging, the pointer rotates the planet directly; ω is only the measured speed.
     if (wl > 1e-6 && !st.dragging) {
@@ -344,8 +348,13 @@ if (created) {
       s.grow.step(DT);
       const sp = tmpV.copy(s.u).applyQuaternion(st.q);
       const sv = new Vector3().crossVectors(st.omega, sp).applyQuaternion(invQ);
-      s.bendF.target = Math.max(-0.6, Math.min(0.6, -sv.z * 0.5));
-      s.bendR.target = Math.max(-0.6, Math.min(0.6, sv.x * 0.5));
+      // Project onto the sprout's own tangent frame (the one placeOnPlanet gives it).
+      const sf = SPROUT_FWD.clone().addScaledVector(s.u, -SPROUT_FWD.dot(s.u));
+      if (sf.lengthSq() < 1e-6) sf.set(1, 0, 0).addScaledVector(s.u, -s.u.x);
+      sf.normalize();
+      const sr = new Vector3().crossVectors(s.u, sf);
+      s.bendF.target = Math.max(-0.6, Math.min(0.6, -sv.dot(sf) * 0.5));
+      s.bendR.target = Math.max(-0.6, Math.min(0.6, sv.dot(sr) * 0.5));
       s.bendF.step(DT);
       s.bendR.step(DT);
     }
@@ -356,7 +365,10 @@ if (created) {
     // Moons: gravity toward the planet centre plus a gentle settling toward r_target.
     for (let i = st.moons.length - 1; i >= 0; i--) {
       const m = st.moons[i];
-      if (reduced) continue;
+      if (reduced) {
+        if (m.escape) st.moons.splice(i, 1); // no drifting away under reduced motion: just remove
+        continue;
+      }
       const r = m.pos.length();
       const rh = tmpV.copy(m.pos).divideScalar(r);
       const acc = rh.clone().multiplyScalar(-GM / (r * r));
@@ -374,6 +386,24 @@ if (created) {
     if (!st.dial.dragging) {
       st.dial.spring.target = st.dial.target;
       st.dial.spring.step(DT);
+    }
+
+    // Pose snapshot at 12 fps ("on twos"): taken here, inside the fixed step, so the stepped
+    // pose depends only on sim time, never on when the browser happens to draw.
+    const pf = Math.floor(t * 12);
+    if (reduced || pf !== st.poseFrame) {
+      st.poseFrame = pf;
+      st.pose = {
+        pt: reduced ? t : pf / 12,
+        leanF: dib.leanF.value,
+        leanR: dib.leanR.value,
+        squash: dib.squash.value,
+        spin: dib.spin,
+        mode: dib.mode,
+        modeT0: dib.modeT0,
+        band: dib.band,
+        shake: reduced ? 0 : I.shake,
+      };
     }
   }
 
@@ -417,7 +447,7 @@ if (created) {
     const r = pos.length();
     const vel = tdir.multiplyScalar(1.08 * Math.sqrt(GM / r));
     if (reduced) {
-      const k = st.moons.length;
+      const k = st.moons.filter((m) => !m.escape).length % 3;
       const a = (k / 3) * Math.PI * 2;
       st.moons.push({ pos: new Vector3(Math.cos(a) * 1.35, Math.sin(a) * 1.35 * 0.5, 0.6), vel: new Vector3(), born: st.t, escape: false });
     } else st.moons.push({ pos, vel, born: st.t, escape: false });
@@ -435,7 +465,7 @@ if (created) {
 
   // --- per-frame -----------------------------------------------------------------------------------
   let simT = 0;
-  let lastPoseFrame = -1;
+  let lastPose = null;
   const par = { x: new Spring({ zeta: 1, omega: 7 }), y: new Spring({ zeta: 1, omega: 7 }) };
   const pointerNdc = new Vector2();
   function frame(time) {
@@ -446,7 +476,7 @@ if (created) {
       sub(simT);
     }
     const fdt = simT - t0;
-    uTime.value = simT;
+    uTime.value = reduced ? 0 : simT; // no star twinkle under reduced motion
 
     // Planet transform (intro scale/spin × spin quaternion).
     planet.quaternion.copy(st.q).multiply(tmpQ.setFromAxisAngle(UP, (reduced ? 0 : I.rot) * deg));
@@ -472,12 +502,10 @@ if (created) {
     D.shadowAlpha.value = 0.35 * Math.max(0, 1 - Math.max(0, dib.h) / 0.4) * (dib.h < -0.05 ? 0 : 1);
 
     // Pose: stepped at 12 fps ("on twos"), smooth under reduced motion.
-    const poseFrame = Math.floor(simT * 12);
-    if (reduced || poseFrame !== lastPoseFrame) {
-      lastPoseFrame = poseFrame;
-      const pt = reduced ? simT : poseFrame / 12;
-      LIGHT.boil.value = reduced ? 0 : poseFrame % 64;
-      applyPose(pt);
+    if (st.pose && st.pose !== lastPose) {
+      lastPose = st.pose;
+      LIGHT.boil.value = reduced ? 0 : st.poseFrame % 64;
+      applyPose(st.pose);
     }
 
     // Sprouts and moons.
@@ -550,19 +578,18 @@ if (created) {
     renderer.render(scene, camera);
   }
 
-  function applyPose(pt) {
-    const dib = st.dib;
-    const mode = dib.mode;
+  function applyPose(P) {
+    const { pt, mode } = P;
     const breathe = reduced ? 0 : Math.sin((2 * Math.PI * pt) / (mode === 'sleep' ? 3.4 : 2.4));
-    D.lean.rotation.set(dib.leanF.value + (mode === 'sit' ? 0 : 0), 0, -dib.leanR.value);
-    if (dib.spin) D.lean.rotateX(dib.spin);
-    const sq = dib.squash.value;
+    D.lean.rotation.set(P.leanF, 0, -P.leanR);
+    if (P.spin) D.lean.rotateX(P.spin);
+    const sq = P.squash;
     D.body.scale.set(1 / Math.sqrt(sq), sq * (1 + 0.015 * breathe), 1 / Math.sqrt(sq));
     // Shake off dust (intro and emerge): rotY ±12° × 3.
-    const shakeT = mode === 'emerge' ? (simT - dib.modeT0 - 0.35) / 0.36 : !reduced && I.shake > 0 && I.shake < 1 ? I.shake : -1;
+    const shakeT = mode === 'emerge' ? (pt - P.modeT0 - 0.35) / 0.36 : P.shake > 0 && P.shake < 1 ? P.shake : -1;
     D.body.rotation.y = shakeT > 0 && shakeT < 1 ? Math.sin(shakeT * Math.PI * 6) * 12 * deg : 0;
     // Paws: out to the sides when running, alternating strokes when poking/patting/digging.
-    const running = dib.band !== 'calm' && !['burrow', 'emerge', 'hidden'].includes(mode);
+    const running = P.band !== 'calm' && !['burrow', 'emerge', 'hidden'].includes(mode);
     const stroke = Math.floor(pt * 12) % 2 ? 1 : -1;
     D.paws.forEach((p, k) => {
       const side = k === 0 ? -1 : 1;
@@ -573,15 +600,15 @@ if (created) {
     // Snout: pokes (3 dips), sniff while burrowed, yawn when sitting, watch a launched moon.
     let snoutX = 0;
     let snoutY = 0;
-    if (mode === 'poke') snoutX = Math.abs(Math.sin(((pt - dib.modeT0) / 0.5) * Math.PI * 3)) * 35 * deg;
+    if (mode === 'poke') snoutX = Math.abs(Math.sin(((pt - P.modeT0) / 0.5) * Math.PI * 3)) * 35 * deg;
     if (mode === 'burrow') snoutY = Math.sin(pt * (Math.PI / 0.7)) * 18 * deg;
-    if (mode === 'sit') snoutX = -25 * deg * Math.max(0, Math.sin(Math.min(1, (pt - dib.modeT0) / 0.6) * Math.PI));
+    if (mode === 'sit') snoutX = -25 * deg * Math.max(0, Math.sin(Math.min(1, (pt - P.modeT0) / 0.6) * Math.PI));
     if (running) snoutX = -20 * deg;
     D.snout.rotation.set(snoutX, snoutY, 0);
     // Sitting / sleeping: lower and folded.
     D.body.position.y = mode === 'sit' ? -0.02 : 0;
     // Scarf tail: streams against motion, sways in a faint breeze.
-    const stream = Math.min(1.3, Math.hypot(dib.leanF.value, dib.leanR.value) * 3);
+    const stream = Math.min(1.3, Math.hypot(P.leanF, P.leanR) * 3);
     D.chain.forEach((l, k) => {
       l.rotation.x = -(0.25 + stream * 0.4) * (k ? 0.5 : 1) + Math.sin(pt * 1.25 + k) * 0.1;
       l.rotation.z = Math.sin(pt * 0.8 + k * 0.7) * 0.1;
@@ -597,7 +624,8 @@ if (created) {
       addSprout(W.burrowU.clone().applyAxisAngle(new Vector3(1, 0, 0), -0.22).normalize(), 0, true);
     }
     if (!reduced) intro.time(0);
-    lastPoseFrame = -1;
+    lastPose = null;
+    syncInput?.();
   }
 
   // --- input --------------------------------------------------------------------------------------
@@ -669,6 +697,7 @@ if (created) {
         axis.normalize();
         st.q.premultiply(new Quaternion().setFromAxisAngle(axis, a));
         st.samples.push({ t: performance.now(), w: axis.multiplyScalar(a) });
+        st.lastDragMove = simT;
         // Live ω from the last 80 ms, so Dibble reacts while you're still spinning.
         const now = performance.now();
         st.samples = st.samples.filter((x) => now - x.t <= 200);
@@ -716,14 +745,22 @@ if (created) {
   const syncInput = () => {
     skyInput.value = String(st.dial.target);
     skyLabel.textContent = SKY_NAMES[st.dial.target];
+    skyInput.setAttribute('aria-valuetext', SKY_NAMES[st.dial.target]);
   };
   skyInput.addEventListener('input', () => {
     st.dial.target = Number(skyInput.value);
     st.lastInteract = simT;
     skyLabel.textContent = SKY_NAMES[st.dial.target];
+    skyInput.setAttribute('aria-valuetext', SKY_NAMES[st.dial.target]);
   });
   syncInput();
 
+  // Keyboard path (WCAG 2.1.1): buttons that appear on focus.
+  const kbd = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
+  kbd('kbd-spin', () => ((st.lastInteract = simT), st.omega.set(0, reduced ? 1 : 1.6, 0)));
+  kbd('kbd-spin-hard', () => ((st.lastInteract = simT), st.omega.set(0, reduced ? 1.5 : 6, 0)));
+  kbd('kbd-plant', () => plantAt(st.dib.u.clone().applyAxisAngle(new Vector3(0, 1, 0), 0.5).addScaledVector(st.dib.fwd, 0.3).normalize()));
+  kbd('kbd-pluck', () => st.sprouts.length && pluck(st.sprouts.at(-1).id, null));
   lab.plant = (x, y, z) => plantAt(new Vector3(x, y, z).normalize());
   lab.spin = (wx, wy, wz) => st.omega.set(wx, wy, wz);
   lab.pluck = () => st.sprouts[0] && pluck(st.sprouts[0].id, null);
