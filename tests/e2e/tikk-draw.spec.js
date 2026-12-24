@@ -27,7 +27,9 @@ for (const [name, viewport, min] of [['desktop', { width: 1280, height: 720 }, 2
   });
 }
 
-test('double-tapping Print keeps the drawing', async ({ page, lab }) => {
+for (const [name, viewport] of [['desktop', { width: 1280, height: 720 }], ['phone', { width: 390, height: 664 }], ['small phone', { width: 360, height: 640 }], ['landscape', { width: 844, height: 390 }]])
+test(`${name}: double-tapping Print keeps the drawing and does not pause`, async ({ page, lab }) => {
+  await page.setViewportSize(viewport);
   await lab.open(URL, 'webgl');
   await page.waitForTimeout(4500); // the hello ticket has gone
   await page.getByRole('button', { name: 'Draw a ticket' }).click();
@@ -36,11 +38,14 @@ test('double-tapping Print keeps the drawing', async ({ page, lab }) => {
   const print = await page.getByRole('button', { name: 'Print your drawing' }).boundingBox();
   const at = [print.x + print.width / 2, print.y + print.height / 2];
   await page.mouse.click(...at);
-  await page.mouse.click(...at); // the pad is gone: this one lands on the canvas
-  await page.waitForTimeout(100);
-  await page.mouse.click(...at);
+  await page.mouse.click(...at); // the pad is gone: this one lands on whatever is underneath
   await expect(live(page)).toHaveText(/Tikk says: (MINIMALIST|ONE LINE|LESS IS MORE)/);
   await expect(page.locator('html')).toHaveClass(/tikk-showing/);
+  expect(await page.evaluate(() => __lab.paused)).toBeFalsy();
+  // And pausing works again afterwards.
+  await page.waitForTimeout(1200);
+  await page.locator('.lab-pause').click();
+  expect(await page.evaluate(() => __lab.paused)).toBe(true);
 });
 
 test('keyboard only: open, stamp, print; focus returns; Esc closes; P and T do nothing in the pad', async ({ page, lab }) => {
