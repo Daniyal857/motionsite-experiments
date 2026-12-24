@@ -1,0 +1,8 @@
+{
+  "slug": "pocket-planet",
+  "title": "Dibble's planet",
+  "summary": "Clay planet with wrap lighting, sphere walking, and moons made of sprouts.",
+  "tags": ["three", "tsl", "physics", "shader"],
+  "date": "2026-12-24",
+  "status": "wip"
+}

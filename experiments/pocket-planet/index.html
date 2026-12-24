@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dibble's planet · Motionsite Experiments</title>
+    <meta name="description" content="A tiny clay planet with one mole gardener: spin it, plant sprouts, pluck them into moons, turn the sky." />
+  </head>
+  <body>
+    <main class="lab-stage" id="stage"></main>
+    <aside class="tag" id="tag">
+      <h2>Dibble's planet</h2>
+      <p>A very small world with one gardener. Spin it gently. Plant something. Turn the sky.</p>
+      <label>Sky <input id="sky" type="range" min="0" max="4" step="1" value="1" aria-valuetext="Noon" /> <output id="sky-label">Noon</output></label>
+    </aside>
+
+    <template id="theory">
+      <h2>1. Walking on a sphere</h2>
+      <p>
+        On a planet, "up" is different everywhere: it is the normalised position. Dibble stores a unit vector
+        <code>u</code> (where he stands) and a heading tangent to the surface. Each step rotates both about the axis
+        <code>u × heading</code> by <code>distance / R</code>: a step along a great circle. The heading is then
+        re-projected onto the tangent plane, and his orientation is built from the basis (right, up, forward). That never
+        flips at the poles, unlike a per-frame <code>lookAt</code>.
+      </p>
+      <h2>2. Spinning world, rotating-frame forces</h2>
+      <p>
+        You spin the planet with an arcball: the rotation that takes the previous pointer direction to the current one on a
+        virtual sphere. The angular velocity <code>ω</code> from the last 80 ms keeps it turning, decaying as
+        <code>e^(−1.1 t)</code>. Dibble isn't glued down: the surface under him moves at <code>v = ω × p</code>, so he
+        leans against it on a spring. Faster, and he runs the treadmill and hops; faster still, he is thrown into a low-gravity
+        tumble; keep it up and he burrows in protest until things calm down.
+      </p>
+      <h2>3. Moons from sprouts</h2>
+      <p>
+        Long-press a sprout and it launches with 1.08 × the circular-orbit speed <code>√(GM/r)</code>, so its orbit starts
+        slightly elliptical. Each step applies <code>a = −GM r̂ / r²</code> (semi-implicit Euler at 240 Hz) plus a gentle
+        settling force that eases it toward a radius of 1.30. GM is chosen so a circular orbit at r = 1.45 takes 7 seconds.
+      </p>
+      <h2>4. Matte clay</h2>
+      <p>
+        Clay doesn't have a hard shadow edge: light wraps around it. The diffuse term is <code>(N·L + w)/(1 + w)</code>
+        (w = 0.4), with the key light scaled ×0.8 to compensate, plus a warm, more saturated band where the light wraps past
+        90°. A cool rim light from behind separates Dibble from the night sky. His vertices are nudged by noise whose seed
+        changes 12 times a second, and his pose updates at 12 fps, like stop-motion; the planet, camera and moons stay at
+        60 fps. The atmosphere is a back-face shell whose glow follows the Fresnel term <code>(1 − N·V)³</code>.
+      </p>
+      <h2>Sources</h2>
+      <ul>
+        <li><a href="https://catlikecoding.com/unity/tutorials/movement/complex-gravity/" rel="noopener">Catlike Coding, complex gravity</a></li>
+        <li><a href="https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-16-real-time-approximations-subsurface-scattering" rel="noopener">GPU Gems ch. 16, wrap lighting</a></li>
+        <li><a href="https://threejs.org/docs/pages/TSL.html" rel="noopener">three.js TSL</a></li>
+      </ul>
+    </template>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
