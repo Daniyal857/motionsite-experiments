@@ -12,6 +12,7 @@ import { GlyphField } from './glyphs.js';
 import { createPost } from './post.js';
 import { MOTION, TICKET_LINES } from './palette.js';
 import './style.css';
+import posterUrl from './thumb.webp';
 
 mountChrome({ title: 'Googly machine' });
 const stage = document.getElementById('stage');
@@ -22,7 +23,7 @@ const reduced = flags.reducedMotion;
 if ('ontouchstart' in window) hint.textContent = '(tap anywhere)';
 
 const glyphs = new GlyphField(stage, { rand: random, reduced });
-const created = await boot(stage, showNoGL, { alpha: true });
+const created = await boot(stage, (el) => showNoGL(el, { poster: posterUrl }), { alpha: true });
 
 if (created) {
   const { renderer, backend } = created;
@@ -58,7 +59,7 @@ if (created) {
     const z = Math.max(7.5, 1.7 / (Math.tan(15 * deg) * aspect));
     const narrow = aspect < 0.8;
     camera.aspect = aspect;
-    camera.position.set(0, 2.6, z); // slightly above the roll so its curve and the housing top read
+    camera.position.set(0, 2.1, z); // a little above eye level: roll top reads, lean stays
     camTarget.set(0, narrow ? 0.6 : 1.3, 0);
     camera.lookAt(camTarget);
     camera.updateProjectionMatrix();

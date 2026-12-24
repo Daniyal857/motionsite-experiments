@@ -28,3 +28,5 @@
 .ctl label { display: flex; align-items: center; gap: 8px; }
 .ctl input[type='range'] { flex: 1; accent-color: var(--accent); }
 .ctl output { font-family: var(--mono); min-width: 3ch; text-align: right; }
+/* No-WebGL page: lift the copy above the bottom-left banner. */
+html[data-lab-ready='fallback'] .hero-copy { bottom: clamp(200px, 32vh, 280px); }

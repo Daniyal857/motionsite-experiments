@@ -1,6 +1,9 @@
 import './lab/lab.css';
 import './gallery.css';
 
+// Posters: experiments/<slug>/thumb.webp, bundled by Vite (hashed URLs).
+const thumbs = import.meta.glob('/experiments/*/thumb.webp', { eager: true, query: '?url', import: 'default' });
+
 // The gallery manifest is every experiments/<slug>/meta.json, newest first.
 const metas = Object.values(import.meta.glob('/experiments/*/meta.json', { eager: true, import: 'default' }))
   .sort((a, b) => b.date.localeCompare(a.date));
@@ -39,7 +42,8 @@ for (const m of metas) {
   }
   // Thumbnail: a static poster if the experiment has one, else a generated gradient.
   const thumb = li.querySelector('.card-thumb');
-  if (m.thumb) thumb.style.backgroundImage = `url(/experiments/${m.slug}/${m.thumb})`;
+  const poster = thumbs[`/experiments/${m.slug}/thumb.webp`];
+  if (poster) thumb.style.backgroundImage = `url(${poster})`;
   grid.append(li);
 }
 document.documentElement.dataset.labReady = '1';

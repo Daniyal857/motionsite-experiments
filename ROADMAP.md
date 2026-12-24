@@ -24,10 +24,11 @@ Status: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked
 | Reference teardown + theory notes | Researcher | ✅ `docs/research/googly-machine.md` |
 | Character "Tikk", storyboard, motion numbers, copy | Designer | ✅ `docs/design/googly-machine-concept.md` |
 | v1 build: look-at, googly physics, print, dither post, glyph field, theory drawer | Lead | 🟡 PR #2 |
-| Look sign-off on the preview | Designer | 🟡 |
+| Look sign-off on the preview | Designer | ✅ round 2, conditions applied (`docs/design/googly-machine-signoff.md`) |
 | Code review + determinism check | QA | 🟡 |
-| v2: scroll-out, near/close zones, bored/drowsy, long-press, tilt, CSS-eyes fallback + poster, sound, Blender glTF | Lead | ⬜ |
-| References from motionsites.ai (public pages only) → experiment ideas | Researcher | 🟡 |
+| No-WebGL poster (`thumb.webp`, also the gallery card) | Lead | ✅ |
+| v2: scroll-out, near/close zones, bored/drowsy, long-press, tilt, CSS eyes over the poster, sound, Blender glTF | Lead | ⬜ |
+| References from motionsites.ai (public pages only) → experiment ideas | Researcher | ✅ `docs/research/motionsites-references.md` |
 
 ## M1: first experiment (TSL shader study + theory write-up)
 | Item | Owner | Status |
@@ -52,6 +53,11 @@ From `docs/research/ideas-shortlist.md` (Researcher, ranked) — full theory and
 | 7 | Pinned scroll storyboard (ScrollTrigger) | animation | n/a | S–M | |
 | 8 | GPU boids ribbons | compute | naive only | M–L | |
 | + | Domain-warped fBm backdrop | TSL fragment | yes | S | filler / shared background |
+| 9 | Pocket planet buddy: original toy character on a glowing planet (Fresnel atmosphere, bloom, spring parallax, googly eyes) | three.js + TSL | yes | M | from motionsites refs |
+| 10 | Starfield with shooting stars (reusable background) | TSL / points | yes | S | from motionsites refs |
+| 11 | "Type sandwich": giant headline layered behind the 3D subject | DOM + three.js | yes | S | from motionsites refs |
+| 12 | Instanced bioluminescent glass garden | TSL, instancing | yes | M | from motionsites refs |
+| 13 | Explainer: video hero vs real-time hero (cost, control, interactivity) | theory | n/a | S | from motionsites refs |
 
 Policy for compute-only experiments: WebGPU-only with a static poster and the theory text on WebGL 2 is acceptable when a reduced fallback is not cheap.
 

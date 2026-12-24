@@ -6,7 +6,7 @@ import {
 } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { uniform, uv, step, float, color, mix, smoothstep, normalWorld } from 'three/tsl';
-import { COLORS } from './palette.js';
+import { COLORS, PAPER_SHADE } from './palette.js';
 
 export const EYE_LAYER = 1;
 const deg = Math.PI / 180;
@@ -55,7 +55,7 @@ export function buildMachine() {
   // Fake cylinder shading: cream on top, warm grey toward the front/bottom, so the dither
   // shows bands across the curve (a lit paper colour sat entirely on the white tone).
   const rollMat = new MeshBasicNodeMaterial();
-  rollMat.colorNode = mix(color('#8E8272'), color(COLORS.paper), smoothstep(-0.35, 0.85, normalWorld.y));
+  rollMat.colorNode = mix(color(PAPER_SHADE), color(COLORS.paper), smoothstep(0.2, 0.85, normalWorld.y));
   const roll = new Mesh(new CylinderGeometry(0.3, 0.3, 1.5, 40), rollMat);
   roll.name = 'roll';
   roll.rotation.z = Math.PI / 2;
@@ -66,6 +66,10 @@ export function buildMachine() {
     core.position.set(sx * 0.755, 0.06, 0);
     core.rotation.y = (sx * Math.PI) / 2;
     lid.add(core);
+    const axle = new Mesh(new CylinderGeometry(0.05, 0.05, 0.06, 12), mats.ink);
+    axle.rotation.z = Math.PI / 2;
+    axle.position.set(sx * 0.78, 0.06, 0);
+    lid.add(axle);
   }
   // Paper lead: from the roll over the housing's front edge, down into the machine at 60°.
   const lead = new Mesh(new PlaneGeometry(0.8, 0.14), new MeshBasicNodeMaterial({ color: COLORS.paper, side: DoubleSide }));
@@ -97,8 +101,8 @@ export function buildMachine() {
 
   const led = new Mesh(new SphereGeometry(0.06, 16, 12), mats.led);
   led.name = 'led';
-  led.scale.setScalar(0.08 / 0.06);
-  led.position.set(-0.56, 1.98, 0.67); // P4: visible on the face plate's corner
+  led.scale.setScalar(0.065 / 0.06);
+  led.position.set(-0.6, 2.04, 0.665); // visible on the face corner, clear of the big eye
   led.layers.set(EYE_LAYER); // crisp, undithered
   root.add(led);
 

@@ -13,6 +13,8 @@ export const COLORS = {
 // 5-tone dither palette and luma band edges (sRGB luma).
 export const TONES = ['#0B0D10', '#3A1E1A', '#C8502E', '#FF8A5B', '#F4EEE2'];
 export const BANDS = [0.12, 0.32, 0.55, 0.8];
+// Paper only (roll, lead, ticket): dithers between this shade and paper white, never into orange.
+export const PAPER_SHADE = '#B9AE9C';
 
 export const MOTION = {
   aim: { zeta: 0.85, omega: 18 },

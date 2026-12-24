@@ -6,9 +6,9 @@
 //  4. The eye layer (rendered separately, not dithered) goes on top, crisp.
 import { DataTexture, RGBAFormat, NearestFilter, RepeatWrapping, RenderPipeline } from 'three/webgpu';
 import {
-  Fn, pass, uniform, screenCoordinate, screenSize, luminance, floor, mod, vec2, vec4, float, color, mix, step, max, clamp, pow, texture,
+  Fn, pass, uniform, screenCoordinate, screenSize, luminance, floor, mod, vec2, vec4, float, color, mix, step, max, min, clamp, pow, texture,
 } from 'three/tsl';
-import { TONES, BANDS, COLORS } from './palette.js';
+import { TONES, BANDS, COLORS, PAPER_SHADE } from './palette.js';
 
 function bayerTexture() {
   const m = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -35,6 +35,12 @@ export function createPost(renderer, scene, machineCam, eyeCam) {
   const uDither = uniform(1); // 0 = show the raw render (Theory toggle)
 
   const edges = [0, ...BANDS, 1];
+  const srgbLuma = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  };
+  const lShade = srgbLuma(PAPER_SHADE);
+  const lPaper = srgbLuma(COLORS.paper);
   const tones = TONES.map((h) => color(h));
 
   const out = Fn(() => {
@@ -51,8 +57,20 @@ export function createPost(renderer, scene, machineCam, eyeCam) {
     }
     const b = bayer.sample(mod(cell, 4).add(0.5).div(4)).r; // 0..1
     const idx = floor(p.sub(0.5).add(b));
+    // Body materials stop at tone 3: paper white is reserved for paper and the eyes.
+    const bodyIdx = min(idx, 3);
     let tone = tones[0];
-    for (let k = 1; k < tones.length; k++) tone = mix(tone, tones[k], step(k - 0.5, idx));
+    for (let k = 1; k < tones.length; k++) tone = mix(tone, tones[k], step(k - 0.5, bodyIdx));
+
+    // Paper is recognised by colour: low saturation and bright (the body is saturated
+    // orange, ink and shadows are dark). It gets its own 2-tone dither: shade ↔ paper white.
+    const mx = max(max(c.r, c.g), c.b);
+    const mn = min(min(c.r, c.g), c.b);
+    const sat = mx.sub(mn).div(mx.max(1e-4));
+    const isPaper = step(sat, 0.3).mul(step(0.35, l));
+    const pp = clamp(l.sub(lShade).div(lPaper - lShade), 0, 1);
+    const paperTone = mix(color(PAPER_SHADE), color(COLORS.paper), step(1, floor(pp.add(b))));
+    tone = mix(tone, paperTone, isPaper);
 
     const raw = mTex.sample(screenCoordinate.xy.div(screenSize));
     const machineRgb = mix(raw.rgb, tone, uDither);

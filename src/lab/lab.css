@@ -101,6 +101,8 @@ a { color: var(--accent); }
 
 /* No WebGL / WebGPU */
 .lab-nogl { position: absolute; inset: 0; background: var(--bg) center / cover no-repeat; display: grid; place-items: center; padding: 24px; }
+.lab-nogl.has-poster { background-size: contain; place-items: end start; padding: 24px; }
+.lab-nogl.has-poster .lab-nogl-banner { max-width: 520px; }
 .lab-nogl-banner {
   max-width: 560px; padding: 16px 20px; background: var(--surface);
   border-left: 4px solid var(--danger); border-radius: var(--r-sm);
