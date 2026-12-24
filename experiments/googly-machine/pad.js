@@ -209,6 +209,14 @@ export function createPad({ opener, onPrint, onToggle, onBusy, canPrint, sound }
   $('[data-do="clear"]').addEventListener('click', clear);
   $('.pad-close').addEventListener('click', () => close());
   root.addEventListener('pointerdown', (e) => e.target === root && close());
+  // The second tap of a double-tap on the pencil lands on the pad that just opened: swallow it.
+  // Only in the same spot, so a quick first stroke elsewhere still counts.
+  let opened = null; // { x, y, time } of the tap that opened the pad
+  for (const type of ['pointerdown', 'click']) {
+    root.addEventListener(type, (e) => {
+      if (opened && performance.now() - opened.time < 500 && Math.hypot(e.clientX - opened.x, e.clientY - opened.y) < 30) (e.stopPropagation(), e.preventDefault());
+    }, { capture: true });
+  }
 
   const print = () => {
     if (!canPrint()) return onBusy();
@@ -259,8 +267,9 @@ export function createPad({ opener, onPrint, onToggle, onBusy, canPrint, sound }
     onToggle(false);
     opener.focus({ preventScroll: true });
   };
-  pad.open = () => {
+  pad.open = (tap) => {
     root.hidden = false;
+    opened = tap?.detail ? { x: tap.clientX, y: tap.clientY, time: performance.now() } : null; // detail 0 = keyboard
     paint();
     pad.sync();
     onToggle(true);
