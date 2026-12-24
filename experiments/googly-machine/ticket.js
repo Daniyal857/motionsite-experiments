@@ -35,15 +35,12 @@ function paperTexture(text, length, rand) {
     line += w + ' ';
   }
   g.fillText(line.trim(), 20, y);
-  // A few fake receipt rules + a barcode, seeded.
-  y += 44;
-  g.fillRect(20, y, c.width - 40, 3);
-  y += 16;
-  for (let x = 20; x < c.width - 20 && y < c.height - 40; ) {
-    const w = 2 + Math.floor(rand() * 5);
-    if (rand() > 0.35) g.fillRect(x, y, w, 46);
-    x += w + 2;
-  }
+  // P8: a rule and a dashed tear line, chunky enough to survive 3 px dithering.
+  y += 50;
+  g.fillRect(20, y, c.width - 40, 6);
+  const tear = c.height - 30;
+  for (let x = 10; x < c.width - 10; x += 28) g.fillRect(x, tear, 16, 6);
+  void rand;
   const tex = new CanvasTexture(c);
   tex.flipY = false;
   tex.colorSpace = SRGBColorSpace;

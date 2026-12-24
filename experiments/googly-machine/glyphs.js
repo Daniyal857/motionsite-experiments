@@ -5,6 +5,35 @@
 const RAMP = ' .·:-=+*#%';
 const CELL = 12;
 
+// Smooth 2D value noise with quintic interpolation (P10: no blocky patches).
+function makeNoise(rand) {
+  const N = 256;
+  const perm = new Uint8Array(N * 2);
+  const vals = new Float32Array(N);
+  for (let i = 0; i < N; i++) (perm[i] = i), (vals[i] = rand());
+  for (let i = N - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [perm[i], perm[j]] = [perm[j], perm[i]];
+  }
+  for (let i = 0; i < N; i++) perm[N + i] = perm[i];
+  const q = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  return (x, y) => {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const xf = x - xi;
+    const yf = y - yi;
+    const X = xi & 255;
+    const Y = yi & 255;
+    const v00 = vals[perm[X + perm[Y]]];
+    const v10 = vals[perm[X + 1 + perm[Y]]];
+    const v01 = vals[perm[X + perm[Y + 1]]];
+    const v11 = vals[perm[X + 1 + perm[Y + 1]]];
+    const u = q(xf);
+    const v = q(yf);
+    return (v00 * (1 - u) + v10 * u) * (1 - v) + (v01 * (1 - u) + v11 * u) * v;
+  };
+}
+
 export class GlyphField {
   constructor(parent, { rand, reduced }) {
     this.canvas = document.createElement('canvas');
@@ -14,6 +43,7 @@ export class GlyphField {
     this.g = this.canvas.getContext('2d');
     this.reduced = reduced;
     this.rand = rand;
+    this.noise = makeNoise(rand);
     this.last = -1;
     this.pointer = null; // CSS px
     this.ripple = null; // { x, y, t0 }
@@ -60,13 +90,11 @@ export class GlyphField {
     const ripA = rip ? Math.max(0, 1 - (t - rip.t0) / 0.6) : 0;
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
-        const x = i * 0.11;
-        const y = j * 0.11;
-        // Domain-warped sines: cheap, smooth, slowly drifting (period ~8 s).
-        const wx = x + 0.9 * Math.sin(y * 0.7 + t * 0.35);
-        const wy = y + 0.9 * Math.cos(x * 0.6 - t * 0.28);
-        let v = 0.5 + 0.25 * Math.sin(wx * 1.3 + t * 0.4) + 0.25 * Math.cos(wy * 1.1 - t * 0.3);
-        v = v * v * 0.55; // keep it mostly dark
+        // Two octaves of drifting value noise (gain 0.5), period of change ~8 s.
+        const x = i * 0.06 + t * 0.05;
+        const y = j * 0.06 - t * 0.03;
+        let v = (this.noise(x, y) + 0.5 * this.noise(x * 2.1 + 17, y * 2.1 - t * 0.08)) / 1.5;
+        v = v * v * 0.6; // keep it mostly dark
         const cx = i * CELL + CELL / 2;
         const cy = j * CELL + CELL / 2;
         let boost = 0;
@@ -78,7 +106,9 @@ export class GlyphField {
           const d = Math.abs(Math.hypot(cx - rip.x, cy - rip.y) - ripR);
           if (d < 40) boost += 3 * ripA * (1 - d / 40);
         }
-        const idx = Math.min(RAMP.length - 1, Math.floor(v * 10 + (jitter[j * cols + i] - 0.5) * 1.6 + boost));
+        // Cap at '=' (step 5) outside the cursor glow and ripple.
+        const cap = boost > 0.2 ? RAMP.length - 1 : 5;
+        const idx = Math.min(cap, Math.floor(v * 10 + (jitter[j * cols + i] - 0.5) * 1.6 + boost));
         if (idx <= 0) continue;
         g.fillStyle = styles[idx];
         g.fillText(RAMP[idx], cx, cy);

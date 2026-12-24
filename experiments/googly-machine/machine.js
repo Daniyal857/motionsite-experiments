@@ -5,7 +5,7 @@ import {
   MeshBasicNodeMaterial, MeshStandardNodeMaterial, DoubleSide,
 } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { uniform, uv, step, float, color } from 'three/tsl';
+import { uniform, uv, step, float, color, mix, smoothstep, normalWorld } from 'three/tsl';
 import { COLORS } from './palette.js';
 
 export const EYE_LAYER = 1;
@@ -43,21 +43,40 @@ export function buildMachine() {
 
   const body = box('body', [1.6, 2.0, 1.3], 0.22, [0, 1.12, 0], mats.body);
   root.add(body);
-  root.add(box('face', [1.36, 1.7, 0.04], 0.02, [0, 1.14, 0.66], mats.face));
+  // P5: a dark groove frame so the face plate reads under the dither.
+  root.add(box('face_groove', [1.42, 1.76, 0.04], 0.16, [0, 1.14, 0.655], mats.rubber));
+  root.add(box('face', [1.36, 1.7, 0.04], 0.14, [0, 1.14, 0.67], mats.face));
 
   const lid = new Group(); // roll housing yaws a little extra (wobbly lid)
   lid.name = 'roll_housing';
   lid.position.set(0, 2.3, -0.12);
   lid.add(box('housing', [1.3, 0.46, 0.9], 0.18, [0, 0, 0], mats.bodyDark));
-  const roll = new Mesh(new CylinderGeometry(0.3, 0.3, 1.1, 32), mats.paper);
+  // P1: a lit roll that pokes out past both sides, with dark cores, so it reads as a roll.
+  // Fake cylinder shading: cream on top, warm grey toward the front/bottom, so the dither
+  // shows bands across the curve (a lit paper colour sat entirely on the white tone).
+  const rollMat = new MeshBasicNodeMaterial();
+  rollMat.colorNode = mix(color('#8E8272'), color(COLORS.paper), smoothstep(-0.35, 0.85, normalWorld.y));
+  const roll = new Mesh(new CylinderGeometry(0.3, 0.3, 1.5, 40), rollMat);
   roll.name = 'roll';
   roll.rotation.z = Math.PI / 2;
-  roll.position.set(0, 0.12, 0);
+  roll.position.set(0, 0.06, 0); // centre y 2.36
   lid.add(roll);
+  for (const sx of [-1, 1]) {
+    const core = new Mesh(new CircleGeometry(0.1, 24), mats.ink);
+    core.position.set(sx * 0.755, 0.06, 0);
+    core.rotation.y = (sx * Math.PI) / 2;
+    lid.add(core);
+  }
+  // Paper lead: from the roll over the housing's front edge, down into the machine at 60°.
+  const lead = new Mesh(new PlaneGeometry(0.8, 0.14), new MeshBasicNodeMaterial({ color: COLORS.paper, side: DoubleSide }));
+  lead.name = 'paper_lead';
+  lead.rotation.x = -30 * deg;
+  lead.position.set(0, 0.17, 0.485);
+  lid.add(lead);
   root.add(lid);
 
-  root.add(box('slot_out', [1.0, 0.07, 0.1], 0.03, [0, 0.78, 0.64], mats.ink));
-  root.add(box('lip', [1.1, 0.06, 0.16], 0.03, [0, 0.72, 0.7], mats.bodyDark));
+  root.add(box('slot_out', [1.0, 0.07, 0.1], 0.03, [0, 0.78, 0.66], mats.ink));
+  root.add(box('lip', [1.1, 0.04, 0.16], 0.02, [0, 0.73, 0.73], mats.face)); // P6: a lit lower lip
   for (const [x, z] of [[-0.55, -0.42], [0.55, -0.42], [-0.55, 0.42], [0.55, 0.42]]) {
     root.add(box('foot', [0.3, 0.12, 0.3], 0.06, [x, 0.06, z], mats.rubber));
   }
@@ -78,7 +97,9 @@ export function buildMachine() {
 
   const led = new Mesh(new SphereGeometry(0.06, 16, 12), mats.led);
   led.name = 'led';
-  led.position.set(-0.62, 2.1, 0.4);
+  led.scale.setScalar(0.08 / 0.06);
+  led.position.set(-0.56, 1.98, 0.67); // P4: visible on the face plate's corner
+  led.layers.set(EYE_LAYER); // crisp, undithered
   root.add(led);
 
   // Eyes live on EYE_LAYER: rendered crisp, undithered, on top.
@@ -97,7 +118,7 @@ export function buildMachine() {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.002;
 
-  return { rig, root, body, lid, crank, led, ledLevel, eyes, shadow, mats, slot: { y: 0.78, z: 0.69 } };
+  return { rig, root, body, lid, crank, led, ledLevel, eyes, shadow, mats, slot: { y: 0.78, z: 0.71 } };
 }
 
 function makeEye(side, r, [x, y, z]) {

@@ -53,11 +53,12 @@ export async function startLoop(renderer, experimentStep) {
       step(time, 0);
       await new Promise(requestAnimationFrame);
     };
+    // One render per call: three's RenderPipeline re-renders scene passes only once per
+    // browser frame, so n renders in a row would all show the first step. Experiments
+    // must therefore treat step(time, dt) as "show time t" (fast-forwarding any simulation).
     lab.frame = async (n = 1) => {
-      for (let i = 0; i < n; i++) {
-        time += FIXED;
-        step(time, FIXED);
-      }
+      time += n * FIXED;
+      step(time, n * FIXED);
       await new Promise(requestAnimationFrame);
     };
     return;

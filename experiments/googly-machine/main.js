@@ -33,14 +33,15 @@ if (created) {
   const machine = buildMachine();
   scene.add(machine.rig, machine.shadow);
 
-  const hemi = new HemisphereLight('#fff4ec', '#2a1a16', 0.8);
+  // P2: warm fill so the shadow side stays on tone 1 or above.
+  const hemi = new HemisphereLight('#FFE6D8', '#3A1E1A', 1.15);
   const key = new DirectionalLight('#ffffff', 1.6);
   key.position.set(-0.5, 1, 0.8).multiplyScalar(6);
-  const rim = new DirectionalLight('#ffd9c8', 0.9);
-  rim.position.set(3, 2, -4);
+  const rim = new DirectionalLight('#FFB08A', 0.8);
+  rim.position.set(1.2, 0.8, -1.0).multiplyScalar(5);
   // A close point light above the front gives the flat face a top → bottom falloff,
   // which the dither turns into visible tone steps.
-  const top = new PointLight('#fff1e6', 14, 0, 2);
+  const top = new PointLight('#fff1e6', 10.5, 0, 2); // P3: ×0.75 keeps the body off the paper-white tone
   top.position.set(-0.8, 3.4, 2.4);
   for (const l of [hemi, key, rim, top]) {
     l.layers.enableAll();
@@ -57,7 +58,7 @@ if (created) {
     const z = Math.max(7.5, 1.7 / (Math.tan(15 * deg) * aspect));
     const narrow = aspect < 0.8;
     camera.aspect = aspect;
-    camera.position.set(0, 1.5, z);
+    camera.position.set(0, 2.6, z); // slightly above the roll so its curve and the housing top read
     camTarget.set(0, narrow ? 0.6 : 1.3, 0);
     camera.lookAt(camTarget);
     camera.updateProjectionMatrix();
