@@ -615,7 +615,7 @@ if (created) {
     const stream = Math.min(1.3, Math.hypot(P.leanF, P.leanR) * 3);
     D.chain.forEach((l, k) => {
       l.rotation.x = -(0.25 + stream * 0.4) * (k ? 0.5 : 1) + (reduced ? 0 : Math.sin(pt * 1.25 + k) * 0.1); // no idle breeze under reduced motion
-      l.rotation.z = Math.sin(pt * 0.8 + k * 0.7) * 0.1;
+      l.rotation.z = reduced ? 0 : Math.sin(pt * 0.8 + k * 0.7) * 0.1;
     });
   }
 
