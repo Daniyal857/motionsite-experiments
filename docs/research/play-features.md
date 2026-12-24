@@ -20,7 +20,7 @@ Links were checked through web search only. Most of these ideas reuse code alrea
 - **No reading required:** icons, gestures and the characters' reactions carry meaning. Any text (Tikk's tickets) is a bonus, never needed.
 - **Nothing punishing:** no fail state, timer, score loss or "game over". Every action gets a positive or funny reaction.
 - **No network, accounts or analytics.** `localStorage` is used only in the optional items marked 💾, always inside `try/catch`. If storage is blocked or full, the feature still works for the session and simply forgets.
-- **Sound off by default:** reuse each page's existing toggle. Any new sounds are **synthesised with Web Audio** (oscillator plus envelope), with no sample files. Nothing plays under `?freeze` or on clock replay, matching the snail's rule.
+- **Sound:** off by default, using the shared kit and button proposed in **§0**. Sounds are synthesised with Web Audio (no sample files in v1). Nothing plays under `?freeze` or on clock replay.
 - **Reduced motion:** each idea has an explicit `reduced:` line. The general rule is to keep the cause and effect but swap motion for a cut or fade, with no camera moves and no shake.
 - **Bundle:** no new dependencies. Every idea is our own code, estimated at **≤ 4 kB gz** per idea (snail has 17.3 kB headroom, pocket 21, Tikk 21.3, sdf 27.5). Two ideas per page fit comfortably; four do not on the snail.
 - **Holiday layer (ends Jan 2):** nothing depends on it. Where a holiday variant is cheap, it is a skin (`flags.holiday`), never a separate mechanic, so the feature behaves identically after Jan 2.
@@ -30,6 +30,195 @@ Links were checked through web search only. Most of these ideas reuse code alrea
   - Every new random choice draws from a **new `makeRandom(salt)` stream** with a unique salt, recreated on reset. These streams are seeded under `?freeze`.
   - Each feature gets a test hook (`__lab.<verb>()`), so Playwright can trigger it without a pointer.
   - 💾 saved state is **read once at load and only displayed**. It never feeds the sim, so `?freeze&t=` stays pixel-stable. Under `?freeze` storage is not read at all.
+
+---
+
+## 0. Sound (owner priority)
+
+**Starting point:** `experiments/mind-the-snail/sound.js`, read in full.
+- **What it does well:**
+  - three synthesised voices: a sine "plink" with a pitch drop, a band-passed noise "crunch", and a low-passed noise "rain";
+  - off by default and silent under `?freeze`;
+  - an event's sim time guards against replays after a seek.
+- **What to fix before scaling it to four games:**
+  - no master gain or limiter (each voice connects straight to `destination`);
+  - a new noise buffer is generated on **every** crunch and rain (garbage, plus a CPU spike);
+  - nothing caps the number of voices or rate-limits repeats;
+  - no handling of a hidden tab;
+  - the first `AudioContext` is created lazily inside a sound call, which may not be inside a user gesture.
+
+### 0.1 How to make the sounds: synthesis vs samples vs a mix
+
+| | **Web Audio synthesis** (what Gus does) | **Small recorded samples** (CC0 only) | **Mix** (synthesis + a few samples) |
+|---|---|---|---|
+| **Size** | ~2–3 kB gz for a shared kit, plus ~0.5–1 kB per game of "patches". It counts against the JS budget (each page has ≥ 17 kB headroom). | 0 kB of JS, but **assets**: a 0.2–0.5 s mono clip is roughly 3–8 kB as AAC/MP3 at 64–96 kbps; 15–20 clips per game is about 60–150 kB per page. Plus fetch and `decodeAudioData` before the first play. | Kit + 3–6 clips per game (about 20–40 kB of assets). |
+| **Quality** | Excellent for tonal, "toy" and abstract sounds (plinks, boops, chimes, whooshes, ticks). Weak for complex real-world textures (paper tearing, clay squelch), which sound "synthy" unless crafted carefully. | Realistic textures immediately. The risk is that clips sound like stock libraries, or mismatch the stylised look. | Best of both: synthesis for everything musical or abstract, samples only for 1–2 signature textures. |
+| **Phone latency** | Lowest: nodes start on the next render quantum, with an `"interactive"` latency hint (the default). | Same once decoded into an `AudioBuffer` and played through an `AudioBufferSourceNode`. **Never** use `<audio>` elements for effects, which are much slower and less reliable on iOS. | Same as either. |
+| **Originality and licence** | 100 % original by construction: no licence tracking. | CC0 only, with a per-file licence log (below). Popular CC0 packs are recognisable to some ears. | A small licence log. |
+| **Variation** | Free: randomise pitch, filter and length per hit. | Needs several takes per sound, plus pitch and gain jitter. | Mixed. |
+| **Effort** | Medium: sound design in code needs ear-tuning sessions. | Low to integrate; medium to curate and trim. | Medium. |
+
+**Recommendation: synthesis for v1, with an optional "texture slot" later.** Reasons:
+- zero asset bytes and no licence risk;
+- the best phone latency, and every sound naturally varies;
+- it matches the lab's ethos (sound as theory: you can explain each patch in the Theory drawer).
+
+If after a listening review one texture still sounds too synthetic (most likely Tikk's ticket **tear**, or Dibble's **dig**), allow **≤ 3 CC0 clips per game** as a v2. If we do:
+- **Sources:**
+  - [Kenney "Interface Sounds"](https://kenney.nl/assets/interface-sounds) is CC0 per kenney.nl, also on [OpenGameArt (CC0)](https://opengameart.org/content/interface-sounds);
+  - [Freesound](https://freesound.org/) with the **CC0 license filter** only; its forum confirms that CC0 needs no attribution, but keep proof.
+- **Rule:** every clip gets a row in `experiments/<slug>/sounds/LICENSES.md` with the file, its source URL, the author, "CC0 1.0", the download date and a screenshot of the licence page saved in the PR.
+- **Format:** mono, trimmed, with 5 ms fades baked in, delivered as `.m4a` (AAC). It decodes on every target browser; check before adding Opus-only files.
+
+### 0.2 Sound directions per game
+
+**General anti-annoyance rules** apply to every direction below and are implemented once in the shared kit (§0.4):
+1. **Variation:** each trigger randomises pitch ±6–10 %, gain ±2 dB and filter cutoff ±10 %, and some sounds rotate between 2–3 patch variants. The jitter uses a **separate, unseeded audio RNG**. It must **never draw from `makeRandom` sim streams**, or turning sound on would shift the simulation's random sequence and break determinism.
+2. **Rate limits:** a per-sound cooldown (e.g. plinks at most 10/s, ticks at most 12/s, footsteps at most 6/s) and a global cap of **8 concurrent voices**. The oldest quiet voice is stolen, with a 20 ms fade.
+3. **Repetition ducking:** the same sound within 400 ms plays 1.5 dB quieter each time, recovering over 1 s, so frantic tapping gets gentler, not louder.
+4. **Short and soft:** one-shots last ≤ 0.6 s. Ambience beds (rain, wind, night) sit ≥ 18 dB below one-shots and fade in and out over ≥ 0.8 s. The default master volume is 0.6.
+5. **A musical safety net:** every pitched sound uses one shared **pentatonic** scale per game (a different key per game), so overlapping sounds never clash. The scales are generative, never a melody, so **no recognisable tunes**.
+6. **Never the only cue:** every sound below accompanies an existing visual (already true in all four games). Nothing important is audio-only.
+
+#### Gus (cut paper, wet garden)
+
+| | Direction | Character |
+|---|---|---|
+| ⭐ **A** | **"Paper & dew"** | Dry papery foley plus glassy water. Soft, close, intimate, like a pop-up book in a garden. |
+| B | "Garden kalimba" | Every action is a mellow plucked tone (a sine plus a fast-decaying 2nd partial) in C pentatonic: drops descend, food ascends. |
+| C | "Squishy foley" | Wet squelches and pops (low-passed noise with pitch-bent sines). Funny, but risks "gross" for some kids. |
+
+**Direction A event map:**
+- **stalk retract or poke:** a paper flick, 40 ms band-passed noise at 3 kHz with a fast flutter;
+- **shell slam:** a cardboard "thock", a 160 Hz sine with a 60 ms pitch drop plus a noise click;
+- **shell rock:** a quieter tick on each swing reversal, rate-limited to 3 total;
+- **dew drop lands:** the existing plink;
+- **bead split:** 2–3 tiny plinks 30 ms apart, rising;
+- **drinking:** a soft sip (a low-passed noise swell, 120 ms) every 2nd sip;
+- **eating:** the existing crunch (cached buffer) per bite, plus a paper-rustle tail on the last bite;
+- **rain:** the existing patter bed, plus a random sparse plink layer at ≤ 4/s;
+- **sleep bubbles:** a soft rising blip per bubble;
+- **wake flinch:** a double paper flick;
+- **sulk:** a low two-note sine glide down, "hmph";
+- **ladybird or sticker** (if built): a sticker "thup" (a low thump plus a paper tick).
+
+#### Dibble (clay planet, sky)
+
+| | Direction | Character |
+|---|---|---|
+| ⭐ **A** | **"Clay & cosmos"** | Squishy clay foley on the ground; soft, airy pads and chirps in the sky. Warm and sleepy. |
+| B | "Music-box planet" | Spinning the planet strums a generative pentatonic arpeggio whose speed follows ω; plants and moons each own a note. Very musical; risks being busy. |
+| C | "Tiny space radio" | Bleeps and sweeps. Fun, but closest to stock sci-fi clichés. |
+
+**Direction A event map:**
+- **Dibble's footstep:** a clay "boop", a sine 220→140 Hz over 50 ms through a low-pass. Played on **every 2nd stop-motion frame** at most, so ≤ 6/s, alternating 2 pitches.
+- **dig or plant:** three gritty noise bursts with a falling band-pass;
+- **sprout grows:** a rising soft whistle (sine 600→900 Hz, 300 ms);
+- **pluck into a moon:** a rubber-band "thwip" (a sine glide up with slight vibrato);
+- **moon in orbit:** each moon hums a quiet sustained pentatonic tone, slightly detuned (−30 dB), panned by its x position;
+- **spin:** a wind whoosh bed (low-passed noise) whose cutoff and gain follow |ω|;
+- **delight hop:** a tiny "boing";
+- **tumble:** a "wheee" glide;
+- **burrow protest:** a muffled grumble (low-passed, modulated noise);
+- **sky-dial detent:** a wooden click (a 1.2 kHz sine burst, 15 ms);
+- **night:** sparse synthesised crickets (AM-modulated 4.4 kHz sine chirps, 1–3 per second at random, −28 dB);
+- **gust** (if built): a whoosh sweeping left to right with a stereo pan.
+
+#### Tikk (desk machine, dithered print)
+
+| | Direction | Character |
+|---|---|---|
+| ⭐ **A** | **"Desk mechanism"** | Small motors, plastic ticks and paper. Tactile, a little comical: a busy machine. |
+| B | "Lo-fi bleeps" | Square-wave blips through a bit-crusher (a `WaveShaperNode` staircase) to echo the dither. A strong concept match, but it needs care to avoid generic chiptune. |
+| C | "Office room" | A quiet room tone plus paper sounds. Realistic, but understated for kids. |
+
+**Direction A event map:**
+- **print feed:** 8 stepped motor "zzt" pulses, each a filtered sawtooth at 95–140 Hz for 60 ms, **synced to the existing 8 feed jerks**;
+- **tear-off:** a ripping noise sweep (a band-pass sweeping 4 kHz→800 Hz over 150 ms);
+- **ticket lands:** a soft paper slap;
+- **googly pupils rattling:** tiny plastic ticks (a 5 ms high-passed click), **only on rim hits above a speed threshold**, capped at 12/s and 2 per eye per frame;
+- **greeting "HELLO.":** a two-note mechanical chirp;
+- **body hop on hover:** a spring "dink";
+- **draw-a-ticket** (if built): pencil scratch while drawing (noise gated by pointer speed, −20 dB);
+- **feed-it-back** (if built): a gulp (a low sine drop) plus a hiccup blip.
+
+#### SDF liquid
+
+| | Direction | Character |
+|---|---|---|
+| ⭐ **A** | **"Liquid glass"** | Bloops, pops and a soft glassy drone. Calm and satisfying, like an ASMR fidget toy. |
+| B | "Generative ambient" | `k` and the blob count control a slow pentatonic pad and chimes. Very calming, but less cause and effect. |
+| C | "Rubber toy" | Squeaks and stretches (a band-pass sweep with resonance). Funny, but can grate fast. |
+
+**Direction A event map:**
+- **blob merge:** a "bloop", a sine with an upward pitch bend, pitch ∝ 1/radius;
+- **split or neck snaps:** a pop (a 10 ms noise burst plus a high sine blip);
+- **hold-squeeze:** a stretchy resonant filter sweep tied to `k`, sustained while held, released with an elastic wobble;
+- **drop blob** (if built): a droplet plink;
+- **jelly drum** (if built): a pitched thump per tap, pitch by blob size;
+- **idle bed:** an optional, very quiet glassy drone (two detuned sines through a low-pass whose cutoff follows the blend `k`), at −30 dB, fading out after 20 s of no input.
+
+### 0.3 Phone behaviour (with sources)
+
+1. **Unlocking audio on the first tap.** Chrome (since v71) and Safari keep an `AudioContext` **suspended** until a user gesture, and you must call `resume()` (or create the context) **inside** a gesture handler.
+   - Use `click` / `pointerup` / `keydown`. Several WebKit reports show **`touchstart` doesn't count** on iOS.
+   - Because our sound is **off by default**, the **Sound button click is the unlock**: create or resume the context synchronously in that handler and play a silent 1-sample buffer to fully "warm" iOS.
+   - If the remembered preference is "on" (§0.4), the page starts **armed**: the first `pointerup`/`keydown` anywhere resumes the context. Until then the button shows a small "tap to hear" state.
+   - Sources: [Chrome, *Web Audio, Autoplay Policy and Games*](https://developer.chrome.com/blog/web-audio-autoplay) · [Chrome autoplay policy](https://developer.chrome.com/blog/autoplay) · [WebKit bug 149367](https://bugs.webkit.org/show_bug.cgi?id=149367) (I haven't confirmed which WebKit report carries the `touchstart` reclassification, so test `pointerup`/`click` on iOS) · [Apple Developer Forums thread on Web Audio after interaction](https://developer.apple.com/forums/thread/23499)
+2. **The iPhone silent (ring/silent) switch.**
+   - Web Audio on iOS is treated as **"ambient"** audio by default, so it is **muted when the switch is on silent** (WebKit bug 237322).
+   - Safari exposes `navigator.audioSession.type`. Setting `'playback'` makes Web Audio ignore the silent switch, but it **also applies to the whole page**, and it interrupts other apps' audio, such as a parent's podcast.
+   - **Recommendation:** keep the default (or set `'ambient'` explicitly where available). The silent switch should silence a kids' toy, so a parent's expectation wins. Sound is never the only cue, so nothing is lost.
+   - Add a tiny tooltip on the Sound button for iOS: "No sound? Check the silent switch." (an icon plus short text, shown once).
+   - Sources: [MDN, Audio Session API](https://developer.mozilla.org/en-US/docs/Web/API/Audio_Session_API) · [MDN, `AudioSession.type`](https://developer.mozilla.org/docs/Web/API/AudioSession/type) · [W3C Audio Session draft](https://w3c.github.io/audio-session/) · [WebKit bug 237322 (Web Audio muted by the ringer switch)](https://auto-bugs.webkit.org/show_bug.cgi?id=237322) · [WebKit bug 251532 (playback type and silent mode)](https://bugs.webkit.org/show_bug.cgi?id=251532)
+3. **Pausing when the tab is hidden.**
+   - On `visibilitychange` → hidden: fade the master gain to 0 over 50 ms, then `ctx.suspend()`, remembering that we did.
+   - On visible: `resume()` **only if** sound is enabled and we suspended it (MDN's pattern, so we never start audio the user didn't ask for).
+   - **Rearm on failure:** WebKit reports cases where audio stays silent after returning from the background (iOS 17.4–17.5), and where a resume inside `visibilitychange` needed a delay or `pageshow`. If `ctx.state` isn't `'running'` 300 ms after becoming visible, close and recreate the context on the next tap.
+   - Sound must also never play while `document.hidden`, and the render loop already pauses.
+   - Sources: [MDN, Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API) · [WebKit bug 202846 (resume after suspending in visibilitychange)](https://bugs.webkit.org/show_bug.cgi?id=202846) · [WebKit bug 273511](https://bugs.webkit.org/show_bug.cgi?id=273511) (found in the same search as the iOS 17.4–17.5 audio-lost regression report; which bug is which is unconfirmed)
+4. **Clicks and pops.**
+   - Clicks happen when a waveform is cut away from a zero crossing, or a gain jumps instantly. Every voice therefore:
+     - **starts** at gain 0 with a 2–5 ms attack (`setValueAtTime(0)` then a linear ramp);
+     - **ends** with a ramp or `setTargetAtTime(0, t, 0.01–0.015)` and only calls `stop()` after the tail;
+     - never assigns `.value` directly mid-sound.
+   - Use exponential ramps only toward 0.0001, not 0.
+   - Noise buffers are generated **once** and reused, with randomised start offsets for variety, which also removes the per-call allocation spike.
+   - Sources: [MDN, `setTargetAtTime()`](https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime) · [MDN, Web Audio best practices](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices) · [*Web Audio: the ugly click and the human ear*](https://alemangui.github.io/ramp-to-value)
+5. **Latency.** Use the default `latencyHint: 'interactive'`. Read `baseLatency`/`outputLatency` only for diagnostics; don't compensate the sim, since audio is output only. Bluetooth headphones add noticeable delay, which is acceptable for toys. Sources: [MDN, `baseLatency`](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/baseLatency) · [MDN, `outputLatency`](https://developer.mozilla.org/docs/Web/API/AudioContext/outputLatency)
+
+### 0.4 A shared sound kit: `src/lab/sound.js` (proposal)
+
+**One module (~2.5 kB gz) used by all four games.** Gus's `sound.js` becomes a set of "patches" on top of it.
+
+```
+createLabSound({ allowed }) → kit
+  kit.enabled             // user preference (shared across games)
+  kit.toggle()            // called from the shared Sound button's click: unlocks the context
+  kit.play(name, t, opts) // one-shot; t = sim time (replay guard); opts: { pitch, gain, pan }
+  kit.bed(name, level)    // continuous layer (rain, wind, drone): set a target level, smoothed
+  kit.define(name, patchFn, { cooldown, maxVoices, duck }) // per-game patch registry
+  kit.volume              // master 0..1 (default 0.6)
+```
+
+- **Graph:** voices → per-voice gain → **master gain** → **limiter** (a `DynamicsCompressorNode` set as a limiter: threshold −6 dB, knee 0, ratio 20, attack 0.003 s, release 0.15 s) → destination. The limiter keeps stacked hits (a rain bed plus several plinks) from clipping on phone speakers. Sources: [MDN, `DynamicsCompressorNode`](https://developer.mozilla.org/en-US/docs/Web/API/DynamicsCompressorNode) · [MDN, `ratio`](https://developer.mozilla.org/en-US/docs/Web/API/DynamicsCompressorNode/ratio)
+- **Shared Sound button in `src/lab/chrome.js`:**
+  - the same icon and position on every game: a speaker glyph, `aria-pressed`, the label "Sound", ≥ 44 px touch target;
+  - a small volume slider in the existing settings or Theory area (desktop) or on long-press (phone), which is also a keyboard-reachable `<input type="range">`.
+  - It replaces the per-page buttons (Gus has one today).
+- **Remembered choice:**
+  - `localStorage['lab:sound'] = '1' | '0'` and `lab:volume`, read and written in `try/catch`. If storage is blocked, it stays off and forgets, with no error.
+  - **Off by default** on first visit.
+  - "On" carries to the other games, but each page still needs its first tap to unlock (see §0.3.1). Under `?freeze` it is never read.
+- **Determinism guarantees:**
+  - the kit is output only; the sim never reads audio state;
+  - jitter uses its own unseeded RNG, never `makeRandom`;
+  - `play(name, t)` drops events with `t` older than the last played (replay after a seek);
+  - `allowed()` returns false under `?freeze` and while hidden;
+  - tests assert `?freeze&t=` frames are identical with sound on or off.
+- **Reduced motion:** sound stays available (it isn't motion), but **beds and drones are off**, and only direct feedback for the user's own actions plays.
+- **Holiday:** a `kit.season` flag lets a game swap 1–2 patches (e.g. Tikk's hello chirp → three bell-like notes on the pentatonic, never a known carol). It falls back to normal after Jan 2.
+- **Budget:** ~2.5 kB gz for the kit plus ~1 kB of patches per game. That fits all four pages (snail 282.7 + ~3.5 = 286 kB).
 
 ---
 
