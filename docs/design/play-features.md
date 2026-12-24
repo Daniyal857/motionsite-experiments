@@ -385,3 +385,128 @@ There are **no new on-screen buttons**: all of it happens in the scene, on the p
 7. **Budget:** with 12 blooms and 3 moons, ≤ 75 draw calls (instance petals and bumps) and no frame over 20 ms on the QA laptop.
 8. **Reduced motion:** cross-fades only; no sway, stagger or overshoot.
 9. **Holiday off:** identical (the hat is a skin; no garden logic depends on it).
+
+---
+
+## 4. Liquid: jelly drum and shape stamps
+
+### 4.1 Controls and layout
+
+A **stamp tray**, bottom-centre, 16 px from the bottom edge: **4 round buttons**, **48 px** each, gap 8 (216 px row).
+
+- Off: background `#1C2027`, 1 px border `#6B7480` (3.8:1), line icon 24 px in `#E8EAED`.
+- On: fill lab mint `#7CF2C8`, icon `#0B0D10`.
+- Icons: **star**, **heart**, **cube**, **ring**. Each is a `<button aria-pressed>` with `aria-label` "Pour into a star" / "heart" / "cube" / "ring". The jelly drum needs **no button** (tap the liquid).
+
+| Viewport | Layout |
+|---|---|
+| 1440×900 | tray bottom-centre; the key-hint line stays bottom-left (left 16, it ends ~430 px in, clear of the tray at x 612–828); pause bottom-right (44 px); Sound in the top bar |
+| **390×664** | tray bottom-centre (x 87–303); pause x 330–374; **key-hint line hidden** (it's keyboard text, irrelevant on touch); Sound in the top bar |
+| **844×390** | tray bottom-centre (x 314–530); the key-hint line would collide, so **hide it below 480 px height** (`@media (max-height: 480px)`); it stays reachable in the Theory drawer |
+
+**Tap vs hold on the liquid:** a **tap** (released < 200 ms, < 8 px movement) is the **jelly drum**; a **hold** (≥ 200 ms) is the existing **squeeze**. Pointer movement still tilts the camera as now.
+
+### 4.2 Jelly drum
+
+**Hit:** a CPU ray-march at the tap pixel, using the same SDF (≤ 3 primitives, cheap), gives the hit point and which primitive is nearest. A tap that misses the liquid draws a small mint ring (12 px, 30 %, 300 ms) at the pointer: friendly feedback, no penalty.
+
+**Ripple (surface displacement):** `f(p) + A·sin(k·|p − hit| − ω·t′)·e^(−λ·t′)`
+
+| Param | Value |
+|---|---|
+| amplitude A | **0.035** (keep ≤ 0.04 so the SDF stays near-Lipschitz) |
+| wavenumber k | **14** rad/unit |
+| speed ω | **18** rad/s (front speed about 1.3 u/s) |
+| decay λ | **3.0** s⁻¹ (about 1 s to fade) |
+| stacking | up to **4** ripples (the oldest drops) |
+| step scale while active | 1.0 → **0.85** |
+
+**Storyboard:**
+
+| Beat | What happens | Numbers |
+|---|---|---|
+| Rest | Liquid on its 24 s loop. | — |
+| Anticipation | Hover over the liquid: cursor `pointer`, plus a faint mint ring (8 px, 30 %) at the would-be hit point. | follows the pointer |
+| Action | Tap: the hit primitive **squashes** (scale 0.95 along the view direction) and a ripple starts at the hit point. | squash 80 ms down, 220 ms back (`back.out(2)`) |
+| Reaction | The ripple runs over the surface. The wavefront gets an iridescence flash (+0.15 brightness on the ramp, in a ring following the wave). Fast taps stack into interference patterns. | ~1 s |
+| Settle | Ripples decay; the loop never pauses. | — |
+| With a stamp held | Tapping a stamped shape makes it **jiggle like jelly**: same ripple, plus a scale impulse (ζ 0.3 / ω₀ 14). Star-shaped jelly. | — |
+
+**Notes (glass and water ★):** "big boom low, small plink high". Pitch comes from the hit primitive's **mass**, quantised to a C-major pentatonic so taps always sound musical:
+
+| Hit | Base note |
+|---|---|
+| rounded box (largest volume) | **G2 98 Hz** |
+| sphere | **C3 131 Hz** |
+| torus (thinnest) | **E3 165 Hz** |
+| stamped shape | its own note: star A3 220, heart G3 196, cube G2 98, ring E3 165 |
+
+- When the shapes are merged, the pitch drops with the blend: × (1 − 0.25 · k / 1.5), then snaps to the nearest pentatonic step. More melted = heavier = lower.
+- The voice is the "boing-gloop" from sound.md: a sine plus a low band-pass with vibrato that decays 6 → 0 Hz over 0.9 s. A 5 ms attack, 0.9 s decay. The ripple is its visual cue.
+
+### 4.3 Shape stamps
+
+| Shape | SDF | Size | Iridescence ramp offset during the stamp |
+|---|---|---|---|
+| **Star** | 2D five-point star (IQ), extruded and rounded | outer r **0.95**, inner r **0.45**, thickness **0.35**, rounding **0.08** | **0.90** (amber) |
+| **Heart** | 2D heart (IQ), extruded and rounded | width **1.6**, thickness **0.40**, rounding **0.10** | **0.55** (violet-pink) |
+| **Cube** | existing rounded box | half-extent **0.70**, corner **0.18** | **0.00** (mint) |
+| **Ring** | existing torus | R **0.85**, r **0.30** | **0.30** (mint-violet) |
+
+**Storyboard:**
+
+| Beat | What happens | Numbers |
+|---|---|---|
+| Rest | Tray visible; no button pressed. | — |
+| Anticipation | Press Star: the liquid **"inhales"**: the 3 primitives pull toward the centre, and k rises to 1.0 (everything melts into one blob). The loop timeline pauses. | 200 ms `power2.in` |
+| Action | **Pour**: s goes 0 → 1 in `mix(f_blob, f_shape, s)`; the march step scale drops to **0.8** during the morph (an interpolated SDF isn't a true distance); the iridescence offset tweens to the shape's value. | **1.2 s** `power2.inOut` |
+| Reaction | A **"set" jiggle**: a scale impulse (ζ 0.3 / ω₀ 14, ~6 % overshoot), plus one ripple from the top. | ~0.5 s |
+| Hold | The shape holds for **3 s**. Its button shows the hold as a **draining ring** around the icon (a 2 px mint arc, 360° → 0°): a visual timer, no reading needed. | 3 s |
+| Settle | **Melt back**: s 1 → 0 and the offset returns; then the primitives move back out and the loop resumes from where it paused. | 1.0 s `power1.in` |
+
+- Pressing another stamp during the hold morphs **directly** shape → shape (0.9 s).
+- Pressing the **same** stamp again restarts its 3 s hold. Only one stamp at a time.
+
+### 4.4 Discovery (no reading)
+
+- **Drum:** about 3 s after load (once the intro is done), one **demo tap** plays: a ripple from the front of the blob, plus a 24 px "tap" ring icon (a fingertip circle) that pulses there once. Sound plays only if it's on.
+- **Stamps:** on first view, the 4 tray buttons **glint** in sequence (a sheen sweep, 150 ms each, 100 ms apart).
+- After **30 s** idle (once per visit), the liquid stamps itself into a random shape as a demo, with that shape's button lighting up.
+
+### 4.5 Keyboard
+
+- Tab order: bar → stamp tray (4 buttons) → canvas.
+- **1–4** stamp star, heart, cube, ring.
+- Drum: **Space** taps the selected primitive **when the canvas or page has focus** (not a button). **J** does the same everywhere, as an alias.
+- **[ / ]** cycle the selected primitive (sphere → torus → box), shown by a 2 px mint ring around its screen position for 1.5 s after each change.
+- Existing keys are unchanged (←/→ orbit, ↑/↓ blend, R restart, P pause).
+- `aria-live`: "Poured into a star." / "Melted back."
+
+### 4.6 Sound (glass and water ★)
+
+| Event | Sound | Visual cue |
+|---|---|---|
+| Drum tap | boing-gloop at the mass-mapped note (§4.2) | ripple and squash |
+| Miss tap | none | small mint ring |
+| Stamp inhale | a soft suction **"shhp"** (noise with a rising low-pass, 200 ms) | the primitives pull in |
+| Pour | a rising **gloop slide** (sine 140 → 260 Hz over 1.2 s, with a band-pass sweep) | the morph |
+| Set | a **glass ring** at the shape's note (600 ms decay) | the jiggle |
+| Melt back | a falling **gloop** (260 → 140 Hz, 1.0 s) | the melt |
+
+### 4.7 Reduced motion
+
+- **Drum:** no ripple; a single squash 0.95 → 1 over 150 ms, plus the note.
+- **Stamps:** no inhale, no jiggle. s goes 0 → 1 as a **300 ms cross-dissolve** (linear), holds 3 s (the draining ring becomes a static ring that empties in 3 steps), and dissolves back over 300 ms.
+- No demo glints. The 30 s demo stamp becomes a static still of the shape for 3 s.
+
+### 4.8 Pass/fail checks (Liquid)
+
+1. **Tap vs hold:** `__lab.tapLiquid(x, y)` (released after 100 ms) starts a ripple; holding for 400 ms triggers the squeeze and **no** ripple.
+2. **Stacking:** 6 rapid taps leave at most 4 active ripples, and there are no holes or speckles in a `?webgl&freeze` shot mid-ripple.
+3. **Stamps:** `__lab.stamp('star')` reaches a clean star at +1.4 s (no holes at s = 0.5 either: screenshot check), holds 3 s, and returns to the loop.
+4. **Shape → shape:** pressing Heart during the Star hold morphs directly in 0.9 s, without going back to the blob.
+5. **Perf:** ripple plus stamp add ≤ **2 ms** GPU over the baseline at tier 1. The perf tier logic still steps down correctly during a morph.
+6. **Layout:** on 390×664 and 844×390, the tray is fully visible, it doesn't overlap pause or the key hints (hidden there), and Sound is in the bar. All targets are ≥ 44 px.
+7. **Keyboard:** 1–4 stamp; Space/J drum the selected primitive; [ ] change the selection with a visible ring; no clash with P (pause) or T (Theory).
+8. **Reduced motion:** no ripple, no inhale or jiggle; cross-dissolves only.
+9. **Holiday off:** identical (no holiday skin on this page).
