@@ -1,0 +1,30 @@
+.glyphs { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lab-stage canvas:not(.glyphs) { position: absolute; inset: 0; }
+.lab-stage { background: var(--bg); }
+
+.hero-copy {
+  position: fixed; z-index: 5; left: clamp(16px, 6vw, 96px); bottom: clamp(72px, 14vh, 160px);
+  max-width: 28ch; visibility: hidden; pointer-events: none;
+}
+.hero-copy h2 { font-size: var(--fs-display); line-height: 1.05; font-weight: 650; letter-spacing: -0.02em; margin: 0 0 12px; }
+.hero-copy p { color: var(--text-muted); margin: 0; }
+.hero-copy .hint { margin-top: 12px; font-size: var(--fs-small); opacity: 0; transition: opacity 400ms ease; }
+.hero-copy .hint.show { opacity: 1; }
+@media (max-width: 640px) {
+  .hero-copy { left: 16px; right: 16px; bottom: 72px; max-width: none; }
+  .hero-copy h2 { font-size: 2rem; }
+}
+
+/* Keyboard path to printing; visible only when focused. */
+.print-btn {
+  position: fixed; z-index: 11; left: 50%; bottom: 16px; transform: translateX(-50%);
+  font: inherit; font-size: var(--fs-small); color: var(--accent-ink); background: var(--accent);
+  border: 0; border-radius: var(--r-full); padding: 8px 16px; cursor: pointer;
+  opacity: 0; pointer-events: none;
+}
+.print-btn:focus-visible { opacity: 1; pointer-events: auto; }
+
+.ctl { display: grid; gap: 8px; margin: 8px 0 16px; padding: 12px; background: var(--surface-2); border-radius: var(--r-sm); font-size: var(--fs-small); }
+.ctl label { display: flex; align-items: center; gap: 8px; }
+.ctl input[type='range'] { flex: 1; accent-color: var(--accent); }
+.ctl output { font-family: var(--mono); min-width: 3ch; text-align: right; }

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Googly machine · Motionsite Experiments</title>
+    <meta name="description" content="A nosy ticket machine whose googly eyes follow your cursor: look-at maths, loose-pupil physics and ordered dithering." />
+  </head>
+  <body>
+    <main class="lab-stage" id="stage"></main>
+
+    <section class="hero-copy" id="headline">
+      <h2>It noticed you.</h2>
+      <p>A nosy little ticket machine, drawn in five colours and a lot of dots. Click to see what it's thinking.</p>
+      <p class="hint" id="hint">(click anywhere)</p>
+    </section>
+    <button class="print-btn" id="print" type="button">Print a ticket</button>
+
+    <template id="theory">
+      <h2>1. Where should the eyes look?</h2>
+      <p>
+        The cursor is a 2D point, but the eyes live in 3D. We cast a ray from the camera through the
+        cursor and intersect it with an invisible <em>gaze plane</em> 2.5 units in front of the machine.
+        That gives a 3D target. Each eye turns the direction to the target into its own local frame;
+        the x and y of that direction move the pupil, clamped to a disc so it never leaves the eye.
+        Because the two eyes sit in different places, a close, centred cursor makes them converge
+        slightly: a little cross-eyed, like real eyes.
+      </p>
+      <h2>2. Springs, not lerps</h2>
+      <p>
+        The aim is smoothed by a damped spring: <code>x'' = ω₀²(target − x) − 2ζω₀·x'</code>.
+        <code>ζ</code> (damping ratio) decides overshoot: below 1 it wobbles, 1 is critically damped,
+        above 1 it creeps. <code>ω₀</code> sets speed: settle time ≈ 4 / (ζω₀). Unlike a fixed
+        per-frame lerp, a spring keeps its velocity when the target jumps and behaves the same at any
+        frame rate (here it is stepped at a fixed 240 Hz).
+      </p>
+      <h2>3. Why googly eyes rattle</h2>
+      <p>
+        The pupil is a small mass loose inside a disc. Each step it is pulled toward the aim point by an
+        under-damped spring (ζ = 0.22), pulled down by gravity, and pushed by the head's acceleration:
+        in the machine's accelerating frame that acts like a force in the opposite direction, so when
+        the machine shakes or hops the pupils lag and swing. When a pupil hits the rim it is clamped and
+        its outward velocity is reflected with a restitution of 0.45, which is the "rattle".
+      </p>
+      <div class="ctl">
+        <label>Gravity <input id="ctl-gravity" type="range" min="0" max="12" step="0.5" value="3" /> <output id="ctl-gravity-v">3</output></label>
+        <label>Damping ζ <input id="ctl-damping" type="range" min="0.05" max="1.2" step="0.01" value="0.22" /> <output id="ctl-damping-v">0.22</output></label>
+      </div>
+      <h2>4. Ordered dithering</h2>
+      <p>
+        The machine is rendered normally, then a post pass cuts the image into 3 px cells and maps each
+        cell's brightness onto 5 tones. In-between brightness becomes a pattern: a 4×4 Bayer matrix gives
+        every cell in a block a different threshold, so 30 % of the way from one tone to the next turns on
+        about 30 % of the cells. The eyes are rendered in a separate pass and laid on top without
+        dithering, so their motion stays crisp.
+      </p>
+      <div class="ctl">
+        <label><input id="ctl-dither" type="checkbox" checked /> Dither</label>
+        <label>Cell <input id="ctl-cell" type="range" min="1" max="8" step="1" value="3" /> <output id="ctl-cell-v">3</output> px</label>
+      </div>
+      <h2>5. The glyph field</h2>
+      <p>
+        The background is a Canvas 2D grid of characters. A slow domain-warped sine field picks how
+        bright each cell is; a random per-cell threshold makes it shimmer; the cursor adds a soft glow.
+        It updates at 12 fps on purpose: the stepped motion reads as "data" and costs almost nothing.
+      </p>
+      <h2>Sources</h2>
+      <ul>
+        <li><a href="https://en.wikipedia.org/wiki/Ordered_dithering" rel="noopener">Ordered dithering (Bayer matrix)</a></li>
+        <li><a href="https://www.joshwcomeau.com/animation/a-friendly-introduction-to-spring-physics/" rel="noopener">Josh W. Comeau, spring physics</a></li>
+        <li><a href="https://threejs.org/docs/pages/TSL.html" rel="noopener">three.js TSL</a></li>
+      </ul>
+      <p>Inspired by playful hero animations on the web; character, art and code are original to this lab.</p>
+    </template>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
