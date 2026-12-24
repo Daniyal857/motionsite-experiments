@@ -11,12 +11,16 @@
 
     <section class="hero-copy" id="headline">
       <h2>It noticed you.</h2>
-      <p>A nosy little ticket machine, drawn in five colours and a lot of dots. Click to see what it's thinking.</p>
+      <p>A nosy little ticket machine, drawn in five colours and a lot of dots. Click to see what it's thinking, or draw it something.</p>
       <p class="holiday holiday-only"><span class="sr-only">Happy holidays!</span><span class="holiday-word" aria-hidden="true"><span style="--i:0">H</span><span style="--i:1">A</span><span style="--i:2">P</span><span style="--i:3">P</span><span style="--i:4">Y</span><span class="gap"> </span><span style="--i:6">H</span><span style="--i:7">O</span><span style="--i:8">L</span><span style="--i:9">I</span><span style="--i:10">D</span><span style="--i:11">A</span><span style="--i:12">Y</span><span style="--i:13">S</span><span style="--i:14">!</span></span>
         <span class="holiday-ps">Tikk wore the hat himself. Click for a festive ticket (he's been rehearsing all year).</span></p>
       <p class="hint" id="hint">(click anywhere)</p>
     </section>
-    <button class="print-btn" id="print" type="button">Print a ticket</button>
+    <div class="chips" role="group" aria-label="Tickets">
+      <button class="chip" id="print" type="button" aria-label="Print a ticket"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M7 7v13l2.5-2 2.5 2 2.5-2 2.5 2V7M10 11h4"/></svg><span>Print</span></button>
+      <button class="chip chip-draw" id="draw" type="button" aria-label="Draw a ticket" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5l4 4M4 15L16 3l4 4L8 19l-5 1zM12 21c2-3 3 1 5-1s2 1 4 0"/></svg><span>Draw</span></button>
+    </div>
+    <p class="sr-only" id="live" aria-live="polite"></p>
 
     <template id="theory">
       <h2>1. Where should the eyes look?</h2>

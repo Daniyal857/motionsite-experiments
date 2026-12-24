@@ -13,6 +13,7 @@ import { Ticket } from './ticket.js';
 import { GlyphField } from './glyphs.js';
 import { createPost } from './post.js';
 import { MOTION, TICKET_LINES } from './palette.js';
+import { createPad, commentFor, DEMO } from './pad.js';
 import './style.css';
 import plainPosterUrl from './thumb.webp';
 import holidayPosterUrl from './thumb-holiday.webp';
@@ -24,6 +25,8 @@ const headline = document.getElementById('headline');
 if (flags.freeze || flags.reducedMotion) document.documentElement.classList.add('tikk-still');
 const hint = document.getElementById('hint');
 const printBtn = document.getElementById('print');
+const drawBtn = document.getElementById('draw');
+const live = document.getElementById('live');
 const reduced = flags.reducedMotion;
 if ('ontouchstart' in window) hint.textContent = '(tap anywhere)';
 
@@ -58,20 +61,38 @@ if (created) {
   const eyeCam = camera.clone();
   eyeCam.layers.set(EYE_LAYER);
   const camTarget = new Vector3(0, 1.3, 0);
+  const tmpShow = new Vector3();
+  const padView = new Spring({ zeta: 1, omega: 16 }); // 0 = normal framing, 1 = beside or above the drawing pad
+  const showView = new Spring({ zeta: 1, omega: 7 }); // 1 = close-up on a hanging drawing
   const layout = () => {
     const aspect = innerWidth / innerHeight;
     // Fit the machine's ~1.9-unit width on narrow screens; on phones it sits in the top 60 %.
     const narrow = aspect < 0.8;
     // Phones: a little smaller and higher so the copy + holiday greeting sit below him.
     const z = Math.max(innerHeight < 480 ? 9.5 : 7.5, (narrow ? 2.15 : 1.7) / (Math.tan(15 * deg) * aspect)); // short landscape phones: back off so the hat clears the bar
+    const ty = narrow ? 0.05 : 1.45; // drop him a little so the party hat clears the top bar
+    // With the pad open he moves out of its way: up and smaller on phones, left elsewhere.
+    const v = padView.value;
+    const short = innerHeight < 480;
+    const zp = z / (narrow ? 0.55 : short ? 0.85 : 1);
+    const halfH = zp * Math.tan(15 * deg);
+    const zz = z + (zp - z) * v;
+    const tx = narrow ? 0 : halfH * aspect * (short ? 0.42 : 0.3) * v;
     camera.aspect = aspect;
-    camera.position.set(0, 2.1, z); // a little above eye level: roll top reads, lean stays
-    camTarget.set(0, narrow ? 0.05 : 1.45, 0); // drop him a little so the party hat clears the top bar
+    camera.position.set(tx, 2.1, zz); // a little above eye level: roll top reads, lean stays
+    camTarget.set(tx, ty + (narrow ? 1.75 - 0.62 * halfH - ty : 0) * v, 0);
+    // Close-up: his eyes at the top, the end of the ticket at the bottom.
+    const s = showView.value;
+    // World y from −0.68 (ticket end) to 1.85 (eyes) at the ticket's depth (z ≈ 1.3), below the 56 px bar.
+    const showH = 2.53 / (1 - 56 / innerHeight) / 2;
+    camera.position.lerp(tmpShow.set(0, showH - 0.68, 1.3 + showH / Math.tan(15 * deg)), s);
+    camTarget.lerp(tmpShow.set(0, showH - 0.68, 0), s);
     camera.lookAt(camTarget);
     camera.updateProjectionMatrix();
     eyeCam.copy(camera, false);
     eyeCam.layers.set(EYE_LAYER);
   };
+  let layoutFor = 0;
   layout();
   addEventListener('resize', layout);
 
@@ -153,14 +174,21 @@ if (created) {
   let lookTicketUntil = -1;
   const hops = []; // { t0, amp, dur }
 
-  const startPrint = (t, text, length) => {
-    const ticket = new Ticket({ text, length, slot: machine.slot, rand: simRandom });
+  const HOLD = 2.4; // a drawing hangs this long before it tears off, so there is time to admire it
+  const startPrint = (t, text, length, marks = null) => {
+    const ticket = new Ticket({ text, length, slot: machine.slot, marks });
     machine.root.add(ticket.mesh);
     tickets.push(ticket);
-    active = { t0: t, ticket, F: P.feedBase + P.feedPerUnit * length, torn: false };
+    active = { t0: t, ticket, F: P.feedBase + P.feedPerUnit * length, torn: false, marks, hold: marks ? HOLD : P.tearDelay };
+    if (marks && !reduced) (lookTicket = ticket), (lookTicketUntil = t + active.F + HOLD);
     sound.play('print', { t, feed: active.F });
   };
+  let lastInput = 0;
+  let demoDone = false;
+  let pending = null; // { marks, landed }: a drawing on its way into the slot. It always prints next.
   const requestPrint = () => {
+    lastInput = simT;
+    if (pending) return; // the second tap of a double-tap on Print lands on the canvas
     clicks++;
     hint.classList.remove('show');
     if (!active) startPrint(simT, TICKET_LINES[Math.floor(simRandom() * TICKET_LINES.length)], 0.9 + simRandom() * 0.7);
@@ -169,6 +197,19 @@ if (created) {
       squintUntil = simT + 0.2; // busy
       sound.play('busy', { t: simT });
     }
+  };
+
+  const DRAW_LENGTH = 1.42;
+  const printDrawing = (marks) => {
+    if (active) return null;
+    pending = null;
+    clicks++;
+    lastInput = simT;
+    hint.classList.remove('show');
+    const text = commentFor(marks, simRandom);
+    startPrint(simT, text, DRAW_LENGTH, marks);
+    live.textContent = `Ticket printed. Tikk says: ${text}`;
+    return text;
   };
 
   function printState(t) {
@@ -237,6 +278,18 @@ if (created) {
       introHello = true;
       flags.holiday ? startPrint(t, 'HAPPY HOLIDAYS!', 0.5) : startPrint(t, 'HELLO.', 0.35);
     }
+    if (pending?.landed && !active) printDrawing(pending.marks);
+    // Nobody has touched anything for a while: Tikk shows what the pencil is for, once.
+    if (!demoDone && !active && t - lastInput >= 25) {
+      demoDone = true;
+      startPrint(t, 'YOUR TURN.', DRAW_LENGTH, DEMO);
+    }
+    showView.target = active?.marks ? 1 : 0;
+    if (reduced) showView.snap(showView.target);
+    padView.step(DT);
+    showView.step(DT);
+    const view = padView.value + 10 * showView.value;
+    if (Math.abs(view - layoutFor) > 1e-4) (layoutFor = view), layout();
     extendBlinks(t + 10);
     const now = (at) => at > t - DT && at <= t;
     if (!reduced && now(0.9)) sound.play('clunk', { t });
@@ -248,7 +301,7 @@ if (created) {
       if (!active.torn && t >= end && !reduced && hops.every((h) => h.t0 !== end)) {
         hops.push({ t0: end, amp: 0.05, dur: 0.32 }); // hiccup
       }
-      if (t >= end + P.tearDelay) {
+      if (t >= end + active.hold) {
         const tk = active.ticket;
         tk.feed = 1;
         tk.layout();
@@ -336,6 +389,9 @@ if (created) {
     glyphs.draw(simT);
     hint.classList.toggle('show', !reduced && clicks === 0 && simT > 6); // a pure function of time (seek-safe)
 
+    document.documentElement.classList.toggle('tikk-showing', !!active?.marks);
+    if (demoDone && !drew) drawBtn.classList.add('wiggle');
+    pad.sync();
     post.pipeline.render();
   }
 
@@ -361,6 +417,13 @@ if (created) {
     tickets.length = 0;
     hops.length = 0;
     introHello = reduced;
+    lastInput = 0;
+    pending = null;
+    demoDone = false;
+    showView.snap(0);
+    layout();
+    layoutFor = padView.value;
+    drawBtn.classList.remove('wiggle');
     yaw.snap(0);
     pitch.snap(0);
   }
@@ -368,11 +431,15 @@ if (created) {
   // --- input ----------------------------------------------------------------------
   const canvas = renderer.domElement;
   const updatePointer = (e) => {
+    // Browsers send a phantom pointermove (no movement) after load or layout: nobody is there.
+    // (Touch is excluded: some browsers report 0 movement for real finger moves.)
+    if (e.type === 'pointermove' && e.pointerType !== 'touch' && !e.movementX && !e.movementY && (!pointer.has || (e.clientX === pointer.css.x && e.clientY === pointer.css.y))) return;
     pointer.has = true;
     pointer.inside = true;
     pointer.css = { x: e.clientX, y: e.clientY };
     pointer.ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     pointer.lastMove = simT;
+    lastInput = simT;
   };
   addEventListener('pointermove', updatePointer);
   document.documentElement.addEventListener('pointerleave', () => (pointer.inside = false));
@@ -392,6 +459,51 @@ if (created) {
     requestPrint();
   });
   printBtn.addEventListener('click', requestPrint);
+
+  // Drawing pad: the picture flies from the pad into the slot, then prints.
+  let drew = false;
+  const slotOnScreen = () => {
+    const p = machine.root.localToWorld(new Vector3(0, machine.slot.y, machine.slot.z)).project(camera);
+    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
+  };
+  const pad = createPad({
+    opener: drawBtn,
+    sound,
+    canPrint: () => !active && !pending,
+    onBusy: () => (live.textContent = 'Tikk is still printing. Your drawing is safe: try again in a moment.'),
+    onToggle(open) {
+      drew = true;
+      lastInput = simT;
+      drawBtn.classList.remove('wiggle');
+      document.documentElement.classList.toggle('tikk-pad', open);
+      for (const el of [stage, headline, drawBtn.parentElement]) el.inert = open;
+      padView.target = open ? 1 : 0;
+      if (reduced) padView.snap(padView.target);
+    },
+    onPrint(marks, canvas, from) {
+      pending = { marks, landed: false };
+      if (reduced || flags.freeze) return printDrawing(marks);
+      const fly = document.createElement('canvas');
+      fly.className = 'pad-fly';
+      fly.width = fly.height = 512;
+      fly.getContext('2d').drawImage(canvas, 0, 0);
+      Object.assign(fly.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px` });
+      document.body.append(fly);
+      const s = slotOnScreen();
+      const dx = s.x - from.left - from.width / 2;
+      const dy = s.y - from.top - from.height / 2;
+      const done = () => {
+        fly.remove();
+        sound.play('gulp');
+        if (pending) pending.landed = true; // prints on the next step, or as soon as Tikk is free
+      };
+      fly.animate(
+        [{ transform: 'none' }, { transform: `translate(${dx * 0.6}px, ${dy * 0.6 - 60}px) scale(0.5)`, offset: 0.55 }, { transform: `translate(${dx}px, ${dy}px) scale(0.1)`, opacity: 0.6 }],
+        { duration: 360, easing: 'ease-in' },
+      ).finished.then(done, done);
+    },
+  });
+  drawBtn.addEventListener('click', pad.open);
 
   // Ripple in the glyph field when the machine lands (t = 0.9 s).
   const feet = new Vector3(0, 0, 0).project(camera);
@@ -413,6 +525,7 @@ if (created) {
     document.getElementById('ctl-damping-v').textContent = el.value;
   });
 
+  lab.drawTicket = (marks = DEMO) => printDrawing(marks); // test hook: print a drawing
   lab.print = requestPrint; // test hook: trigger a print without a pointer
   await startLoop(renderer, frame);
   setReady(backend);
