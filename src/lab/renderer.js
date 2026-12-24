@@ -32,8 +32,6 @@ export async function createRenderer(canvasParent, options = {}) {
   const renderer = new WebGPURenderer({
     antialias: true,
     forceWebGL: !webgpu,
-    // Needed for deterministic screenshots of the WebGL backend.
-    preserveDrawingBuffer: flags.freeze,
     ...options,
   });
   try {
