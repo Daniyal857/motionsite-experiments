@@ -36,6 +36,8 @@ html.tikk-showing .hero-copy > *, html.tikk-pad .hero-copy > * { opacity: 0 !imp
 html.tikk-showing .chips, html.tikk-pad .chips { opacity: 0; pointer-events: none; }
 html.tikk-still .hero-copy > *, html.tikk-still .chips { transition: none; }
 
+html.tikk-pad .lab-pause, html.tikk-landing .lab-pause, html.tikk-landing .chips { pointer-events: none; }
+
 /* Drawing pad (pad.js). */
 .pad-wrap { position: fixed; inset: 56px 0 0; z-index: 12; }
 .pad-wrap[hidden] { display: none; }
