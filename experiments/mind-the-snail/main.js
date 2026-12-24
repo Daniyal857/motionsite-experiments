@@ -10,7 +10,8 @@ import { Spring } from '../../src/lab/spring.js';
 import { buildWorld, paper, deg } from './world.js';
 import { createCutout } from './cutout.js';
 import { MOTION, TONES, COLORS, ID } from './palette.js';
-import posterUrl from './thumb.webp';
+import plainPosterUrl from './thumb.webp';
+import holidayPosterUrl from './thumb-holiday.webp';
 import { createSound } from './sound.js';
 import './style.css';
 
@@ -25,7 +26,7 @@ if ('ontouchstart' in window) hint.textContent = '(tap the leaf for a dew drop)'
 if (flags.freeze) hint.style.transition = 'none'; // CSS fades run on real time; keep frozen frames exact
 
 const sound = createSound(() => !flags.freeze);
-const created = await boot(stage, (el) => showNoGL(el, { poster: posterUrl }));
+const created = await boot(stage, (el) => showNoGL(el, { poster: flags.holiday ? holidayPosterUrl : plainPosterUrl }));
 if (created) {
   const { renderer, backend } = created;
   const scene = new Scene();

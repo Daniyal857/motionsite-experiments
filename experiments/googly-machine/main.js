@@ -12,7 +12,8 @@ import { GlyphField } from './glyphs.js';
 import { createPost } from './post.js';
 import { MOTION, TICKET_LINES } from './palette.js';
 import './style.css';
-import posterUrl from './thumb.webp';
+import plainPosterUrl from './thumb.webp';
+import holidayPosterUrl from './thumb-holiday.webp';
 
 mountChrome({ title: 'Tikk, the googly ticket machine' });
 const stage = document.getElementById('stage');
@@ -25,7 +26,7 @@ const reduced = flags.reducedMotion;
 if ('ontouchstart' in window) hint.textContent = '(tap anywhere)';
 
 const glyphs = new GlyphField(stage, { rand: random, reduced });
-const created = await boot(stage, (el) => showNoGL(el, { poster: posterUrl }), { alpha: true });
+const created = await boot(stage, (el) => showNoGL(el, { poster: flags.holiday ? holidayPosterUrl : plainPosterUrl }), { alpha: true });
 
 if (created) {
   const { renderer, backend } = created;
