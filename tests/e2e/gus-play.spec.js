@@ -140,6 +140,19 @@ for (const [w, h] of [[390, 664], [360, 640]]) {
   });
 }
 
+for (const [w, h] of [[1280, 720], [844, 390], [390, 664]]) {
+  test(`${w}x${h}: every sticker in the tray can be tapped`, async ({ page, lab }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await lab.open(URL, 'webgl');
+    await page.getByRole('button', { name: 'Stickers', exact: true }).click();
+    for (const name of ['Dot', 'Star', 'Stripe', 'Leaf']) {
+      await page.getByRole('radio', { name }).click({ timeout: 5000 });
+      await expect(page.getByRole('radio', { name })).toHaveAttribute('aria-checked', 'true');
+    }
+    await page.locator('.lab-pause').click({ timeout: 5000 });
+  });
+}
+
 test('nothing invisible covers the scene', async ({ page, lab }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await lab.open(URL, F);
