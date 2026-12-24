@@ -28,7 +28,9 @@ Status: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked
 | Code review + determinism check | QA | 🟡 |
 | No-WebGL poster (`thumb.webp`, also the gallery card) | Lead | ✅ |
 | Owner: "make it so nobody says it looks similar" → distinctiveness redesign (Designer `docs/design/googly-v2-concept.md`, Researcher `docs/research/googly-tropes.md`) | Designer + Researcher | ✅ |
-| `mind-the-snail` (Gus): spring-chain eye-stalks, split attention, paper-cutout shader, poke, dew drops, moods | Lead | 🟡 PR #2 |
+| `mind-the-snail` (Gus): spring-chain eye-stalks, split attention, paper-cutout shader, poke, dew drops, moods | Lead | 🟡 PR #2 (Designer ✅, QA follow-up) |
+| Keep Tikk (`googly-machine`) as its own page in the gallery (owner request) | Lead | 🟡 PR #2 |
+| Gus refinements for play (owner request) | Lead + Designer | ⬜ ideas list for owner |
 | Gus follow-ups: scroll-out pop-up book, foot ripple, crease lines, half-res shadows | Lead | ⬜ |
 | References from motionsites.ai (public pages only) → experiment ideas | Researcher | ✅ `docs/research/motionsites-references.md` |
 
