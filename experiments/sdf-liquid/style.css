@@ -5,7 +5,42 @@
 .ctl button { font: inherit; font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 2px 8px; cursor: pointer; }
 .diagram { width: 100%; height: auto; margin: 8px 0 4px; background: var(--surface-2); border-radius: var(--r-sm); }
 .caption-sm { font-size: var(--fs-small); color: var(--text-muted); margin-top: 0; }
-.hint-keys { position: fixed; z-index: 5; left: 16px; bottom: 16px; margin: 0; font-size: var(--fs-small); color: var(--text-muted); }
+.hint-keys { pointer-events: none; position: fixed; z-index: 5; left: 16px; bottom: 16px; margin: 0; font-size: var(--fs-small); color: var(--text-muted); }
 html[data-lab-ready='fallback'] .hint-keys, html.lab-reduced .hint-keys { display: none; }
+/* Keyboard text only where there is a keyboard and room for it. */
+.hint-keys { max-width: calc(50vw - 140px); }
+@media not all and (hover: hover) and (pointer: fine) { .hint-keys { display: none; } }
+@media (max-width: 860px), (max-height: 480px) { .hint-keys { display: none; } }
+/* Shape stamps. */
+.stamps { position: fixed; z-index: 6; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+.stamps button {
+  --left: 0; position: relative; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; cursor: pointer; pointer-events: auto;
+  color: #E8EAED; background: #1C2027; border: 1px solid #6B7480; border-radius: 50%;
+}
+.stamps button:hover { border-color: #E8EAED; }
+.stamps button[aria-pressed='true'] { color: #0B0D10; background: #7CF2C8; border-color: #7CF2C8; }
+/* The hold, as a ring that drains. */
+.stamps button::after {
+  content: ''; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(#7CF2C8 calc(var(--left) * 360deg), transparent 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
+html[data-lab-ready='1']:not(.lab-reduced):not(.lab-still) .stamps button { animation: liquid-glint 300ms ease-out 1.2s both; }
+.stamps button:nth-child(2) { animation-delay: 1.35s !important; }
+.stamps button:nth-child(3) { animation-delay: 1.5s !important; }
+.stamps button:nth-child(4) { animation-delay: 1.65s !important; }
+@keyframes liquid-glint { 50% { transform: translateY(-4px); border-color: #7CF2C8; } }
+html[data-lab-ready='fallback'] .stamps { display: none; }
+.touch-hint { position: fixed; z-index: 5; top: 68px; left: 50%; translate: -50%; display: none; gap: 12px; padding: 6px 12px; color: #E8EAED; background: rgb(28 32 39 / 0.9); border-radius: 999px; opacity: 0; transition: opacity 400ms linear; pointer-events: none; }
+.touch-hint.show { opacity: 1; }
+@media (pointer: coarse) { .touch-hint { display: flex; } }
+.pip, .sel { position: fixed; z-index: 5; width: 24px; height: 24px; margin: -12px 0 0 -12px; border: 2px solid #7CF2C8; border-radius: 50%; pointer-events: none; }
+.sel { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+.sel[hidden] { display: none; }
+.pip.miss { animation: liquid-miss 300ms ease-out both; }
+.pip.demo { animation: liquid-demo 600ms ease-out both; }
+@keyframes liquid-miss { from { opacity: 0.5; transform: scale(0.5); } to { opacity: 0; } }
+@keyframes liquid-demo { from { opacity: 1; transform: scale(0.6); } to { opacity: 0; transform: scale(1.8); } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ctl .row { display: flex; align-items: center; gap: 8px; }
 .ctl .row label { flex: 1; }
