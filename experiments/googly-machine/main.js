@@ -17,7 +17,8 @@ import posterUrl from './thumb.webp';
 mountChrome({ title: 'Tikk, the googly ticket machine' });
 const stage = document.getElementById('stage');
 const headline = document.getElementById('headline');
-if (flags.freeze) document.documentElement.classList.add('tikk-still'); // the greeting's CSS wobble would break pixel tests
+// Greeting wobble (and hint fade) off for pixel tests and the reduced-motion path (incl. ?motion=reduce).
+if (flags.freeze || flags.reducedMotion) document.documentElement.classList.add('tikk-still');
 const hint = document.getElementById('hint');
 const printBtn = document.getElementById('print');
 const reduced = flags.reducedMotion;
@@ -59,7 +60,7 @@ if (created) {
     // Fit the machine's ~1.9-unit width on narrow screens; on phones it sits in the top 60 %.
     const narrow = aspect < 0.8;
     // Phones: a little smaller and higher so the copy + holiday greeting sit below him.
-    const z = Math.max(7.5, (narrow ? 2.15 : 1.7) / (Math.tan(15 * deg) * aspect));
+    const z = Math.max(innerHeight < 480 ? 9.5 : 7.5, (narrow ? 2.15 : 1.7) / (Math.tan(15 * deg) * aspect)); // short landscape phones: back off so the hat clears the bar
     camera.aspect = aspect;
     camera.position.set(0, 2.1, z); // a little above eye level: roll top reads, lean stays
     camTarget.set(0, narrow ? 0.05 : 1.45, 0); // drop him a little so the party hat clears the top bar
