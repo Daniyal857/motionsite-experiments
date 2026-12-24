@@ -41,8 +41,8 @@ function leafShape(len, wid) {
 // --- shell stickers (docs/design/play-features.md §2.2) ---
 export const SHELL = { r: 0.78, scale: [1.0, 0.95, 0.78], y: 0.76, tilt: -12 * deg };
 // Eight spots on the camera-facing side of the shell (its own xy), chosen by search: never on the
-// marigold spiral, ≥ 0.42 apart. Ordered roughly along the spiral.
-const SLOTS = [[0.1, -0.12], [0.14, 0.42], [-0.3, 0.48], [-0.54, 0.1], [-0.48, -0.32], [-0.14, -0.58], [0.28, -0.52], [0.56, -0.2]];
+// marigold spiral (0.15 clear of it), ≥ 0.4 apart. Ordered roughly along the spiral.
+const SLOTS = [[0.22, 0.02], [0.08, 0.42], [-0.36, 0.48], [-0.6, 0.06], [-0.5, -0.34], [-0.18, -0.58], [0.22, -0.54], [0.54, -0.3]];
 export const stickerSlots = SLOTS.map(([x, y]) => {
   const z = Math.sqrt(SHELL.r ** 2 - x * x - y * y);
   const [sx, sy, sz] = SHELL.scale;
@@ -69,8 +69,8 @@ export function buildSticker(kind) {
     }
     add(s, '#FFF8EC');
   } else if (kind === 'stripe') {
-    s.absarc(0.08, 0, 0.032, -Math.PI / 2, Math.PI / 2);
-    s.absarc(-0.08, 0, 0.032, Math.PI / 2, Math.PI * 1.5);
+    s.absarc(0.085, 0, 0.04, -Math.PI / 2, Math.PI / 2);
+    s.absarc(-0.085, 0, 0.04, Math.PI / 2, Math.PI * 1.5);
     add(s, '#9FD8C4');
   } else {
     add(leafShape(0.21, 0.17), '#8DB678');

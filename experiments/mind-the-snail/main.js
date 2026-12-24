@@ -191,7 +191,7 @@ if (created) {
   const puddleMeshes = MOTION.puddle.r.map(() => {
     const g = new Group();
     const dome = new Mesh(new SphereGeometry(1, 28, 10), puddleMat);
-    const rings = [0, 1].map(() => new Mesh(new RingGeometry(0.93, 1, 48), ringMat));
+    const rings = [0, 1].map(() => new Mesh(new RingGeometry(innerWidth < 640 ? 0.86 : 0.93, 1, 48), ringMat));
     for (const r of rings) (r.rotation.x = -Math.PI / 2), (r.position.y = 0.012), g.add(r);
     g.add(dome);
     g.visible = false;
