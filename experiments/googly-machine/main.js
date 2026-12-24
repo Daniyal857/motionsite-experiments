@@ -1,6 +1,6 @@
 import { Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, PointLight, Vector3, Vector2, Plane, Raycaster } from 'three/webgpu';
 import gsap from 'gsap';
-import { flags, lab, random, setReady } from '../../src/lab/hooks.js';
+import { flags, lab, random, makeRandom, setReady } from '../../src/lab/hooks.js';
 import { boot } from '../../src/lab/renderer.js';
 import { startLoop } from '../../src/lab/clock.js';
 import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
@@ -98,15 +98,19 @@ if (created) {
   const e1io = ease('power1.inOut');
   const backOut = ease('back.out(2.5)');
 
+  // Simulation randomness has its own stream, recreated on reset (seek backwards = fresh load).
+  let simRandom = makeRandom(1);
+
   // Blinks: a seeded schedule, so a given time always shows the same lids.
   const BL = MOTION.blink;
-  const blinks = reduced ? [] : [1.5, 1.72];
+  const INTRO_BLINKS = reduced ? [] : [1.5, 1.72];
+  const blinks = [...INTRO_BLINKS];
   let nextBlink = reduced ? 1 : 2.6;
   const extendBlinks = (until) => {
     while (nextBlink < until) {
-      nextBlink += BL.every + (random() * 2 - 1) * BL.jitter;
+      nextBlink += BL.every + (simRandom() * 2 - 1) * BL.jitter;
       blinks.push(nextBlink);
-      if (!reduced && random() < BL.double) blinks.push(nextBlink + 0.14 + BL.close + BL.hold + BL.open);
+      if (!reduced && simRandom() < BL.double) blinks.push(nextBlink + 0.14 + BL.close + BL.hold + BL.open);
     }
   };
   const blinkAt = (t) => {
@@ -142,7 +146,7 @@ if (created) {
   const hops = []; // { t0, amp, dur }
 
   const startPrint = (t, text, length) => {
-    const ticket = new Ticket({ text, length, slot: machine.slot, rand: random });
+    const ticket = new Ticket({ text, length, slot: machine.slot, rand: simRandom });
     machine.root.add(ticket.mesh);
     tickets.push(ticket);
     active = { t0: t, ticket, F: P.feedBase + P.feedPerUnit * length, torn: false };
@@ -150,7 +154,7 @@ if (created) {
   const requestPrint = () => {
     clicks++;
     hint.classList.remove('show');
-    if (!active) startPrint(simT, TICKET_LINES[Math.floor(random() * TICKET_LINES.length)], 0.9 + random() * 0.7);
+    if (!active) startPrint(simT, TICKET_LINES[Math.floor(simRandom() * TICKET_LINES.length)], 0.9 + simRandom() * 0.7);
     else if (!queued) queued = true;
     else squintUntil = simT + 0.2; // busy
   };
@@ -206,6 +210,8 @@ if (created) {
       ray.setFromCamera(pointer.ndc, camera);
       if (ray.ray.intersectPlane(gaze, out)) return out;
     }
+    // Reduced motion: no ambient drift, look straight ahead.
+    if (reduced) return out.set(0, 1.5, 2.5);
     // Daydream: slow Lissajous (x period 7 s, y period 11 s).
     return out.set(Math.sin((2 * Math.PI * t) / 7) * 1.6, 1.5 + Math.sin((2 * Math.PI * t) / 11) * 0.8, 2.5);
   }
@@ -214,7 +220,7 @@ if (created) {
   const DT = 1 / 240;
   let introHello = reduced;
   function sub(t) {
-    intro.time(Math.min(t, intro.duration()));
+    if (!reduced) intro.time(Math.min(t, intro.duration()));
     if (!introHello && t >= 2.1) {
       introHello = true;
       startPrint(t, 'HELLO.', 0.35);
@@ -232,18 +238,19 @@ if (created) {
         tk.feed = 1;
         tk.layout();
         scene.attach(tk.mesh);
-        tk.tear((random() * 2 - 1) * 0.4, P.gravity);
+        tk.tear((simRandom() * 2 - 1) * 0.4, P.gravity);
         if (reduced) tk.fadeFrom = t;
         lookTicket = reduced ? null : tk;
         lookTicketUntil = t + 0.6;
         active = null;
         if (queued) {
           queued = false;
-          startPrint(t, TICKET_LINES[Math.floor(random() * TICKET_LINES.length)], 0.9 + random() * 0.7);
+          startPrint(t, TICKET_LINES[Math.floor(simRandom() * TICKET_LINES.length)], 0.9 + simRandom() * 0.7);
         }
       }
     }
 
+    for (let i = hops.length - 1; i >= 0; i--) if (t > hops[i].t0 + hops[i].dur) hops.splice(i, 1);
     lookTarget(t, target);
 
     // Body: yaw/pitch toward the target, clamped, via a slow heavy spring.
@@ -273,11 +280,10 @@ if (created) {
 
   function frame(time) {
     if (time < simT - 1e-6) reset(); // seek backwards: replay from 0
-    let steps = 0;
-    while (simT + DT <= time + 1e-9 && steps < 2400) {
+    // No cap: the clock already limits real-time dt to 0.1 s, and ?t= / seek must reach any time.
+    while (simT + DT <= time + 1e-9) {
       simT += DT;
       sub(simT);
-      steps++;
     }
 
     // Per-frame visuals.
@@ -316,8 +322,19 @@ if (created) {
     post.pipeline.render();
   }
 
+  // Everything the simulation reads goes back to its t = 0 state.
   function reset() {
     simT = 0;
+    simRandom = makeRandom(1);
+    blinks.length = 0;
+    blinks.push(...INTRO_BLINKS);
+    nextBlink = reduced ? 1 : 2.6;
+    squintUntil = -1;
+    lookTicket = null;
+    lookTicketUntil = -1;
+    lidYaw.snap(0);
+    for (const e of eyes) e.reset();
+    if (!reduced) intro.time(0);
     active = null;
     queued = false;
     for (const tk of tickets) {

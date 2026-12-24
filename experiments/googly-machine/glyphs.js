@@ -78,6 +78,7 @@ export class GlyphField {
     this.last = frame;
     const t = frame / 12;
     const { g, cols, rows, jitter, styles } = this;
+    const buckets = (this.buckets ??= Array.from({ length: RAMP.length }, () => []));
     g.clearRect(0, 0, this.w, this.h);
     g.globalAlpha = this.opacity;
     g.font = `10px ui-monospace, Menlo, monospace`;
@@ -110,9 +111,17 @@ export class GlyphField {
         const cap = boost > 0.2 ? RAMP.length - 1 : 5;
         const idx = Math.min(cap, Math.floor(v * 10 + (jitter[j * cols + i] - 0.5) * 1.6 + boost));
         if (idx <= 0) continue;
-        g.fillStyle = styles[idx];
-        g.fillText(RAMP[idx], cx, cy);
+        buckets[idx].push(cx, cy);
       }
+    }
+    // One fillStyle change per level instead of per glyph.
+    for (let k = 1; k < buckets.length; k++) {
+      const b = buckets[k];
+      if (!b.length) continue;
+      g.fillStyle = styles[k];
+      const ch = RAMP[k];
+      for (let n = 0; n < b.length; n += 2) g.fillText(ch, b[n], b[n + 1]);
+      b.length = 0;
     }
   }
 }

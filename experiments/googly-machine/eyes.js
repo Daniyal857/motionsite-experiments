@@ -28,6 +28,14 @@ export class EyeRig {
     this.dilate = 1;
   }
 
+  reset() {
+    this.aim.snap(0, 0);
+    this.p.x = this.p.y = this.v.x = this.v.y = 0;
+    this.prevCenter = null;
+    this.prevVel.set(0, 0, 0);
+    this.accel.set(0, 0, 0);
+  }
+
   /** target: world-space point the eye looks at. dt: fixed sub-step. */
   step(target, dt) {
     const { eye } = this;

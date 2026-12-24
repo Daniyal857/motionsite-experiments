@@ -52,6 +52,12 @@ function mulberry32(a) {
 }
 export const random = flags.freeze ? mulberry32(flags.seed) : Math.random;
 
+/**
+ * An independent random stream (seeded under ?freeze). Experiments that can seek backwards
+ * create one per subsystem and recreate it on reset, so replaying from t = 0 matches a fresh load.
+ */
+export const makeRandom = (salt = 0) => (flags.freeze ? mulberry32(flags.seed * 7919 + salt) : Math.random);
+
 let markReady;
 const ready = new Promise((resolve, reject) => (markReady = { resolve, reject }));
 ready.catch(() => {}); // rejection is for test harnesses; never an unhandled rejection
