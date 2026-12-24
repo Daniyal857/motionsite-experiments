@@ -30,3 +30,24 @@
 .ctl output { font-family: var(--mono); min-width: 3ch; text-align: right; }
 /* No-WebGL page: lift the copy above the bottom-left banner. */
 html[data-lab-ready='fallback'] .hero-copy { bottom: clamp(200px, 32vh, 280px); }
+
+/* Holiday greeting: wobbly, dithered-palette letters (still under ?freeze and reduced motion). */
+.hero-copy .holiday { margin-top: 16px; }
+.holiday-word { display: inline-flex; font-family: var(--mono); font-weight: 700; font-size: clamp(1.25rem, 2.4vw, 1.75rem); letter-spacing: 0.04em; }
+.holiday-word span { display: inline-block; color: #E8583A; animation: tikk-wobble 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * -0.12s); }
+.holiday-word span:nth-child(3n + 2) { color: #F2C14E; }
+.holiday-word span:nth-child(3n) { color: #6FCF97; }
+.holiday-word .gap { width: 0.5em; }
+.holiday-ps { display: block; margin-top: 6px; font-size: var(--fs-small); font-style: italic; color: var(--text-muted); }
+@keyframes tikk-wobble { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-4px) rotate(4deg); } }
+html.tikk-still .holiday-word span { animation: none; }
+html.tikk-still .hero-copy .hint { transition: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Phone landscape: keep the copy clear of the 56 px bar. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .hero-copy { top: 64px; bottom: auto; left: 24px; max-width: 36vw; }
+  .hero-copy p { font-size: 0.875rem; line-height: 1.35; }
+  .hero-copy h2 { font-size: 1.5rem; margin-bottom: 6px; }
+  .hero-copy .holiday { margin-top: 8px; }
+}
+@media (max-width: 640px) { .hero-copy .holiday { margin-top: 10px; } }

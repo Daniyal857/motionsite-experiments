@@ -1,3 +1,4 @@
+import { flags } from '../../src/lab/hooks.js';
 // Gus and his leaf, built from primitives. Every material is a flat "paper" material:
 // 3 cel tones from N·L (no lighting model), and its layer ID written to alpha for the
 // cut-edge / drop-shadow post pass (transparent + NoBlending so alpha is stored as is).
@@ -87,6 +88,7 @@ export function buildWorld() {
   leaf.add(gus.root);
 
   const bunting = buildBunting('HAPPY HOLIDAYS');
+  bunting.root.visible = flags.holiday;
   world.add(bunting.root);
 
   return { world, far, leaf, gus, bunting };
@@ -238,6 +240,7 @@ function buildGus() {
   const pom = new Mesh(new SphereGeometry(0.055, 12, 8), paper(['#E9E0D0', '#FFF8EC', '#FFFFFF'], ID.head + 0.02));
   pom.position.y = 0.37;
   hat.add(cone, pom);
+  hat.visible = flags.holiday;
   headTilt.add(hat);
   head.add(headTilt);
   // Lower feelers (F3): two straight capsules at the front of the head, 35° down.

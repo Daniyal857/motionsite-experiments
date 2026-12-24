@@ -1,3 +1,4 @@
+import { flags } from '../../src/lab/hooks.js';
 // Colours and numbers from docs/design/googly-machine-concept.md (Designer).
 export const COLORS = {
   body: '#FF6A3D',
@@ -26,12 +27,15 @@ export const MOTION = {
   print: { anticipation: 0.09, feedBase: 0.42, feedPerUnit: 0.38, steps: 8, shake: 0.015, shakeRot: 0.8, shakeHz: 30, tearDelay: 0.3, gravity: 6 },
 };
 
-export const TICKET_LINES = [
+const HOLIDAY_LINES = [
   'HAPPY HOLIDAYS! (I PRINTED IT MYSELF.)',
   'HO HO HO. RECEIPT ATTACHED.',
   "SEASON'S GREETINGS. PAPER LOW.",
   'NO. 1225: ONE (1) HOLIDAY CHEER.',
   'I ASKED FOR MORE PAPER. GOT SOCKS.',
+];
+export const TICKET_LINES = [
+  ...(flags.holiday ? HOLIDAY_LINES : []),
   'I SAW THAT.',
   'CLICK RECEIVED. THANK YOU.',
   'YOUR CURSOR IS LOVELY TODAY.',

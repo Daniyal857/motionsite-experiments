@@ -1,3 +1,4 @@
+import { flags } from '../../src/lab/hooks.js';
 // Procedural "Tikk" built from rounded boxes. Node names match the planned
 // Blender/glTF upgrade (body, roll, slot_out, crank, led, eye_L, eye_R, pupil_L…).
 import {
@@ -87,6 +88,7 @@ export function buildMachine() {
   const pom = new Mesh(new SphereGeometry(0.07, 12, 8), mats.paper);
   pom.position.y = 0.31;
   hat.add(cone, brim, pom);
+  hat.visible = flags.holiday;
   lid.add(hat);
   root.add(lid);
 

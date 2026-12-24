@@ -25,6 +25,14 @@ function fullMotionOptIn() {
   }
 }
 
+/** Last day of the 2026 holiday layer (inclusive, local time). */
+export const HOLIDAY_LAST_DAY = new Date(2027, 0, 2);
+export function isHolidaySeason(now) {
+  const end = new Date(HOLIDAY_LAST_DAY);
+  end.setDate(end.getDate() + 1);
+  return now < end;
+}
+
 /** sessionStorage key: the visitor opted into full motion on this page. */
 export const FULL_MOTION_KEY = `lab:full-motion:${location.pathname}`;
 
@@ -38,7 +46,12 @@ export const flags = {
   reducedMotion:
     params.get('motion') === 'reduce' ||
     (matchMedia('(prefers-reduced-motion: reduce)').matches && !fullMotionOptIn()),
+  // Seasonal layer (hats, bunting, greetings): on through HOLIDAY_LAST_DAY in the visitor's local time.
+  // ?holiday=1 / ?holiday=0 force it either way (tests and previews).
+  holiday: params.has('holiday') ? params.get('holiday') !== '0' : isHolidaySeason(new Date()),
 };
+// Elements marked .holiday-only are hidden by lab.css when this class is absent.
+document.documentElement.classList.toggle('lab-holiday', flags.holiday);
 
 // mulberry32: tiny seeded PRNG. Use lab.random() instead of Math.random().
 function mulberry32(a) {

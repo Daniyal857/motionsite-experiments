@@ -77,11 +77,11 @@ if (created) {
     planet.add(s.root);
     return s;
   });
-  // Moons are holiday baubles this season (red, gold, mint, plum).
+  // Moons are holiday baubles this season (red, gold, mint, plum); otherwise the plucked sprout itself.
   const moonPool = ['#C8323C', '#E9B44C', '#7FD3B0', '#8E5BA8'].map((hex) => {
-    const root = W.bauble(hex);
+    const root = flags.holiday ? W.bauble(hex) : buildSprout().root;
     root.visible = false;
-    root.scale.setScalar(1.3);
+    root.scale.setScalar(flags.holiday ? 1.3 : 1.1);
     W.root.add(root);
     return { root };
   });

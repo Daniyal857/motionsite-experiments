@@ -1,3 +1,4 @@
+import { flags } from '../../src/lab/hooks.js';
 // Dibble's planet: geometry from primitives (docs/design/pocket-planet-concept.md).
 import {
   Group, Mesh, IcosahedronGeometry, SphereGeometry, CapsuleGeometry, CylinderGeometry, ConeGeometry, TorusGeometry, CircleGeometry,
@@ -152,8 +153,10 @@ export function buildWorld(rand, time, starBoost) {
   starHalo.position.y = 0.235;
   tree.add(starHalo);
   halos.push(starHalo);
-  const treeU = burrowU.clone().applyAxisAngle(new Vector3(0, 0, 1), 0.28).normalize();
+  // ≥ 0.35 rad from home and off the camera-side arc, so it never hides Dibble (Designer N1).
+  const treeU = new Vector3(-0.45, 0.85, 0.25).normalize(); // ~0.8 rad from home, upper left, behind his line of sight
   placeOnPlanet(tree, treeU, up);
+  tree.visible = flags.holiday;
   planet.add(tree);
   // Baubles: plucked moons become festive clay ornaments with a little cap.
   const bauble = (hex) => {
@@ -257,6 +260,7 @@ function buildDibble() {
   const pom = ellipsoid(0.026, 0.026, 0.026, clay('#F3E6CF', { boil: true, w: 0.5 }), 10);
   pom.position.set(0.035, 0.135, 0);
   hat.add(cone, brim, pom);
+  hat.visible = flags.holiday;
   body.add(hat);
 
   const chain = [];
