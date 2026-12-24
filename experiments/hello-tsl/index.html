@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cosine palettes in TSL · Motionsite Experiments</title>
+    <meta name="description" content="A one-line colour gradient formula as a three.js TSL node graph." />
+  </head>
+  <body>
+    <main class="lab-stage" id="stage"></main>
+    <p class="caption" id="caption">color(t) = a + b · cos(2π (c·t + d))</p>
+
+    <template id="theory">
+      <h2>Cosine palettes</h2>
+      <p>
+        A palette is a function from a number <code>t</code> to a colour. Inigo Quilez's
+        cosine palette builds one from four RGB vectors:
+        <code>color(t) = a + b·cos(2π(c·t + d))</code>.
+      </p>
+      <ul>
+        <li><code>a</code> is the mid colour (the bias),</li>
+        <li><code>b</code> is the contrast (the amplitude of the wave per channel),</li>
+        <li><code>c</code> is how many times each channel oscillates as t goes 0→1,</li>
+        <li><code>d</code> shifts each channel's phase, which is what creates the hue changes.</li>
+      </ul>
+      <p>
+        Because cosine is smooth and periodic, any <code>t</code> gives a valid,
+        banding-free colour, and the palette costs one <code>cos</code> per channel on the GPU.
+      </p>
+      <h2>What runs here</h2>
+      <p>
+        <code>t</code> is the distance from the centre minus time, plus a small sine ripple.
+        GSAP animates a uniform that blends between two sets of <code>(a, b, c, d)</code>.
+        The shader is written in TSL (three.js Shading Language): JavaScript functions that build a
+        node graph, compiled to WGSL for WebGPU or GLSL for the WebGL 2 fallback.
+      </p>
+      <p>
+        Reference:
+        <a href="https://iquilezles.org/articles/palettes/" rel="noopener">iquilezles.org/articles/palettes</a> ·
+        <a href="https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language" rel="noopener">TSL wiki</a>
+      </p>
+    </template>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

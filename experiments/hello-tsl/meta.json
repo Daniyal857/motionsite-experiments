@@ -1,0 +1,8 @@
+{
+  "slug": "hello-tsl",
+  "title": "Cosine palettes in TSL",
+  "summary": "A one-line formula for smooth colour gradients, written as a three.js TSL node graph that runs on WebGPU or WebGL 2.",
+  "tags": ["tsl", "webgpu", "colour", "gsap"],
+  "date": "2026-12-23",
+  "status": "demo"
+}

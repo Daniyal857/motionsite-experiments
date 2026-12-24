@@ -1,0 +1,31 @@
+.gallery { max-width: 1440px; margin: 0 auto; padding: 64px 16px; }
+@media (min-width: 640px) { .gallery { padding-inline: 24px; } }
+@media (min-width: 1280px) { .gallery { padding-inline: 32px; } }
+.gallery-head h1 { font-size: var(--fs-display); line-height: 1.08; font-weight: 650; margin: 0 0 12px; letter-spacing: -0.02em; }
+.gallery-head p { color: var(--text-muted); max-width: 60ch; margin: 0 0 48px; }
+.gallery-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+@media (min-width: 1280px) { .gallery-grid { gap: 32px; } }
+.card a {
+  display: block; height: 100%; color: inherit; text-decoration: none;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden;
+  transition: border-color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out);
+}
+.card-thumb {
+  aspect-ratio: 16 / 10; transition: transform var(--dur-2) var(--ease-out);
+  background: radial-gradient(circle at 30% 30%, #7cf2c8, #3b6ef5 45%, #1a1030 80%) center / cover;
+}
+.card a:hover, .card a:focus-visible { border-color: var(--border-strong); background: var(--surface-2); }
+.card a:hover .card-thumb, .card a:focus-visible .card-thumb { transform: scale(1.03); }
+.card-body { padding: 16px; }
+.card h2 { font-size: var(--fs-h3); line-height: 1.3; font-weight: 600; margin: 0 0 4px; }
+.card p { color: var(--text-muted); font-size: var(--fs-small); margin: 0 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tags { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; }
+.tags li {
+  font-size: var(--fs-tag); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--text-muted); background: var(--surface-2); border-radius: var(--r-sm); padding: 2px 8px;
+}
+.tags li[data-family='motion'] { color: var(--accent); }
+.tags li[data-family='gpu'] { color: var(--warm); }
+.tags li[data-family='theory'] { color: var(--cool); }
+.card { overflow: hidden; border-radius: var(--r-md); }
+@media (prefers-reduced-motion: reduce) { .card a, .card-thumb { transition: none; } .card a:hover .card-thumb { transform: none; } }

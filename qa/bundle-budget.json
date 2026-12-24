@@ -1,0 +1,9 @@
+{
+  "$comment": "Gzip budgets in kB (1 kB = 1000 bytes) for the initial JS of each built page (entry + static imports). Owned by QA; raising a budget needs the Lead's OK in the PR, with a reason. Checked by scripts/check-bundle-size.mjs.",
+  "pages": {
+    "/": { "maxInitialJsGzipKB": 30, "forbid": ["three"] }
+  },
+  "experimentDefault": { "maxInitialJsGzipKB": 300 },
+  "experiments": {},
+  "warnGrowthKB": 25
+}
