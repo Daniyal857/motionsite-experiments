@@ -2,7 +2,7 @@
 // 3 cel tones from N·L (no lighting model), and its layer ID written to alpha for the
 // cut-edge / drop-shadow post pass (transparent + NoBlending so alpha is stored as is).
 import {
-  Group, Mesh, CapsuleGeometry, SphereGeometry, TorusGeometry, CircleGeometry, ShapeGeometry, Shape, PlaneGeometry,
+  Group, Mesh, Vector3, CapsuleGeometry, SphereGeometry, CylinderGeometry, CanvasTexture, SRGBColorSpace, TorusGeometry, CircleGeometry, ShapeGeometry, Shape, PlaneGeometry,
   MeshBasicNodeMaterial, NoBlending, DoubleSide, BoxGeometry,
 } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -86,7 +86,68 @@ export function buildWorld() {
   const gus = buildGus();
   leaf.add(gus.root);
 
-  return { world, far, leaf, gus };
+  const bunting = buildBunting('HAPPY HOLIDAYS');
+  world.add(bunting.root);
+
+  return { world, far, leaf, gus, bunting };
+}
+
+// Holiday bunting: cut-paper flags with letters, strung on a sagging line behind Gus.
+function buildBunting(text) {
+  const root = new Group();
+  root.name = 'bunting';
+  const colors = ['#D9444B', '#F2C14E', '#3E5BA9', '#6E9A5B'];
+  const flags = [];
+  const letters = [...text];
+  const n = letters.length;
+  letters.forEach((ch, i) => {
+    if (ch === ' ') return;
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = colors[i % colors.length];
+    g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#FFF8EC';
+    g.font = 'bold 64px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(ch, 64, 44);
+    const tex = new CanvasTexture(c);
+    tex.colorSpace = SRGBColorSpace;
+    const mat = new MeshBasicNodeMaterial({ map: tex, transparent: true, blending: NoBlending, depthWrite: true, side: DoubleSide });
+    mat.opacityNode = float(ID.farB + 0.05 + (i % 2) * 0.01); // its own layer: cut edges + shadows
+    const tri = new Shape();
+    tri.moveTo(-0.17, 0);
+    tri.lineTo(0.17, 0);
+    tri.lineTo(0, -0.38);
+    tri.closePath();
+    const geo = new ShapeGeometry(tri);
+    // Map the triangle onto the letter canvas (top edge = canvas top).
+    const uvA = geo.attributes.uv;
+    const pos = geo.attributes.position;
+    for (let k = 0; k < uvA.count; k++) uvA.setXY(k, (pos.getX(k) + 0.17) / 0.34, 1 + pos.getY(k) / 0.38);
+    const flag = new Mesh(geo, mat);
+    const u = i / (n - 1);
+    const x = -4.6 + u * 6.4;
+    const sag = 0.55 * 4 * u * (1 - u);
+    flag.position.set(x, 2.35 - sag, -1.6);
+    flag.userData.phase = i * 0.7;
+    root.add(flag);
+    flags.push(flag);
+  });
+  // The string: thin segments between flags.
+  const stringMat = paper('#5A5246', ID.farB + 0.04);
+  for (let k = 0; k < 24; k++) {
+    const u0 = k / 24;
+    const u1 = (k + 1) / 24;
+    const p0 = new Vector3(-4.6 + u0 * 6.4, 2.35 - 0.55 * 4 * u0 * (1 - u0), -1.62);
+    const p1 = new Vector3(-4.6 + u1 * 6.4, 2.35 - 0.55 * 4 * u1 * (1 - u1), -1.62);
+    const seg = new Mesh(new CylinderGeometry(0.008, 0.008, p0.distanceTo(p1), 4), stringMat);
+    seg.position.copy(p0).add(p1).multiplyScalar(0.5);
+    seg.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
+    root.add(seg);
+  }
+  return { root, flags };
 }
 
 function capsule(r, len, mat, segs = 10) {
@@ -168,6 +229,17 @@ function buildGus() {
   const crown = new Mesh(new SphereGeometry(0.33, 24, 16), mats.skin); // rounder head top (sign-off N1)
   crown.position.y = 0.48;
   headTilt.add(crown);
+  // Holiday: a tiny paper party hat, slightly askew.
+  const hat = new Group();
+  hat.position.set(0.3, 0.56, 0); // on the back of the crown, clear of the stalks
+  hat.scale.setScalar(1.35);
+  hat.rotation.z = -63 * deg; // undo the head's 48° tilt, plus a jaunty 15° lean back
+  const cone = new Mesh(new CylinderGeometry(0.0, 0.17, 0.36, 18), paper(['#B8323A', '#D9444B', '#F07A7A'], ID.head + 0.02));
+  cone.position.y = 0.18;
+  const pom = new Mesh(new SphereGeometry(0.055, 12, 8), paper(['#E9E0D0', '#FFF8EC', '#FFFFFF'], ID.head + 0.02));
+  pom.position.y = 0.37;
+  hat.add(cone, pom);
+  headTilt.add(hat);
   head.add(headTilt);
   // Lower feelers (F3): two straight capsules at the front of the head, 35° down.
   for (const sz of [-1, 1]) {

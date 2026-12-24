@@ -77,6 +77,17 @@ export function buildMachine() {
   lead.rotation.x = -30 * deg;
   lead.position.set(0, 0.17, 0.485);
   lid.add(lead);
+  // Holiday party hat on the roll housing (dithered with the rest of the machine).
+  const hat = new Group();
+  hat.position.set(-0.4, 0.36, 0.1);
+  hat.rotation.z = 0.6; // tipped toward the camera side so it stays in frame
+  const cone = new Mesh(new CylinderGeometry(0.0, 0.18, 0.3, 20), toon('#E2483C'));
+  cone.position.y = 0.15;
+  const brim = new Mesh(new CylinderGeometry(0.22, 0.22, 0.06, 20), mats.paper);
+  const pom = new Mesh(new SphereGeometry(0.07, 12, 8), mats.paper);
+  pom.position.y = 0.31;
+  hat.add(cone, brim, pom);
+  lid.add(hat);
   root.add(lid);
 
   root.add(box('slot_out', [1.0, 0.07, 0.1], 0.03, [0, 0.78, 0.66], mats.ink));

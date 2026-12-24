@@ -29,7 +29,7 @@ const created = await boot(stage, (el) => showNoGL(el, { poster: posterUrl }));
 if (created) {
   const { renderer, backend } = created;
   const scene = new Scene();
-  const { world, far, leaf, gus } = buildWorld();
+  const { world, far, leaf, gus, bunting } = buildWorld();
   scene.add(world);
 
   const camera = new PerspectiveCamera(28, innerWidth / innerHeight, 0.1, 60);
@@ -681,6 +681,9 @@ if (created) {
     } else st.zone = 'far';
 
     poseCamera();
+
+    // Holiday bunting sways gently (a function of sim time; still under reduced motion).
+    bunting.flags.forEach((f) => (f.rotation.z = reduced ? 0 : Math.sin(simT * 1.3 + f.userData.phase) * 0.08));
 
     // Sync pooled meshes.
     drops.forEach((m, i) => {

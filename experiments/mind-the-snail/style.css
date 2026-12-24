@@ -44,3 +44,4 @@ html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #EADFC8
 @media (max-width: 640px) { .toys { left: 16px; right: 16px; max-width: none; justify-content: center; } .caption { bottom: 72px; } }
 html[data-lab-ready='fallback'] .toys { display: none; }
 @media (prefers-reduced-motion: reduce) { .toys button { transition: none; } }
+.caption .ps { margin-top: 6px; font-size: 14px; font-style: italic; color: #8A3A30; }
