@@ -256,3 +256,132 @@ Selecting the same tray sticker again, or closing the tray, drops the held stick
 7. **Rhythm:** 4 taps at 500 ms ±10 % trigger the dance; 4 taps at 300/700/400 ms don't.
 8. **Reduced motion:** no stalk bend animation (a cut), no ring expansion, no dance.
 9. **Holiday off:** both features are identical (no holly sticker needed; any saved holly sticker renders as the leaf).
+
+---
+
+## 3. Dibble: a garden that changes with the sky
+
+**Scope:**
+- **3 species by latitude**, **3 growth stages**, tap to water, day/night response.
+- No star-bloom.
+- **Cap 12 plants.**
+- Plucking into a moon still works.
+
+### 3.1 Gestures: one rule table
+
+| Gesture (pointer or touch) | Target | Result |
+|---|---|---|
+| **Tap** (< 450 ms, < 8 px movement) | bare ground | **plant** a seed (as now) |
+| **Tap** | a plant (any stage) | **water** it |
+| **Long-press ≥ 450 ms** (< 8 px) | a plant (any stage) | **pluck** it into a moon (as now: stretch, snap, orbit) |
+| **Drag** (≥ 8 px) | anywhere on the planet | **spin** (as now), even if it started on a plant |
+| Drag | the dial | sky (as now) |
+
+- The pluck ring (a fill around the plant) appears only after **150 ms** of holding, so ordinary taps never flash it.
+- **Hit area per plant:** at least **44 px** across on screen, centred halfway up the plant. If two plants' hit areas overlap, the one nearest the pointer wins.
+
+### 3.2 Latitude zones (visible, so kids can discover "place matters")
+
+Latitude is measured in the planet's own frame (its body axis), so zones rotate with the planet.
+
+| Zone | Latitude | Ground hint | Species |
+|---|---|---|---|
+| Equator | \|lat\| < 25° | meadow `#7FA86E` (as now) | **Daisy-cup** |
+| Middle | 25° ≤ \|lat\| < 60° | slightly lighter `#8DB57A`, a soft 6° blend at the borders | **Puff-ball** |
+| Poles | \|lat\| ≥ 60° | **frost caps** `#DCEBEF` with a jittered clay edge and the clay shading | **Frost-bell** |
+
+The frost caps are the big visual clue: "plant on the white bit, get bells."
+
+### 3.3 Species and stages (clay primitives, same clay shading and 12 fps pose stepping)
+
+Stage 1 is today's sprout for all species (a 4-link stem plus 2 leaves).
+
+| Species | Stage 2: bud (h 0.09) | Stage 3: bloom (h 0.12) | Colours | Night |
+|---|---|---|---|---|
+| **Daisy-cup** | straight stem, closed bud: sphere r 0.014 | **6 petals** (ellipsoids 0.030 × 0.012 × 0.020) in a cup around a centre sphere r 0.012. Petals open from 20° to 70° from vertical | petals `#F6F1E4`, centre `#F2C14E`, stem `#A8D46F` | petals **close** to 15°; the centre glows **`#FFE27A`** (halo 0.08) |
+| **Puff-ball** | short thick stem (r 0.010), a small sphere r 0.018 | **round puff**: sphere r 0.035 with 10 bump spheres (r 0.008) on its surface | puff `#F2A7C3`, stem `#9CC765` | puff swells ×1.1 and glows **`#FFB3D1`** (halo 0.10) |
+| **Frost-bell** | the stem curves over (tip bent 70°), a closed bell bud | **bell**: an open-bottom hemisphere r 0.025 hanging from the bent tip, with a clapper sphere r 0.006 | bell `#A9D6F5`, clapper `#F6F1E4`, stem `#8FBF9A` | bell glows **`#9CFFD0`** (halo 0.08) and **sways** ±8° (2.4 s period) |
+
+- **Growth:** a plant goes up one stage **when watered**, or **after 20 s** on its own. Each stage change is a spring scale (ζ 0.4 / ω₀ 10, ~10 % overshoot) plus the stretchy grow sound.
+- **Bloom faces the sun:** at noon, blooms tilt up to 15° toward the sun direction (spring ζ 0.7 / ω₀ 6).
+
+### 3.4 Day/night response (by dial detent)
+
+| Dial | Daisy-cup | Puff-ball | Frost-bell |
+|---|---|---|---|
+| 0 Dawn | petals 50 % open | normal | still |
+| 1 Noon | fully open, facing the sun | normal | still |
+| 2 Dusk | closing (30 %) | slight swell | glow starts (30 %) |
+| 3 Night | closed, centre glowing | swollen, glowing | glowing, swaying |
+| 4 Deep night | same, glow 130 % | same, glow 130 % | same, glow 130 % |
+
+- Plants react **staggered by 40 ms per plant**, ordered from the plant nearest the dial outward. The change ripples across the garden.
+- Each response uses a spring (ζ 0.7 / ω₀ 6, ~0.8 s).
+
+### 3.5 Watering storyboard
+
+| Beat | What happens | Numbers |
+|---|---|---|
+| Rest | Plants growing; Dibble gardening. | — |
+| Anticipation | Tap a plant: a **blue water ring** (r 0.05, `#8FC7D0`, 60 %) appears at its base. Dibble stops, nose-points at it, and pulls out a **leaf-cup** (a curved clay disc r 0.03, `#7FA86E`, rim `#5E8F5A`) held in both paws. | ring for 600 ms |
+| Action | Dibble walks there on the great circle (0.35 u/s), stops beside the plant, and **tips the cup**: 5 droplet sprites (r 0.008, `#8FC7D0`) fall onto the plant. | tip 250 ms, droplets 400 ms |
+| Reaction | The plant **drinks**: squash scaleY 0.9 → 1.1 → 1 (spring ζ 0.35 / ω₀ 14), then **goes up a stage**. Fully grown plants instead do a happy wiggle (±8°, 2 swings) and 3 sparkle dots (halo r 0.03, 300 ms). | — |
+| Settle | Dibble pats the plant once (stepped) and puts the cup away. | 300 ms |
+
+- **Queue:** while Dibble is walking, burrowed or tumbling, extra water taps queue (max **3**), each with its blue ring visible; he serves them in order.
+- Watering is logged as `{t, plantId}`.
+
+**Discovery (no reading):** the first time a plant reaches stage 2, Dibble **waters it on his own** once (the full leaf-cup routine). The frost caps and lighter middle band show that place matters, and the first time the dial reaches night, the glow and sound reveal the night response.
+
+### 3.6 Cap 12: the oldest makes room
+
+- Planting a 13th plant makes the **oldest wilt**: its stem bends 60° (600 ms `power2.in`), then it sinks into the soil with a dirt puff (6 crumbs, 300 ms).
+- It leaves a sparkle where the new seed will be "fed": no loss, just a cycle.
+- Plucked plants free their slot immediately.
+
+### 3.7 Controls and layout
+
+There are **no new on-screen buttons**: all of it happens in the scene, on the planet and dial.
+
+- **390×664:** planet (74vw, centre at 36 %), dial lower right above the tag, tag at the bottom; Sound in the top bar.
+- **844×390:** the existing landscape rule (compact tag bottom-left); Sound in the top bar.
+- Plant hit areas are ≥ 44 px, even though a bloom is only about 17 px tall on a phone.
+
+**Keyboard** (the existing focus-visible action row under the bar gains 3 buttons):
+- Existing: Spin gently · Spin hard · Plant a seed.
+- New: **Planting zone** (a 3-option radio group: Equator / Middle / Pole, which sets where "Plant a seed" plants) · **Water** (waters the youngest plant that isn't fully grown, otherwise the oldest) · **Pluck** (plucks the most grown, oldest plant).
+- The dial stays the existing range input.
+- `aria-live`: "Planted a frost-bell near the pole." · "Watered the daisy-cup; it's budding." · "Plucked a puff-ball into a moon."
+
+### 3.8 Sound (claymation foley ★)
+
+| Event | Sound | Visual cue |
+|---|---|---|
+| Water tap | a soft wooden tick (as the dial click, quieter) | the blue ring |
+| Pour | a **trickle**: band-passed noise at 1.5 kHz, 400 ms, with 5 small plinks | droplets falling |
+| Drink | a soft **glup** (squelch, 180 → 120 Hz, 150 ms) | drink squash |
+| Stage up | the stretchy **"eeup"** grow sound, pitched up per stage (+4 semitones per stage) | the spring scale |
+| Bloom open/close (dial) | none (too many at once); the hum covers night | petal and puff motion |
+| Night hum | one quiet tone **per species present**: daisy **E4 330 Hz**, puff **G4 392 Hz**, frost **C5 523 Hz**, so a mixed garden plays a C-major chord. Gain 6 % per species (not per plant), a sine with slow 1.6 s tremolo | the glow pulses at the same 1.6 s rate |
+| Wilt | a soft **deflate**: a 400 → 200 Hz slide, 400 ms, 30 % | the droop and sink |
+
+### 3.9 Reduced motion
+
+- Stage changes **cross-fade** over 200 ms (no overshoot).
+- Dial responses interpolate over 300 ms with no springs or stagger; bells don't sway.
+- Watering: Dibble walks as usual (user-requested), and the droplets appear and fade (no fall).
+- The drink squash, wiggle and sparkles are replaced by a single 200 ms brightness pulse.
+- Wilt is a 300 ms fade into the soil.
+- The night glow fades in over 300 ms and doesn't pulse.
+
+### 3.10 Pass/fail checks (Dibble)
+
+1. **Species:** `__lab.plant(equatorDir)`, `(midDir)` and `(poleDir)` yield daisy-cup, puff-ball and frost-bell, deterministically under `?freeze`.
+2. **Gestures:** `__lab.tapPlant(id)` waters (stage +1) and **never** plucks; `__lab.holdPlant(id, 500)` plucks into an orbiting moon; a drag that starts on a plant spins the planet.
+3. **Stages:** a plant reaches stage 3 after 2 waterings, or after 40 s untouched.
+4. **Night:** at `sky(3)`, daisies are closed, puffs swell, and bells glow and sway; at `sky(1)` blooms face the sun (≤ 15°).
+5. **Cap:** the 13th plant makes the oldest wilt; never more than 12 plants.
+6. **Targets:** on 390×664, each plant's hit area is ≥ 44 px and taps on a plant never plant a new seed on top of it.
+7. **Budget:** with 12 blooms and 3 moons, ≤ 75 draw calls (instance petals and bumps) and no frame over 20 ms on the QA laptop.
+8. **Reduced motion:** cross-fades only; no sway, stagger or overshoot.
+9. **Holiday off:** identical (the hat is a skin; no garden logic depends on it).
