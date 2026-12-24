@@ -8,11 +8,13 @@ import { Spring } from '../../src/lab/spring.js';
 import { createSound } from '../../src/lab/sound.js';
 import { voices, guards } from './sound.js';
 import { createUniforms, createSdfColor } from './sdf.js';
+import { createPlay, touch, project, centreOf, SHAPES, IRI } from './play.js';
 import posterUrl from './thumb.webp';
 import './style.css';
 
 mountChrome({ title: 'SDF liquid sculpture' });
 const stage = document.getElementById('stage');
+if (flags.freeze) document.documentElement.classList.add('lab-still'); // CSS motion runs on real time
 const reduced = flags.reducedMotion;
 const deg = Math.PI / 180;
 const params = new URLSearchParams(location.search);
@@ -47,11 +49,22 @@ if (created) {
     document.documentElement.dataset.labTier = String(tier);
   };
   applyTier();
+  // Framing: the widest pose reaches 3.05 units from the centre. Portrait turns the choreography
+  // upright and keeps it between the top bar and the buttons.
+  const framing = { far: 6, near: 6 };
+  const frameUp = () => {
+    const aspect = innerWidth / innerHeight;
+    const fov = Math.tan(17.5 * deg);
+    U.aspect.value = aspect;
+    U.turn.value = aspect < 0.8 ? 1 : 0;
+    framing.far = aspect < 0.8 ? 3.05 / (fov * Math.max(0.6, 1 - 150 / innerHeight)) : Math.max(6, 3.05 / (0.92 * fov * aspect));
+    framing.near = Math.max(6, 1.05 / (0.72 * fov * Math.min(1, aspect))); // a stamped shape
+  };
   addEventListener('resize', () => {
-    U.aspect.value = innerWidth / innerHeight;
+    frameUp();
     applyTier();
   });
-  U.aspect.value = innerWidth / innerHeight;
+  frameUp();
 
   const material = new MeshBasicNodeMaterial();
   material.colorNode = createSdfColor(U);
@@ -108,29 +121,105 @@ if (created) {
   let pressTimer = 0;
   let squeezing = null;
 
+  // --- jelly drum and stamps (play.js) ---------------------------------------------
+  const play = createPlay({ reduced });
+  const live = document.getElementById('live');
+  const tray = [...document.querySelectorAll('#stamps button')];
+  const NOTES = [131, 165, 98]; // sphere, torus, box: big = low
+  const STAMP_NOTES = [220, 196, 98, 165];
+  const PENTA = [65, 73, 82, 98, 110, 131, 147, 165, 196, 220];
+  let now = 0; // page time, seconds
+  let lastTouch = 0;
+  let selected = 0;
+  let selectedAt = -9;
+  let demoStamp = false;
+  let demoTap = false;
+  const stampNow = (i) => {
+    lastTouch = now;
+    play.pourInto(now, i);
+    live.textContent = `Poured into a ${SHAPES[i]}.`;
+  };
+  const drum = (hit) => {
+    play.tap(now, hit.at);
+    // Melted together = heavier = lower, snapped to a pentatonic scale so taps always fit together.
+    const f = hit.part === 3 ? STAMP_NOTES[play.at(now).cur] : NOTES[hit.part] * (1 - (0.25 * U.k.value) / 1.5);
+    const note = PENTA.reduce((a, b) => (Math.abs(b - f) < Math.abs(a - f) ? b : a));
+    sound.play('jelly', { f: note, x: hit.at.x / 2 });
+  };
+  const pip = (x, y, kind) => {
+    const el = document.createElement('i');
+    el.className = `pip ${kind}`;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    document.body.append(el);
+    setTimeout(() => el.remove(), 600);
+  };
+  const tapAt = (x, y) => {
+    lastTouch = now;
+    const hit = touch(U, (x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
+    if (hit) drum(hit);
+    else pip(x, y, 'miss');
+    return !!hit;
+  };
+  // Keyboard: drum the selected shape from the front.
+  const drumSelected = () => {
+    lastTouch = now;
+    const [x, y] = play.at(now).s > 0.5 ? [0, 0.1] : project(U, centreOf(U, selected));
+    // The ring has a hole in the middle: slide down until the ray meets something.
+    for (let k = 0; k < 8; k++) {
+      const hit = touch(U, x, y - k * 0.05);
+      if (hit) return drum(hit);
+    }
+  };
+  tray.forEach((b, i) => b.addEventListener('click', () => stampNow(i)));
+
   addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') renderer.domElement.style.cursor = touch(U, (e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2) ? 'pointer' : 'default';
     px.target = (e.clientX / innerWidth) * 2 - 1;
     py.target = -((e.clientY / innerHeight) * 2 - 1);
   });
-  renderer.domElement.addEventListener('pointerdown', () => {
+  let press = null;
+  let pressStamp = 0;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (press && !e.isPrimary) return;
+    press = { x: e.clientX, y: e.clientY };
+    pressStamp = e.timeStamp;
+    lastTouch = now;
     clearTimeout(pressTimer);
     pressTimer = setTimeout(() => {
       if (reduced) return;
       gsap.to(squeeze, { v: 1, duration: 0.6, ease: 'power2.out', overwrite: true });
       squeezing = { s: sound.play('squeeze', { x: px.target }) };
-    }, 120);
+    }, 200);
   });
-  addEventListener('pointerup', () => {
+  const release = (e) => {
+    if (!press || !e.isPrimary) return;
     clearTimeout(pressTimer);
+    // A short tap drums; a hold (≥ 200 ms) squeezes, as before.
+    if (e.type === 'pointerup' && !squeezing && e.timeStamp - pressStamp < 350 && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) tapAt(press.x, press.y);
+    press = null;
     if (squeezing) {
       squeezing.s?.stop();
       squeezing = null;
       sound.play('boing', { x: px.target });
     }
     gsap.to(squeeze, { v: 0, duration: reduced ? 0.2 : 0.9, ease: reduced ? 'power1.out' : 'elastic.out(1, 0.5)', overwrite: true });
-  });
+  };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
   addEventListener('keydown', (e) => {
     if (e.target.closest?.('input, textarea, select') || document.documentElement.classList.contains('lab-open')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key >= '1' && e.key <= '4') stampNow(Number(e.key) - 1);
+    if (e.key === 'j' || e.key === 'J' || (e.key === ' ' && !e.target.closest?.('button, a'))) {
+      e.preventDefault();
+      if (!e.repeat) drumSelected();
+    }
+    if (e.key === '[' || e.key === ']') {
+      selected = (selected + (e.key === ']' ? 1 : 2)) % 3;
+      selectedAt = now;
+      live.textContent = `${['Sphere', 'Ring', 'Box'][selected]} selected.`;
+    }
     if (e.key === 'ArrowLeft') gsap.to(keys, { yaw: keys.yaw - 6 * deg, duration: 0.3, ease: 'power2.out' });
     if (e.key === 'ArrowRight') gsap.to(keys, { yaw: keys.yaw + 6 * deg, duration: 0.3, ease: 'power2.out' });
     const k0 = keys.k;
@@ -149,9 +238,48 @@ if (created) {
   let goodSince = null;
   let lastSig = null;
 
+  // Sounds that belong to a moment of a stamp, played as time passes it.
+  const stampCues = (from, to) => {
+    if (!play.stamp) return;
+    const k = play.times();
+    const at = (t) => t > from && t <= to;
+    if (at(k.pour) && !reduced) sound.play('pour', { long: play.stamp.dur });
+    if (at(k.full)) sound.play('set', { f: STAMP_NOTES[play.stamp.cur] * 4 });
+    if (at(k.melt)) (sound.play('melt'), (live.textContent = 'Melted back.'));
+  };
+  const selRing = document.getElementById('sel');
+  const touchHint = document.getElementById('touch-hint');
+
   const frame = (time) => {
     const dt = Math.max(0, time - last);
-    last = time;
+    if (time < last) {
+      // Seeking back: a fresh page.
+      play.ripples = [];
+      play.jiggles = [];
+      play.stamp = null;
+      demoStamp = demoTap = false;
+      lastTouch = 0;
+    }
+    const before = last;
+    last = now = time;
+    // Discovery: one demo tap after the intro; after 30 s alone, one demo stamp. Both start at a
+    // fixed time, so jumping straight to any moment shows the same picture.
+    if (!demoTap && !reduced && time >= 3.2) {
+      demoTap = true;
+      if (lastTouch === 0) {
+        play.tap(3.2, new Vector3(0, 0, 1.13), 0.8);
+        if (!flags.freeze) {
+          const [x, y] = project(U, new Vector3(0, 0, 1.13));
+          pip(((x + 1) / 2) * innerWidth, ((1 - y) / 2) * innerHeight, 'demo');
+          sound.play('jelly', { f: 165 });
+        }
+      }
+    }
+    if (!demoStamp && time - lastTouch >= 30) {
+      demoStamp = true;
+      play.pourInto(lastTouch + 30, 0);
+    }
+    if (dt < 0.5) stampCues(before, time);
     if (flags.t !== null) sceneT = time;
     else {
       rate.target = document.documentElement.classList.contains('lab-open') ? 0.35 : 1;
@@ -178,23 +306,56 @@ if (created) {
     const apart = 1 - Math.min(1, Math.max(0, (S.k - 0.1) / 0.35));
     const bob = reduced ? 0 : 0.06 * Math.sin((2 * Math.PI * sceneT) / 3.2) * apart;
 
-    U.sphere.value.set(S.sphere.x, S.sphere.y + bob, S.sphere.z);
-    U.torus.value.set(S.torus.x, S.torus.y - bob * 0.6, S.torus.z);
-    U.box.value.set(S.box.x, S.box.y + bob * 0.8, S.box.z);
+    const A = play.at(time);
+    const pull = 1 - 0.85 * A.h; // a stamp starts with an inhale: everything rushes to the middle
+    U.sphere.value.set(S.sphere.x * pull, (S.sphere.y + bob) * pull, S.sphere.z * pull);
+    U.torus.value.set(S.torus.x, S.torus.y - bob * 0.6 * pull, S.torus.z);
+    U.box.value.set(S.box.x * pull, (S.box.y + bob * 0.8) * pull, S.box.z * pull);
+    U.stamp.value = A.s;
+    U.morph.value = A.m;
+    U.shapeA.value = A.prev;
+    U.shapeB.value = A.cur;
+    U.sway.value = reduced ? 0.25 : 0.35 * Math.sin(time * 1.1);
+    U.squash.value = play.squash(time);
+    U.dist.value = framing.far + (framing.near - framing.far) * A.s;
+    let amp = 0;
+    for (let i = 0; i < U.rip.length; i++) {
+      const r = play.ripples[i];
+      const w = r ? play.wave(r, time) : { phase: 0, amp: 0, front: 0 };
+      if (r) U.ripAt[i].value.copy(r.at);
+      U.rip[i].value.set(w.phase, w.amp, w.front, 0);
+      amp += w.amp;
+    }
+    U.ripAmp.value = amp;
+    tray.forEach((b, i) => {
+      const on = A.active && A.cur === i && A.s > 0 && A.hold > 0;
+      b.setAttribute('aria-pressed', String(on));
+      b.style.setProperty('--left', on ? (reduced ? Math.ceil(A.hold * 3) / 3 : A.hold).toFixed(3) : 0);
+    });
+    selRing.hidden = !(time - selectedAt < 1.5) || A.s > 0.5;
+    if (!selRing.hidden) {
+      const [x, y] = project(U, centreOf(U, selected));
+      selRing.style.left = `${((x + 1) / 2) * innerWidth}px`;
+      selRing.style.top = `${((1 - y) / 2) * innerHeight}px`;
+    }
+    // Touch hint: after the intro, and once more after 20 s alone.
+    const alone = time - lastTouch;
+    touchHint.classList.toggle('show', !flags.freeze && ((lastTouch === 0 && time > 2 && time < 6) || (alone > 20 && alone < 24)));
     U.torusRot.value = S.torusRot;
     U.boxRot.value = S.boxRot;
     U.wobble.value = reduced ? 0 : S.wobble;
     U.time.value = sceneT;
-    U.iri.value = (shown / LOOP) % 1;
+    const loopIri = (shown / LOOP) % 1;
+    U.iri.value = loopIri + ((IRI[A.prev] + (IRI[A.cur] - IRI[A.prev]) * A.m) - loopIri) * A.s;
     U.pull.value.set(p.x * 0.3, p.y * 0.3);
     U.yaw.value = p.x * 12 * deg + keys.yaw;
     U.pitch.value = p.y * 6 * deg;
     const k = kOverride ?? S.k * intro.k + kPointer.value + 0.3 * squeeze.v + keys.k;
-    U.k.value = Math.max(0, Math.min(1.5, k));
+    U.k.value = Math.max(0, Math.min(1.5, k + (1 - k) * A.h));
     U.fade.value = intro.fade;
 
     // Reduced motion shows a still: only re-render when something visible changed.
-    const sig = reduced ? `${U.k.value.toFixed(4)}|${U.heatmap.value}|${U.steps.value}|${innerWidth}x${innerHeight}` : null;
+    const sig = reduced ? `${U.k.value.toFixed(4)}|${A.s.toFixed(3)}|${A.cur}|${A.m.toFixed(3)}|${U.squash.value.toFixed(4)}|${U.sphere.value.x.toFixed(3)}|${U.heatmap.value}|${U.steps.value}|${innerWidth}x${innerHeight}` : null;
     if (!reduced || sig !== lastSig) renderer.render(scene, camera);
     lastSig = sig;
 
@@ -252,6 +413,9 @@ if (created) {
   $('ctl-heat')?.addEventListener('change', (e) => (U.heatmap.value = e.target.checked ? 1 : 0));
 
   lab.tier = () => tier;
+  lab.tapLiquid = (x = innerWidth / 2, y = innerHeight / 2) => tapAt(x, y);
+  lab.stamp = (name) => stampNow(SHAPES.indexOf(name));
+  lab.liquid = () => ({ ...play.at(now), ripples: play.ripples.filter((r) => play.wave(r, now).amp > 0).length, squash: play.squash(now), k: U.k.value });
   await startLoop(renderer, frame);
   setReady(backend);
 }
