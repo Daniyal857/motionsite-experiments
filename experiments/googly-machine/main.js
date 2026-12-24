@@ -5,6 +5,8 @@ import { boot } from '../../src/lab/renderer.js';
 import { startLoop } from '../../src/lab/clock.js';
 import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
 import { Spring } from '../../src/lab/spring.js';
+import { createSound } from '../../src/lab/sound.js';
+import { voices, guards } from './sound.js';
 import { buildMachine, EYE_LAYER, deg } from './machine.js';
 import { EyeRig } from './eyes.js';
 import { Ticket } from './ticket.js';
@@ -79,6 +81,7 @@ if (created) {
   post.uMargin.value = 8 * dpr;
 
   // --- state -------------------------------------------------------------------
+  const sound = createSound({ voices, guards, accent: '#FF8A5B' });
   const eyes = machine.eyes.map((e) => new EyeRig(e, { reduced }));
   const B = MOTION.body;
   const yaw = new Spring({ zeta: B.zeta, omega: B.omega });
@@ -155,13 +158,17 @@ if (created) {
     machine.root.add(ticket.mesh);
     tickets.push(ticket);
     active = { t0: t, ticket, F: P.feedBase + P.feedPerUnit * length, torn: false };
+    sound.play('print', { t, feed: active.F });
   };
   const requestPrint = () => {
     clicks++;
     hint.classList.remove('show');
     if (!active) startPrint(simT, TICKET_LINES[Math.floor(simRandom() * TICKET_LINES.length)], 0.9 + simRandom() * 0.7);
     else if (!queued) queued = true;
-    else squintUntil = simT + 0.2; // busy
+    else {
+      squintUntil = simT + 0.2; // busy
+      sound.play('busy', { t: simT });
+    }
   };
 
   function printState(t) {
@@ -231,6 +238,9 @@ if (created) {
       flags.holiday ? startPrint(t, 'HAPPY HOLIDAYS!', 0.5) : startPrint(t, 'HELLO.', 0.35);
     }
     extendBlinks(t + 10);
+    const now = (at) => at > t - DT && at <= t;
+    if (!reduced && now(0.9)) sound.play('clunk', { t });
+    for (let i = blinks.length - 1; i >= 0 && blinks[i] > t - 1; i--) if (now(blinks[i])) sound.play('blink', { t });
 
     // Print lifecycle.
     if (active) {
@@ -244,6 +254,8 @@ if (created) {
         tk.layout();
         scene.attach(tk.mesh);
         tk.tear((simRandom() * 2 - 1) * 0.4, P.gravity);
+        sound.play('rip', { t });
+        if (!reduced) sound.play('flutter', { t });
         if (reduced) tk.fadeFrom = t;
         lookTicket = reduced ? null : tk;
         lookTicketUntil = t + 0.6;
@@ -368,7 +380,10 @@ if (created) {
   canvas.addEventListener('pointermove', () => {
     ray.setFromCamera(pointer.ndc, camera);
     const hit = ray.intersectObject(machine.body, false).length > 0;
-    if (hit && !hovering && !reduced) hops.push({ t0: simT, amp: 0.03, dur: 0.16 });
+    if (hit && !hovering && !reduced) {
+      hops.push({ t0: simT, amp: 0.03, dur: 0.16 });
+      sound.play('hover', { t: simT });
+    }
     hovering = hit;
     canvas.style.cursor = hit ? 'pointer' : 'default';
   });

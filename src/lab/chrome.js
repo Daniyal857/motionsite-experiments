@@ -12,7 +12,7 @@ export function mountChrome({ title }) {
   const bar = document.createElement('header');
   bar.className = 'lab-bar';
   bar.innerHTML = `
-    <a class="lab-back" href="${import.meta.env.BASE_URL}">← Gallery</a>
+    <a class="lab-back" href="${import.meta.env.BASE_URL}"><span aria-hidden="true">←</span> <span class="lab-back-text">Gallery</span></a>
     <h1 class="lab-title"></h1>
     <a class="lab-credit" href="https://github.com/Daniyal857" rel="author noopener">by Daniyal Khan</a>
     <button class="lab-btn" type="button" aria-haspopup="dialog" aria-controls="lab-theory">Theory</button>`;

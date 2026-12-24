@@ -12,7 +12,8 @@ import { createCutout } from './cutout.js';
 import { MOTION, TONES, COLORS, ID } from './palette.js';
 import plainPosterUrl from './thumb.webp';
 import holidayPosterUrl from './thumb-holiday.webp';
-import { createSound } from './sound.js';
+import { createSound } from '../../src/lab/sound.js';
+import { voices, guards } from './sound.js';
 import './style.css';
 
 mountChrome({ title: 'Mind the snail' });
@@ -25,7 +26,6 @@ const reduced = flags.reducedMotion;
 if ('ontouchstart' in window) hint.textContent = '(tap the leaf for a dew drop)';
 if (flags.freeze) hint.style.transition = 'none'; // CSS fades run on real time; keep frozen frames exact
 
-const sound = createSound(() => !flags.freeze);
 const created = await boot(stage, (el) => showNoGL(el, { poster: flags.holiday ? holidayPosterUrl : plainPosterUrl }));
 if (created) {
   const { renderer, backend } = created;
@@ -178,6 +178,8 @@ if (created) {
 
   // --- simulation state (everything mutable lives here; reset() rebuilds it) ----------
   const M = MOTION;
+  const sound = createSound({ voices, guards, accent: '#F2C14E' });
+  const panX = (x) => (x + 0.5) / 4; // leaf x → stereo position
   const stalkSpring = (i) => (reduced ? M.stalkReduced : M.stalk[i]);
   function initState() {
     const rnd = makeRandom(7);
@@ -355,6 +357,7 @@ if (created) {
       st.rock.velocity += M.poke.rock.v0;
       st.dip.velocity -= 1;
       st.squashUntil = t + 0.08;
+      sound.play('thup', { t, x: panX(st.x) });
     }
     if (!reduced) intro.time(Math.min(t, intro.duration()));
     const md = mood();
@@ -398,6 +401,8 @@ if (created) {
 
     // Extension: intro × poke × sleep.
     const ps = pokeState(t);
+    if (ps.peek && !st.wasPeeking) sound.play('rustle', { t, x: panX(st.x) });
+    st.wasPeeking = ps.peek;
     let sleepExt = 1;
     if (md === 'asleep' && !reduced) {
       if (!st.asleep) (st.asleep = true), (st.sleepAt = t);
@@ -430,6 +435,10 @@ if (created) {
         tx = Math.max(START_X - CREEP, Math.min(START_X + CREEP, tx));
         const dx = tx - st.x;
         st.x += Math.sign(dx) * Math.min(Math.abs(dx), speed * DT);
+        if (speed === M.feed.race && Math.abs(dx) > 0.05 && t >= (st.nextShuffle ?? 0)) {
+          st.nextShuffle = t + 0.25;
+          sound.play('shuffle', { t, x: panX(st.x) });
+        }
       }
     }
     // Trail: drop a disc every 0.12 units moved.
@@ -553,7 +562,8 @@ if (created) {
           dr.y = dr.r;
           dr.contacts++;
           dr.squashAt = t;
-          sound.plink(t);
+          const split = !dr.rain && dr.contacts >= 2;
+          sound.play(dr.rain ? 'drip' : split ? 'split' : 'plink', { t, x: panX(dr.x) });
           st.dip.velocity -= 0.5;
           if (dr.contacts >= (dr.rain ? 1 : 2)) {
             // Split into 3 beads.
@@ -572,6 +582,7 @@ if (created) {
         // Drink only once Gus has had time to look and creep over (≥ 1.2 s after the split).
         if (!dr.drinking && !reduced && t - dr.born > 1.2 && Math.abs(dr.x - headTip.x) < 0.25 && Math.abs(dr.z - headTip.z) < 0.5 && ext > 0.9) {
           dr.drinking = t;
+          sound.play('sip', { t, x: panX(dr.x) });
           st.wiggleAt = t + M.drop.drink;
         }
         // Beads last until drunk, or 12 s (3 s under reduced motion).
@@ -613,7 +624,7 @@ if (created) {
           f.bites++;
           f.nextBite = t + M.feed.biteEvery;
           st.biteAt = t;
-          sound.crunch(t);
+          sound.play('crunch', { t, kind: f.kind, x: panX(f.x) });
           // Crumbs fly forward and out (away from Gus's head), coloured like the food.
           if (!reduced) for (let k = 0; k < 3; k++) st.crumbs.push({ kind: f.kind, x: f.x - 0.05, y: 0.08, z: f.z, vx: -0.2 - st.rnd() * 0.5, vy: 0.5 + st.rnd() * 0.4, vz: (st.rnd() - 0.5) * 0.7, born: t });
           if (f.bites >= M.feed.bites) (f.eatenAt = t), (st.wiggleAt = t + 0.1);
@@ -637,7 +648,15 @@ if (created) {
       if (st.bubbles.length > bubbleMeshes.length) st.bubbles.shift();
     }
     for (const b of st.bubbles) b.y = 0.45 + (t - b.born) * 0.35;
-    st.bubbles = st.bubbles.filter((b) => b.y < 0.45 + 0.8);
+    const popped = st.bubbles.filter((b) => b.y >= 0.45 + 0.8);
+    if (popped.length) {
+      st.bubbles = st.bubbles.filter((b) => !popped.includes(b));
+      sound.play('pip', { t, x: panX(st.x) });
+    }
+    if (md === 'asleep' && !reduced && t >= (st.nextBreath ?? 0)) {
+      st.nextBreath = t + 3.2;
+      sound.play('breath', { t, x: panX(st.x) });
+    }
 
     // Camera parallax spring.
     st.cam.x.target = reduced || !st.pointer.has ? 0 : st.pointer.ndc.x * M.parallax.x;
@@ -828,6 +847,7 @@ if (created) {
   const poke = () => {
     touchInput();
     say('Gus hides in his shell.');
+    sound.play('snap', { t: simT, x: panX(st.x) });
     const P = st.poke;
     st.pokes.push(simT);
     st.pokes = st.pokes.filter((x) => simT - x < 6);
@@ -891,7 +911,7 @@ if (created) {
     // Gus hides for the whole shower (reuses the poke hide), then peeks out.
     st.poke = { t0: simT, hide: M.rain.duration + 0.4 };
     say('It starts to rain. Gus hides in his shell.');
-    sound.rain(M.rain.duration);
+    sound.play('rain', { t: simT, seconds: M.rain.duration });
   };
   let armed = null;
   const disarm = () => {
@@ -915,11 +935,6 @@ if (created) {
   rainBtn.addEventListener('click', rain);
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && armed) disarm();
-  });
-  const soundBtn = document.getElementById('sound');
-  soundBtn.addEventListener('click', () => {
-    sound.enabled = !sound.enabled;
-    soundBtn.setAttribute('aria-pressed', String(sound.enabled)); // state via aria-pressed; the label stays "Sound"
   });
   pokeBtn.addEventListener('click', poke);
   dropBtn.addEventListener('click', () => dropAt(st.x - 1.6, 0.3));
