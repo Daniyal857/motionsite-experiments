@@ -9,7 +9,7 @@ export const voices = {
     k.noise({ at: 0.012, f: 2000, q: 1, dur: 0.05, gain: 0.5, attack: 0.001 });
   },
   thup(k) {
-    k.tone({ f: 180, to: 110, dur: 0.14, gain: 1 });
+    k.tone({ f: 180, to: 110, dur: 0.14, gain: 0.8 });
     k.noise({ f: 400, q: 0.8, dur: 0.05, gain: 0.25 });
   },
   rustle(k) {

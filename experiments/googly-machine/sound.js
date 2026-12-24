@@ -6,8 +6,8 @@ const buzz = (k, at, dur, f, gain) => {
 };
 export const voices = {
   hello(k) {
-    relay(k, 0, 0.4);
-    buzz(k, 0.1, 0.09, 800, 0.7);
+    relay(k, 0, 0.6);
+    buzz(k, 0.1, 0.09, 800, 1);
   },
   clunk(k) {
     k.tone({ f: 95, to: 70, dur: 0.18, gain: 0.8 });
