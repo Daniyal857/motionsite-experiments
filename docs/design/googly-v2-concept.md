@@ -74,7 +74,7 @@ Personality in 3 words: **shy, curious, dramatic.** Gus wants to look at everyth
 | Cheek dots × 2 (optional) | flat discs | r 0.05 | on the head, below the stalks | blush |
 
 - Rest pose: stalks splay **±18°** in z and lean **10°** forward; the left stalk curls slightly outward (8° per segment), so Gus looks "listening".
-- Gus faces screen-left. Camera FOV 28° at (0.4, 1.9, 8.5) looking at (−0.4, 0.9, 0). Gus fills ~**38 %** of the frame width on desktop; the leaf spans the full width.
+- Gus faces screen-left. Camera FOV 28° at (0.4, 1.9, 8.5) looking at (−0.4, 0.9, 0). Gus fills ~**38 %** of the frame width on desktop, starting at 62 % of the width; the leaf spans the full width.
 - Bounding box at rest ≈ 3.0 w × 2.1 h × 1.6 d.
 
 ### Palette (paper colours; each material gets 3 cel tones: shadow / base / light)
@@ -125,7 +125,7 @@ Theory drawer sliders: edge width 0–4 px, wobble 0–4 px, boil fps 0 / 4 / 8 
 
 ## 4. Layout and copy
 
-- **Layout: a centred "picture-book plate", not a hero split.** The leaf crosses the full width at 55–75 % of the viewport height; Gus sits slightly right of centre, facing left.
+- **Layout: a full-bleed "picture-book plate", neither a hero split nor a centred mascot.** The leaf crosses the full width at 55–75 % of the viewport height. Gus starts at **62 % of the width** (right third), facing left, and creeps, so he is never a centred object on a flat field. There is **no big headline**: the only title is a 24 px caption.
 - Copy sits **bottom-centre as a caption** under the leaf, max-width 34ch, centred, like a plate caption in a field guide.
 - A small plate number top-left, inside the scene, under the chrome bar: `Pl. 7`, 14 px, `#5A5246`.
 - **Caption title:** "Mind the snail." (24/30 px, 600, `#1E1B18`)
@@ -157,15 +157,18 @@ Time from first frame. GSAP ease names.
 ### Idle
 
 - **Breathing:** shell scaleY 1 ↔ 1.015, period 3.2 s, `sine.inOut`; the head bobs 0.01 units in phase.
-- **"Blink" (a snail flinch):** both stalks contract **15 %** in 90 ms (`power2.in`), then extend back in 220 ms (`back.out(2)`). Every **4.5 s ± 2.0 s**; the right stalk lags by 60 ms.
+- **"Blink" (a snail flinch):** both stalks contract **15 %** in 90 ms (`power2.in`), then extend back in 220 ms (`back.out(2)`). Every **4.5 s ± 2.0 s**; the right stalk lags by 60 ms. The rate follows mood rather than one fixed loop: ×0.6 interval right after a poke (nervous), ×2 when drowsy, none while a drop is falling (riveted).
 - **Creep:** Gus slides along the leaf toward the cursor's x at max **0.10 units/s**, within x ∈ [−1.5, 1.5] of his start (slow is the joke). While creeping, a foot ripple runs along the foot: 3 waves, travelling backward at 0.6 units/s, amplitude 0.015 units in y.
 - **Trail:** a slime trail on the leaf: a ribbon decal, `#FFF8EC` at 35 %, width 0.18, which fades over 12 s.
 
 ### Cursor tracking (the look-at chain)
 
 - Target: the cursor projected onto the plane z = 1.2 (in front of Gus).
+- **Per-eye aim with real vergence:** each eyeball aims from its *own* world position, so the eyes converge when the cursor is near and go parallel when it's far. Each stalk has its own springs, so the two eyes never move as one (anti-trope: no shared single target).
+- **Split attention:** whenever there are two things of interest (a dew drop plus the cursor, the cursor plus the exit edge, or a sleep bubble), the **left eye takes the newest thing and the right eye keeps the older one** for 0.8–1.5 s before both agree. This is the signature behaviour: the eyes have opinions.
 - Each stalk is a 3-segment chain. Every segment's target rotation is the direction to the target, distributed **0.5 / 0.3 / 0.2** of the total bend from root to tip (a cheap CCD). Each segment then follows its target rotation with its own spring (numbers in §6). The eyeball points straight at the target; its pupil is loose.
 - The head turns toward the cursor up to yaw **±25°**, pitch **−10…+20°**.
+- **Paper parallax:** the camera follows the pointer on a spring (ζ 1.0, ω₀ 4) by up to **±0.25 units in x and ±0.12 in y**, so the gaps between the paper layers open and close and their drop shadows slide. The world reacts to the cursor, not just the eyes (anti-trope: eyes aren't the only physics). Off under reduced motion.
 
 ### Near / very close / on Gus
 
@@ -304,17 +307,23 @@ All springs use `src/lab/spring.js` (ζ/ω₀, closed form, frame-rate independe
 
 ### vs common "eyes follow the cursor" web tropes
 
-(My list; the Researcher's survey on `claude/research-googly-tropes` was still a skeleton at writing time. Reconcile when it lands.)
+Checked against the Researcher's list (`docs/research/googly-tropes.md` §1, 9 tropes) on `claude/research-googly-tropes`.
 
-| Trope | What it looks like | How v2 differs |
-|---|---|---|
-| xeyes-style pair of eyes | two eyeballs on a flat page, pupils clamp toward the cursor | the eyes ride on a soft spring chain; the *stalks* do the looking, bending and stretching with distance |
-| Googly-eye stickers on objects | loose pupils on an inanimate thing (fridge, rock, product) | an animal with real anatomy for its eyes; the loose pupils are a detail, not the gag |
-| Mascot head that turns to the cursor (Spline/3D landing pages) | a glossy 3D blob/robot head rotating toward the pointer, PBR materials | no glossy 3D: a flat paper cutout with boiling edges. The body creeps along a surface, not a floating head |
-| Cursor-follower blob or trail | a dot or goo following the pointer | the character never follows the pointer directly; it's slow (0.1 u/s), and fear and curiosity zones change what it does |
-| Creature that "hides when you come close" | instant hide on hover | graded: curious stretch (near) → wary (very close) → one-eye-retract (hover) → full retreat only on a poke, with a staged peek-out |
-| Sleeping mascot with "Zzz" | text Z's float up | no glyphs: paper sleep bubbles, plus a gravity-droop of the stalks before sleep |
-| Click to spawn confetti/particles | generic particle burst | one dew drop with real physics (fall, squash, bounce, split) that the character then *uses* |
+| # | Trope (Researcher) | Gus v2 | Status |
+|---|---|---|---|
+| 1 | two round white eyes, side by side, same size | eyes on **stalk tips**, different sizes (r 0.13/0.11) and stalk lengths (0.78/0.66); seen side-on | avoided |
+| 2 | pupil = clamped offset toward the cursor, both eyes share one target, no vergence | per-eye aim from each eye's position (true vergence); the *stalk chain* does the looking with per-segment springs; **split attention** (each eye can watch a different thing); loose pupils are secondary physics | avoided |
+| 3 | cute rounded mascot (animal / robot / blob) or eyes pasted on a product | an animal, so partly in the trope. Subverted: not a face-on mascot head; the eyes are anatomy (stalks); behaviour (retreat, creep, drink, sleep) carries the character | **partly**, accepted |
+| 4 | random blink loop with the same timing forever | the flinch-blink rate follows mood (nervous after a poke, slow when drowsy, none while riveted by a falling drop) | avoided |
+| 5 | surprised/scared when the cursor gets close | graded: curious stretch (near) → wary (very close) → one eye retracts (hover) → full retreat only on a **poke**, with a staged peek-out | subverted |
+| 6 | mascot centred on a flat/dark background next to a big headline | full-bleed paper diorama; Gus off-centre (62 %) and mobile; no big headline, just a 24 px caption | avoided |
+| 7 | retro skin = dither/ASCII, or a glossy 3D toy | paper cutout: cel tones, cut edges, stop-motion boil, layer shadows, grain | avoided |
+| 8 | hover-only; nothing on touch | full touch design: tap = poke / dew drop, long-press = hold-hide, daydream path before the first touch | avoided |
+| 9 | the eyes are the only physics | stalk spring chains, shell rock, leaf dip, dew drop (fall, bounce, split), slime trail, paper-layer parallax on a camera spring | avoided |
+
+The Dovetail-specific entry (Researcher #2) is covered by the table above.
+
+Note on the Researcher's white-space ideas: their pick #1 (a riso machine that prints itself) breaks the owner's "no printing machine, no paper output" constraint, so it is excluded. Their #2 (linocut creature with real plastic googly eyes) matches my direction C and stays a strong later candidate. Their #3 (papercraft office-supply diorama) uses office objects, so I'd keep only its "attention passes between watchers" idea, which Gus's split attention borrows in a smaller form. Their papercut notes (§2.4: real layer gaps and cursor parallax sell the effect) are folded into §3 and the parallax spring above.
 
 ---
 
