@@ -18,19 +18,18 @@
         lines more. Moving or rotating a shape is just transforming <code>p</code> before asking.
       </p>
       <h2>2. Sphere tracing</h2>
-      <svg class="diagram" viewBox="0 0 400 140" role="img" aria-label="A ray stepping toward a surface; each step is a circle whose radius is the distance to the nearest surface.">
+      <svg class="diagram" viewBox="0 0 400 140" role="img" aria-label="A ray stepping toward a surface past an obstacle; each step's circle reaches exactly the nearest surface.">
         <path d="M300 10 Q 250 70 300 130" fill="none" stroke="#7CF2C8" stroke-width="3" />
-        <line x1="20" y1="70" x2="276" y2="70" stroke="#9AA3AE" stroke-dasharray="4 4" />
-        <circle cx="30" cy="70" r="120" fill="none" stroke="#3A414C" />
-        <circle cx="30" cy="70" r="4" fill="#E8EAED" />
-        <circle cx="150" cy="70" r="104" fill="none" stroke="#3A414C" />
-        <circle cx="150" cy="70" r="4" fill="#E8EAED" />
-        <circle cx="236" cy="70" r="38" fill="none" stroke="#3A414C" />
-        <circle cx="236" cy="70" r="4" fill="#E8EAED" />
-        <circle cx="268" cy="70" r="8" fill="none" stroke="#3A414C" />
-        <circle cx="274" cy="70" r="4" fill="#FFB86B" />
+        <circle cx="140" cy="15" r="25" fill="none" stroke="#B69CFF" stroke-width="3" />
+        <line x1="20" y1="70" x2="275" y2="70" stroke="#9AA3AE" stroke-dasharray="4 4" />
+        <circle cx="30" cy="70" r="98" fill="none" stroke="#3A414C" /><circle cx="30" cy="70" r="4" fill="#E8EAED" />
+        <circle cx="128" cy="70" r="31" fill="none" stroke="#3A414C" /><circle cx="128" cy="70" r="4" fill="#E8EAED" />
+        <circle cx="159" cy="70" r="33" fill="none" stroke="#3A414C" /><circle cx="159" cy="70" r="4" fill="#E8EAED" />
+        <circle cx="192" cy="70" r="51" fill="none" stroke="#3A414C" /><circle cx="192" cy="70" r="4" fill="#E8EAED" />
+        <circle cx="243" cy="70" r="32" fill="none" stroke="#3A414C" /><circle cx="243" cy="70" r="4" fill="#E8EAED" />
+        <circle cx="275" cy="70" r="4" fill="#FFB86B" />
       </svg>
-      <p class="caption-sm">Each step moves by the distance to the nearest surface: always safe, smaller near edges.</p>
+      <p class="caption-sm">Each circle's radius is the distance to the nearest surface (the purple obstacle or the green wall), so a step never passes through anything.</p>
       <p>
         To render a pixel, shoot a ray and step forward by the SDF's value: no surface can be closer, so the step
         never passes through anything. Near a surface the steps shrink; when the distance drops below a tiny
@@ -52,7 +51,7 @@
         Animate <code>k</code> and the shapes melt and pinch apart like mercury.
       </p>
       <div class="ctl">
-        <label>Blend k <input id="ctl-k" type="range" min="0" max="1.5" step="0.01" value="0.1" /> <output id="ctl-k-v">auto</output> <button id="ctl-k-auto" type="button">auto</button></label>
+        <div class="row"><label>Blend k <input id="ctl-k" type="range" min="0" max="1.5" step="0.01" value="0.1" /> <output id="ctl-k-v">auto</output></label> <button id="ctl-k-auto" type="button">auto</button></div>
         <label>Steps <input id="ctl-steps" type="range" min="16" max="96" step="8" value="80" /> <output id="ctl-steps-v">80</output></label>
         <label>Render scale <input id="ctl-scale" type="range" min="0.5" max="0.75" step="0.05" value="0.75" /> <output id="ctl-scale-v">0.75</output></label>
         <label><input id="ctl-heat" type="checkbox" /> Show step-count heatmap</label>

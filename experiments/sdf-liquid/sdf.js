@@ -159,7 +159,9 @@ export function createSdfColor(U) {
           hit.assign(1);
           Break();
         });
-        t.addAssign(d);
+        // The wobble term breaks the SDF's Lipschitz bound (|∇f| ≈ 1 + 4.1·wobble), so shorten
+        // steps by the same factor to keep the march from overshooting.
+        t.addAssign(d.div(U.wobble.mul(4.1).add(1)));
         If(t.greaterThan(tFar), () => {
         Break();
       });

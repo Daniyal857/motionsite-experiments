@@ -127,6 +127,7 @@ if (created) {
   const frameMs = [];
   let lastTierChange = 0;
   let goodSince = null;
+  let lastSig = null;
 
   const frame = (time) => {
     const dt = Math.max(0, time - last);
@@ -170,7 +171,10 @@ if (created) {
     U.k.value = Math.max(0, Math.min(1.5, k));
     U.fade.value = intro.fade;
 
-    renderer.render(scene, camera);
+    // Reduced motion shows a still: only re-render when something visible changed.
+    const sig = reduced ? `${U.k.value.toFixed(4)}|${U.heatmap.value}|${U.steps.value}|${innerWidth}x${innerHeight}` : null;
+    if (!reduced || sig !== lastSig) renderer.render(scene, camera);
+    lastSig = sig;
 
     // Adaptive tiers (never under ?freeze or ?tier).
     if (!flags.freeze && forced === null && dt > 0) {
@@ -184,7 +188,9 @@ if (created) {
           lastTierChange = time;
           frameMs.length = 0;
           goodSince = null;
-        } else if (med < 12 && tier > 1) {
+        } else if (med < 17.5 && tier > 1 && time - lastTierChange > 30) {
+          // rAF dt is vsync-quantised (16.7 ms at 60 Hz), so "< 12 ms" could never happen:
+          // climb when we hold vsync for 5 s, and only 30 s after the last change (no flapping).
           goodSince ??= time;
           if (time - goodSince > 5) {
             tier--;

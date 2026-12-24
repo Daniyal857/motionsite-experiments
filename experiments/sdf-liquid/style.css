@@ -7,3 +7,5 @@
 .caption-sm { font-size: var(--fs-small); color: var(--text-muted); margin-top: 0; }
 .hint-keys { position: fixed; z-index: 5; left: 16px; bottom: 16px; margin: 0; font-size: var(--fs-small); color: var(--text-muted); }
 html[data-lab-ready='fallback'] .hint-keys, html.lab-reduced .hint-keys { display: none; }
+.ctl .row { display: flex; align-items: center; gap: 8px; }
+.ctl .row label { flex: 1; }
