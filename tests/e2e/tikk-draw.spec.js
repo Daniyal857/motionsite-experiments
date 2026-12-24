@@ -112,3 +112,21 @@ test('reduced motion: prints without the flight', async ({ page, lab }) => {
   await expect(page.locator('.pad-fly')).toHaveCount(0);
   await expect(live(page)).toHaveText(/BLANK/);
 });
+
+for (const [name, viewport] of [['desktop', { width: 1280, height: 720 }], ['phone', { width: 390, height: 664 }], ['landscape', { width: 844, height: 390 }]]) {
+  test(`${name}: double-tapping the pencil opens a clean pad that stays open`, async ({ page, lab }) => {
+    await page.setViewportSize(viewport);
+    await lab.open(URL, 'webgl');
+    await page.waitForTimeout(4500); // the hello ticket has gone
+    const b = await page.locator('#draw').boundingBox();
+    const at = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.mouse.click(...at);
+    await page.mouse.click(...at); // lands on whatever just opened
+    await page.waitForTimeout(600);
+    await expect(page.getByRole('dialog', { name: 'Drawing pad' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Black crayon' })).toHaveAttribute('aria-pressed', 'true');
+    // Nothing drawn: Print says so.
+    await page.getByRole('button', { name: 'Print your drawing' }).click();
+    await expect(live(page)).toHaveText(/BLANK\. BOLD\./);
+  });
+}
