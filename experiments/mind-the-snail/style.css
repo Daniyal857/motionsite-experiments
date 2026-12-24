@@ -40,6 +40,8 @@ html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #EADFC8
 .toys button:hover { transform: translateY(-1px); box-shadow: 3px 4px 0 rgb(43 42 36 / 0.22); }
 .toys button[aria-pressed='true'] { background: #F2C14E; border-color: #D9A23A; }
 .toys button#sound { color: #5A5246; }
+.toys button#sound[aria-pressed='true'] { color: #1E1B18; background: #F2C14E; border-color: #D9A23A; }
+.toys button:disabled { opacity: 0.5; cursor: default; transform: none; }
 .lab-pause { bottom: 64px; }
 @media (max-width: 640px) { .toys { left: 16px; right: 16px; max-width: none; justify-content: center; } .caption { bottom: 72px; } }
 html[data-lab-ready='fallback'] .toys { display: none; }

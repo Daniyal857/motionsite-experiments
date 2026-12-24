@@ -1,5 +1,5 @@
 import {
-  Scene, PerspectiveCamera, Vector2, Vector3, Quaternion, Matrix4, Plane, Raycaster, Mesh, SphereGeometry, CircleGeometry, Color, Group, ConeGeometry, BoxGeometry,
+  Scene, PerspectiveCamera, Vector2, Vector3, Quaternion, Matrix4, Plane, Raycaster, Mesh, SphereGeometry, CircleGeometry, Color, Group, ConeGeometry, BoxGeometry, Shape, ShapeGeometry, DoubleSide,
 } from 'three/webgpu';
 import gsap from 'gsap';
 import { flags, lab, makeRandom, setReady } from '../../src/lab/hooks.js';
@@ -75,31 +75,65 @@ if (created) {
   const makeFood = (kind) => {
     const g = new Group();
     if (kind === 'strawberry') {
-      const berry = new Mesh(new ConeGeometry(0.15, 0.26, 18), paper(TONES.strawberry, ID.drop));
-      berry.rotation.z = Math.PI;
-      berry.position.y = 0.13;
-      const cap = new Mesh(new SphereGeometry(0.09, 12, 6), paper(TONES.lettuce, ID.drop + 0.02));
-      cap.scale.set(1, 0.3, 1);
-      cap.position.y = 0.27;
-      g.add(berry, cap);
+      // A rounded, tapered berry (T1): sphere r 0.10 scaled (1, 1.15, 0.85), narrowing to the tip.
+      const geo = new SphereGeometry(0.1, 24, 16);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        const k = y < 0 ? 1 + (y / 0.1) * 0.45 : 1; // taper the lower half
+        pos.setXYZ(i, pos.getX(i) * k, y * 1.15, pos.getZ(i) * k * 0.85);
+      }
+      geo.computeVertexNormals();
+      const berry = new Mesh(geo, paper(['#B8323A', '#E0473E', '#F07A6E'], ID.drop));
+      berry.position.y = 0.115;
+      g.add(berry);
+      const seedMat = paper('#F6D36B', ID.drop + 0.01);
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 1.6 - 0.8;
+        const yy = -0.05 + (k % 3) * 0.045;
+        const seed = new Mesh(new SphereGeometry(0.009, 6, 4), seedMat);
+        seed.position.set(Math.sin(a) * 0.07, 0.115 + yy, Math.cos(a) * 0.06 + 0.012);
+        g.add(seed);
+      }
+      const calyxMat = paper(['#4A7D3B', '#5E9A4A', '#7DB866'], ID.drop + 0.02);
+      for (let k = 0; k < 5; k++) {
+        const leafy = new Mesh(new SphereGeometry(1, 8, 6), calyxMat);
+        leafy.scale.set(0.045, 0.008, 0.016);
+        const a = (k / 5) * Math.PI * 2;
+        leafy.position.set(Math.cos(a) * 0.035, 0.232, Math.sin(a) * 0.035);
+        leafy.rotation.y = -a;
+        g.add(leafy);
+      }
     } else {
-      const leafy = new Mesh(new SphereGeometry(1, 20, 10), paper(TONES.lettuce, ID.drop));
-      leafy.scale.set(0.26, 0.05, 0.2);
-      leafy.position.y = 0.05;
-      const curl = new Mesh(new SphereGeometry(1, 16, 8), paper(TONES.lettuce, ID.drop + 0.02));
-      curl.scale.set(0.16, 0.05, 0.13);
-      curl.position.set(0.05, 0.1, 0);
-      curl.rotation.z = 0.4;
-      g.add(leafy, curl);
+      // A scalloped lettuce leaf (T2): light #D3EC9A with a vein, lifted 0.02 so it casts its own shadow.
+      const shape = new Shape();
+      const N = 40;
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const r = 1 + 0.08 * Math.sin(a * 9);
+        const x = Math.cos(a) * 0.15 * r;
+        const y = Math.sin(a) * 0.1 * r;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      // Tilted ~50° toward the camera so it reads as a leaf, not a sliver, from the low eye line.
+      const tilt = new Group();
+      tilt.rotation.x = -Math.PI / 2 + 0.9;
+      tilt.position.y = 0.085;
+      const leafy = new Mesh(new ShapeGeometry(shape), paper('#D3EC9A', ID.drop, { side: DoubleSide }));
+      const vein = new Mesh(new BoxGeometry(0.2, 0.012, 0.004), paper('#8DB678', ID.drop + 0.01));
+      vein.position.z = 0.003;
+      tilt.add(leafy, vein);
+      g.add(tilt);
     }
     g.visible = false;
     leaf.add(g);
     return g;
   };
   const foodMeshes = { strawberry: [0, 1, 2].map(() => makeFood('strawberry')), lettuce: [0, 1, 2].map(() => makeFood('lettuce')) };
-  const crumbMat = paper(TONES.lettuce, ID.drop);
+  const crumbMats = { strawberry: paper('#E0473E', ID.drop), lettuce: paper('#D3EC9A', ID.drop) };
   const crumbMeshes = Array.from({ length: 30 }, () => {
-    const m = new Mesh(new BoxGeometry(0.03, 0.02, 0.03), crumbMat);
+    const m = new Mesh(new SphereGeometry(0.014, 6, 4), crumbMats.strawberry);
     m.visible = false;
     leaf.add(m);
     return m;
@@ -113,6 +147,10 @@ if (created) {
     b.position.set(x, y, 0);
     cloud.add(b);
   });
+  const belly = new Mesh(new SphereGeometry(1, 18, 8), paper('#DCE3EA', ID.bubble + 0.01));
+  belly.scale.set(0.9, 0.12, 0.2);
+  belly.position.set(0, -0.22, 0.05);
+  cloud.add(belly);
   cloud.visible = false;
   leaf.add(cloud);
 
@@ -551,7 +589,7 @@ if (created) {
         if (reduced) {
           if (st.drops.length < 9) st.drops.push(bead(`rain${Math.round(t * 100)}`, st.x - 1.2 - st.rnd() * 3, (st.rnd() - 0.5) * 1.2, t));
         } else {
-          st.drops.push({ id: `rain${Math.round(t * 1000)}`, x: R.cx - 0.9 + st.rnd() * 1.8, z: (st.rnd() - 0.5) * 1.2, y: 1.75, vy: -1.2, vx: 0, r: 0.08, bead: false, born: t, contacts: 0, drinking: null, rain: true });
+          st.drops.push({ id: `rain${Math.round(t * 1000)}`, x: R.cx - 0.9 + st.rnd() * 1.8, z: (st.rnd() - 0.5) * 1.2, y: 1.5, vy: -1.2, vx: 0, r: 0.08, bead: false, born: t, contacts: 0, drinking: null, rain: true });
         }
       }
       if (t > R.until + 1.2) st.rain = null;
@@ -575,7 +613,8 @@ if (created) {
           f.nextBite = t + M.feed.biteEvery;
           st.biteAt = t;
           sound.crunch(t);
-          if (!reduced) for (let k = 0; k < 3; k++) st.crumbs.push({ x: f.x + 0.05, y: 0.12, z: f.z, vx: (st.rnd() - 0.5) * 0.8, vy: 0.6 + st.rnd() * 0.5, vz: (st.rnd() - 0.5) * 0.6, born: t });
+          // Crumbs fly forward and out (away from Gus's head), coloured like the food.
+          if (!reduced) for (let k = 0; k < 3; k++) st.crumbs.push({ kind: f.kind, x: f.x - 0.05, y: 0.08, z: f.z, vx: -0.2 - st.rnd() * 0.5, vy: 0.5 + st.rnd() * 0.4, vz: (st.rnd() - 0.5) * 0.7, born: t });
           if (f.bites >= M.feed.bites) (f.eatenAt = t), (st.wiggleAt = t + 0.1);
         }
       } else if (t - f.eatenAt > 0.3) st.foods.splice(i, 1);
@@ -713,13 +752,13 @@ if (created) {
     crumbMeshes.forEach((m, i) => {
       const c = st.crumbs[i];
       m.visible = !!c;
-      if (c) m.position.set(c.x, c.y, c.z), m.rotation.set(c.vx * 3, c.vz * 3, 0);
+      if (c) m.position.set(c.x, c.y, c.z), (m.material = crumbMats[c.kind] ?? crumbMats.strawberry);
     });
     if (st.rain) {
       const e = simT - st.rain.t0;
       const out = simT - st.rain.until;
       cloud.visible = true;
-      const y = reduced ? 1.95 : 3.2 - 1.25 * clamp01(e / 0.6) + 1.4 * clamp01(out / 1.0); // settles at 1.95, under the top bar
+      const y = reduced ? 1.7 : 3.0 - 1.3 * clamp01(e / 0.6) + 1.4 * clamp01(out / 1.0); // settles at 1.70, clear of the top bar
       cloud.position.set(st.rain.cx, y, 0.2);
     } else cloud.visible = false;
 
@@ -744,6 +783,7 @@ if (created) {
     const so = (reduced ? 1 : I.shadow) * shadowUser;
     post.U.shadowOffset.value.set(6 * so, 8 * so);
 
+    rainBtn.disabled = !!st.rain;
     hint.classList.toggle('show', st.pokes.length === 0 && !st.drops.length && simT > 6 && !st.hadDrop);
     post.pipeline.render();
   }
@@ -853,22 +893,32 @@ if (created) {
     sound.rain(M.rain.duration);
   };
   let armed = null;
+  const disarm = () => {
+    armed = null;
+    document.querySelectorAll('.toys button[data-food]').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+    canvas.style.cursor = 'default';
+  };
   for (const kind of ['strawberry', 'lettuce']) {
     const b = document.getElementById(`feed-${kind}`);
     b.addEventListener('click', (e) => {
       // Keyboard (detail 0): place it right away; pointer: arm, then click the leaf to drop it there.
+      // e.detail is the click count: 0 means the click came from the keyboard (Enter/Space).
       if (e.detail === 0) return feedAt(kind, st.x - 2.2);
       armed = armed === kind ? null : kind;
       document.querySelectorAll('.toys button[data-food]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.food === armed)));
       canvas.style.cursor = armed ? 'copy' : 'default';
+      if (armed) say(`Click the leaf to drop the ${kind} there. Escape cancels.`);
     });
   }
-  document.getElementById('rain').addEventListener('click', rain);
+  const rainBtn = document.getElementById('rain');
+  rainBtn.addEventListener('click', rain);
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && armed) disarm();
+  });
   const soundBtn = document.getElementById('sound');
   soundBtn.addEventListener('click', () => {
     sound.enabled = !sound.enabled;
-    soundBtn.setAttribute('aria-pressed', String(sound.enabled));
-    soundBtn.textContent = sound.enabled ? 'Sound: on' : 'Sound: off';
+    soundBtn.setAttribute('aria-pressed', String(sound.enabled)); // state via aria-pressed; the label stays "Sound"
   });
   pokeBtn.addEventListener('click', poke);
   dropBtn.addEventListener('click', () => dropAt(st.x - 1.6, 0.3));
