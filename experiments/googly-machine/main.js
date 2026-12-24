@@ -482,6 +482,9 @@ if (created) {
     },
     onPrint(marks, canvas, from) {
       pending = { marks, landed: false };
+      // On phones the pause button sits under Print: a double-tap must not freeze him mid-swallow.
+      document.documentElement.classList.add('tikk-landing');
+      setTimeout(() => document.documentElement.classList.remove('tikk-landing'), 1000);
       if (reduced || flags.freeze) return printDrawing(marks);
       const fly = document.createElement('canvas');
       fly.className = 'pad-fly';
