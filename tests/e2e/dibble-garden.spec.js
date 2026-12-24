@@ -94,9 +94,9 @@ for (const [name, viewport] of [['desktop', { width: 1280, height: 720 }], ['pho
     const now = (await garden(page)).slice(-4).map((p) => p.at).filter((a) => a.front).sort((a, b) => Math.abs(a.x - viewport.width / 2) - Math.abs(b.x - viewport.width / 2))[0];
     await page.mouse.move(now.x, now.y);
     await page.mouse.down();
-    await page.waitForTimeout(900);
+    // Holds in scene time, which runs slow on a loaded test machine: release once it has plucked.
+    await expect(page.locator('#live')).toHaveText('Plucked a daisy-cup into a moon.', { timeout: 8000 });
     await page.mouse.up();
-    await expect(page.locator('#live')).toHaveText('Plucked a daisy-cup into a moon.');
   });
 }
 
@@ -123,4 +123,10 @@ test('reduced motion: watering and growing still work', async ({ page, lab }) =>
   await page.evaluate((i) => __lab.tapPlant(i), id);
   await frame(page, 60 * 8);
   expect((await garden(page)).find((p) => p.id === id).stage).toBe(2);
+});
+
+test('nothing invisible covers the planet', async ({ page, lab }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await lab.open(URL, F);
+  for (const y of [84, 100, 124, 160]) for (const x of [60, 130, 195, 260, 330]) expect(await page.evaluate(([a, b]) => document.elementFromPoint(a, b).tagName, [x, y]), `${x},${y}`).toBe('CANVAS');
 });

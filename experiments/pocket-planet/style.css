@@ -18,7 +18,7 @@
 .ctl { display: grid; gap: 8px; margin: 8px 0 16px; padding: 12px; background: var(--surface-2); border-radius: var(--r-sm); font-size: var(--fs-small); }
 html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #05060C; background-size: cover; }
 /* Keyboard actions: visible on focus only. */
-.kbd-actions { position: fixed; z-index: 11; left: 50%; top: 72px; transform: translateX(-50%); display: flex; gap: 8px; }
+.kbd-actions { position: fixed; z-index: 11; left: 16px; right: 16px; top: 72px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: none; } /* an invisible row must not swallow taps */
 .kbd-actions button { font: inherit; font-size: 14px; color: #2B2118; background: #F3E6CF; border: 1px solid #8A6A55; border-radius: 999px; padding: 6px 14px; cursor: pointer; opacity: 0; pointer-events: none; }
 .kbd-actions button:focus-visible { opacity: 1; pointer-events: auto; }
 /* Phone landscape / short viewports: compact tag bottom-left, clear of the dial. */
