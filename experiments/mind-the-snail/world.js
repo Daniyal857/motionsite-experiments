@@ -38,6 +38,53 @@ function leafShape(len, wid) {
   return s;
 }
 
+// --- shell stickers (docs/design/play-features.md §2.2) ---
+export const SHELL = { r: 0.78, scale: [1.0, 0.95, 0.78], y: 0.76, tilt: -12 * deg };
+// Eight spots on the camera-facing side of the shell (its own xy), chosen by search: never on the
+// marigold spiral (0.15 clear of it), ≥ 0.4 apart. Ordered roughly along the spiral.
+const SLOTS = [[0.22, 0.02], [0.08, 0.42], [-0.36, 0.48], [-0.6, 0.06], [-0.5, -0.34], [-0.18, -0.58], [0.22, -0.54], [0.54, -0.3]];
+export const stickerSlots = SLOTS.map(([x, y]) => {
+  const z = Math.sqrt(SHELL.r ** 2 - x * x - y * y);
+  const [sx, sy, sz] = SHELL.scale;
+  const n = new Vector3(x / sx, y / sy, z / sz).normalize();
+  const axis = new Vector3(0, 0, 1);
+  const pos = new Vector3(x * sx, y * sy, z * sz).applyAxisAngle(axis, SHELL.tilt);
+  n.applyAxisAngle(axis, SHELL.tilt);
+  pos.y += SHELL.y;
+  return { pos: pos.addScaledVector(n, 0.018), n, along: Math.atan2(y, x) };
+});
+export const STICKERS = ['dot', 'star', 'stripe', 'leaf'];
+export function buildSticker(kind) {
+  const g = new Group();
+  const add = (shape, hex, id = ID.shell + 0.035) => g.add(new Mesh(new ShapeGeometry(shape, 20), paper(hex, id, { side: DoubleSide })));
+  const s = new Shape();
+  if (kind === 'dot') {
+    s.absarc(0, 0, 0.085, 0, Math.PI * 2);
+    add(s, '#F08A6C');
+  } else if (kind === 'star') {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+      const r = i % 2 ? 0.052 : 0.115;
+      s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+    }
+    add(s, '#FFF8EC');
+  } else if (kind === 'stripe') {
+    s.absarc(0.085, 0, 0.04, -Math.PI / 2, Math.PI / 2);
+    s.absarc(-0.085, 0, 0.04, Math.PI / 2, Math.PI * 1.5);
+    add(s, '#9FD8C4');
+  } else {
+    add(leafShape(0.21, 0.17), '#8DB678');
+    const rib = new Shape();
+    rib.moveTo(-0.08, -0.006);
+    rib.lineTo(0.08, -0.004);
+    rib.lineTo(0.08, 0.004);
+    rib.lineTo(-0.08, 0.006);
+    add(rib, COLORS.vein, ID.shell + 0.04);
+    g.children[1].position.z = 0.004;
+  }
+  return g;
+}
+
 export function buildWorld() {
   const world = new Group();
 
@@ -170,6 +217,7 @@ function buildGus() {
 
   // Shell with a marigold log-spiral stripe r = 0.06·e^(0.32θ), in the shell's local xy.
   const shellMat = paper(TONES.shell, ID.shell);
+  const sheen = uniform(-9); // x of the band; −9 = off
   {
     const ndl = dot(normalWorld, L).mul(0.5).add(0.5);
     const band = (t) => smoothstep(t - 0.01, t + 0.01, ndl);
@@ -180,7 +228,9 @@ function buildGus() {
     const u = log(r.div(0.06)).div(0.32).sub(theta).div(Math.PI * 2);
     const f = fract(u);
     const onStripe = float(1).sub(step(0.09, min(f, float(1).sub(f)))).mul(step(0.0, positionLocal.z));
-    shellMat.colorNode = mix(tone(TONES.shell), tone(TONES.stripe), onStripe);
+    // The "proud" sheen: a white band that sweeps across when all eight spots are filled.
+    const band8 = float(1).sub(smoothstep(0.1, 0.16, positionLocal.x.add(positionLocal.y.mul(0.4)).sub(sheen).abs()));
+    shellMat.colorNode = mix(mix(tone(TONES.shell), tone(TONES.stripe), onStripe), color('#FFFFFF'), band8.mul(0.35));
   }
 
   const root = new Group(); // creeps along x on the leaf
@@ -208,9 +258,9 @@ function buildGus() {
   shellPivot.name = 'shell';
   shellPivot.position.set(0.15, 0.06, 0);
   const shell = new Mesh(new SphereGeometry(0.78, 48, 32), shellMat);
-  shell.scale.set(1.0, 0.95, 0.78);
-  shell.position.set(0, 0.76, 0);
-  shell.rotation.z = -12 * deg;
+  shell.scale.set(...SHELL.scale);
+  shell.position.set(0, SHELL.y, 0);
+  shell.rotation.z = SHELL.tilt;
   // Aperture rim, turned 35° toward the camera so it reads as an ellipse, not a bar.
   const rim = new Mesh(new TorusGeometry(0.38, 0.05, 10, 40), mats.shellDark);
   rim.position.set(-0.56, 0.4, 0.12);
@@ -260,7 +310,7 @@ function buildGus() {
   ];
   for (const s of stalks) head.add(s.root);
 
-  return { root, foot, shellPivot, head, stalks, mats };
+  return { root, foot, shellPivot, shell, sheen, head, stalks, mats };
 }
 
 function makeStalk(side, segLen, radii, eyeR, rootPos, mat) {

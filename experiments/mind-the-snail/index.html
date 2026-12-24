@@ -10,18 +10,38 @@
     <main class="lab-stage" id="stage"></main>
     <p class="plate-no" aria-hidden="true">Pl. 7</p>
     <div class="toys" role="group" aria-label="Things to give Gus">
-      <button id="feed-strawberry" type="button" data-food="strawberry" aria-pressed="false">Strawberry</button>
-      <button id="feed-lettuce" type="button" data-food="lettuce" aria-pressed="false">Lettuce</button>
-      <button id="rain" type="button">Rain</button>
+      <button id="feed-strawberry" type="button" data-food="strawberry" aria-label="Strawberry" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 21C6 17 4 12 5 8c3-2 11-2 14 0 1 4-1 9-7 13z" fill="#D9444B"/><path d="M12 8L7 4l5 1 5-1z" fill="#4F7A43" stroke="#4F7A43"/><path d="M9 11v1M15 11v1M12 14v1" stroke="#FFF8EC" stroke-width="1.6" stroke-linecap="round"/></svg><span>Strawberry</span></button>
+      <button id="feed-lettuce" type="button" data-food="lettuce" aria-label="Lettuce" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 13c-1-4 3-5 4-7 3-3 6-2 8 0 2 1 5 3 4 7-1 5-4 7-8 7s-7-2-8-7z" fill="#94C25E"/><path d="M12 20V9M12 14l-3-3M12 13l3-3" stroke="#4F7A43" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><span>Lettuce</span></button>
+      <button id="rain" type="button" aria-label="Rain"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 14a4 4 0 0 1 0-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 14z" fill="#C7D3DC" stroke="#5A5246" stroke-width="1.2"/><path d="M8 17l-1 3M12.500 17l-1 3M17 17l-1 3" stroke="#4A90A4" stroke-width="2" stroke-linecap="round"/></svg><span>Rain</span></button>
+      <button id="stickers" type="button" aria-label="Stickers" aria-expanded="false" aria-controls="tray"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5l2.8 6.2 6.7.7-5 4.5 1.4 6.6L12 17.1l-5.9 3.4 1.4-6.6-5-4.5 6.7-.7z" fill="#F2C14E" stroke="#5A5246" stroke-width="1.2" stroke-linejoin="round"/><path d="M17.900 20.500l-1.400-6.600-4.500 3.200z" fill="#FFF8EC" stroke="#5A5246" stroke-width="1.200" stroke-linejoin="round"/></svg><span>Stickers</span></button>
     </div>
+    <div class="tray" id="tray" hidden>
+      <div role="radiogroup" aria-label="Stickers">
+        <button type="button" role="radio" aria-checked="false" tabindex="0" data-sticker="dot" aria-label="Dot"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="#F08A6C"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-sticker="star" aria-label="Star"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5l2.8 6.2 6.7.7-5 4.5 1.4 6.6L12 17.1l-5.9 3.4 1.4-6.6-5-4.5 6.7-.7z" fill="#FFF8EC"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-sticker="stripe" aria-label="Stripe"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="9" width="18" height="6" rx="3" fill="#9FD8C4" transform="rotate(-20 12 12)"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-sticker="leaf" aria-label="Leaf"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 12c4-8 14-8 18 0-4 8-14 8-18 0z" fill="#8DB678"/><path d="M5 12h13" stroke="#4F7A43" stroke-width="1.600"/></svg></button>
+      </div>
+      <button type="button" class="tray-key" id="stick-it">Stick it</button>
+      <button type="button" class="tray-key" id="peel-last">Peel last</button>
+    </div>
+    <div class="held" id="held" aria-hidden="true" hidden></div>
+    <div class="peel-ring" id="peel-ring" aria-hidden="true" hidden></div>
     <div class="kbd-actions">
       <button id="poke" type="button">Poke Gus</button>
       <button id="drop" type="button">Drop a dew drop</button>
     </div>
+    <div class="kbd-actions" id="puddles" role="group" aria-label="Puddles" hidden>
+      <button type="button" data-puddle="0">Puddle 1, low note</button>
+      <button type="button" data-puddle="1">Puddle 2</button>
+      <button type="button" data-puddle="2">Puddle 3</button>
+      <button type="button" data-puddle="3">Puddle 4</button>
+      <button type="button" data-puddle="4">Puddle 5, high note</button>
+    </div>
     <p class="visually-hidden" id="live" aria-live="polite"></p>
     <section class="caption" id="caption">
       <h2>Mind the snail.</h2>
-      <p>Gus is curious about your cursor and frightened of everything else. Poke him, feed him, or make it rain.</p>
+      <p>Gus is curious about your cursor and frightened of everything else. Poke him, feed him, decorate his shell, or make it rain.</p>
       <p class="ps holiday-only">He's wearing the hat ironically. Happy holidays.</p>
       <p class="hint" id="hint">(click the leaf for a dew drop, or feed him)</p>
     </section>

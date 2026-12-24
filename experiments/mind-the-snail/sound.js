@@ -45,5 +45,18 @@ export const voices = {
   pip(k) {
     k.tone({ f: 3000, to: 3400, dur: 0.035, gain: 0.15 });
   },
+  // Stickers and puddle drums.
+  flick: (k) => k.noise({ f: 2600, q: 1.2, dur: 0.04, gain: 0.35, attack: 0.002 }),
+  stick(k) {
+    k.tone({ f: 240, to: 170, dur: 0.09, gain: 0.55 });
+    k.noise({ at: 0.03, f: 1500, q: 1.2, dur: 0.09, gain: 0.2, attack: 0.02 });
+  },
+  peel: (k) => k.noise({ f: 3600, to: 1300, q: 1.1, dur: 0.2, gain: 0.4, attack: 0.03 }),
+  proud: (k) => [523, 659, 784].forEach((f, i) => k.tone({ at: i * 0.08, f, dur: 0.3, gain: 0.4 })),
+  note(k, { f = 262 }) {
+    k.tone({ f: f * 1.25, to: f, dur: 0.05, gain: 0.25 });
+    k.tone({ f, dur: 0.4, gain: 0.6, attack: 0.005 });
+    k.tone({ f: f * 2, dur: 0.3, gain: 0.12, type: 'triangle', attack: 0.005 });
+  },
 };
-export const guards = { drip: 0.22, plink: 0.08 };
+export const guards = { drip: 0.22, plink: 0.08, note: 0.05 };
