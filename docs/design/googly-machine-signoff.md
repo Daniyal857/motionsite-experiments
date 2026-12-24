@@ -1,4 +1,51 @@
-# Look sign-off: `googly-machine` v1 (PR #2)
+# Look sign-off: `googly-machine` (PR #2)
+
+## Round 2: commit 1b05f04, 2026-12-24
+
+**Verdict: SIGNED OFF, on condition of two small number changes (R2-1 roll paper tone, R2-2 LED spot) plus one camera tweak (R2-3).** I don't need to see another round: if these land as written, the look is approved, and P9 (the poster) can be rendered from the result.
+
+Same setup as round 1 (local build of `origin/claude/googly-machine` @ 1b05f04, SwiftShader WebGL 2, 1440×900 DPR 1 plus the iPhone 13 profile). `__lab.errors` was empty on every page. New shots: `r2-t4.webp`, `r2-print-58f.webp`, `r2-thumb-300.webp`, `r2-phone-390.webp`.
+
+| Fix | Result | Notes |
+|---|---|---|
+| P1 roll | **Improved, not done → R2-1** | It's wider than the housing now, which helps the silhouette, and the paper lead into the front works. But the roll still reads as one flat cream slab, or a lid. Cause: the fake ramp's dark end `#8E8272` has luma 0.515, so the 5-tone palette quantises it to **mid orange `#C8502E`**. The cylinder shading turns into orange speckles at the edges instead of a grey-cream gradient. The end cores are edge-on from the front, as you said, so they're invisible. |
+| P2 rim + fill | **PASS** | The shadow side holds tones 1–2 and the right edge reads against the background. |
+| P3 tone-4 cap | **Mostly PASS** | Far fewer speckles. One row of white dots remains along the body's top front edge (`r2-t4.webp`, y ≈ 295 px). Acceptable for sign-off; R2-1's material mask would remove it for free (clamp body IDs to tone ≤ 3). |
+| P4 LED | **PASS, nudge → R2-2** | Visible, crisp mint; the idle dim and the print-bright states are both right. But at r 0.08 and y 1.98 it touches the top of the big eye (eye top = 1.94), so it reads as a third, green eye. |
+| P5 face-plate groove | **PASS** | It reads as a face "screen", and the machine has more character at 300 px. |
+| P6 mouth | **PASS** | Dark slot over a lit lip, which reads as a mouth. |
+| P8 ticket | **PASS** | The rule and dashed tear line are clean. The text arrives as the paper feeds ("PRINTING… SOMETHING." at 58 frames), which feels like real printing. |
+| P10 glyph field | **PASS** | No more rectangular patches; it reads as weather. |
+| N1 held-clock print | **PASS** | `print()` + `frame(40)` at `?t=4` now shows the ticket. |
+| Camera y 2.6 | **Too high → R2-3** | The housing top and roll read better, but the machine now looks down at the viewer from above, the face is foreshortened and the eyes sit high. It loses some "nosy, leaning toward you". |
+
+### Remaining numbers
+
+**R2-1. Give paper its own tones** (roll, paper lead and ticket; the ticket text already survives).
+- Add a 6th palette tone, **paper-shade `#B9AE9C`** (luma 0.686), used **only** for pixels with the paper material ID.
+- Paper pixels dither between `#B9AE9C` and `#F4EEE2` (bands: luma < 0.80 → paper-shade, otherwise paper), and never fall into the orange tones.
+- Change the roll ramp to **`#B9AE9C` (normal.y ≤ 0.2) → `#F4EEE2` (normal.y ≥ 0.85)**. The front of the roll then shows a visible grey-cream dither band under a bright top: a cylinder.
+- The same material-ID mask also clamps body materials to tone ≤ 3 (finishes P3).
+- Optional, if the roll still reads flat after this: ink axle stubs, r **0.05**, length **0.06**, poking out along ±x from each roll end. That gives two small dark nubs at the roll's sides when seen from the front.
+
+**R2-2. Move the LED clear of the eye.**
+- Position (−0.56, 1.98, 0.67) → **(−0.60, 2.04, 0.665)**, r 0.08 → **0.065**.
+- That's a gap of ≥ 0.04 above the big eye (eye top 1.94, LED bottom 1.975); the LED straddles the groove's top-left corner like a power light on a bezel.
+- Brightness and colour unchanged.
+
+**R2-3. Camera height.**
+- Camera y 2.6 → **2.1** (target unchanged), so the face is near-frontal while the roll's top still shows.
+- Keep `z` as is. If the roll's top disappears at 2.1, use **2.2**, but not more.
+
+### Still open (not blocking sign-off)
+
+- P7 flatter eyes: skipped by agreement; revisit only if the owner finds the eyes too glossy.
+- P9 poster for no-WebGL: render it after R2-1 to R2-3, from `?webgl&freeze&t=4` at 2400×1500.
+- Not-yet-built storyboard items (scroll-out, near zones, bored/drowsy, long-press, tilt, CSS eyes, sound): each gets its own look check when built.
+
+---
+
+## Round 1: commit 5ae5895
 
 **Verdict: not signed off yet. One look blocker (P1, the paper roll) and three quick contrast fixes (P2–P4).** The character, the eyes, the googly rattle, the stepped print and the reduced-motion page all work. Once P1–P4 land I expect to sign off without another full round.
 
