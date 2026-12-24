@@ -140,7 +140,8 @@ export function createSdfColor(U) {
 
   // Normal from the SDF gradient: the tetrahedron trick needs 4 evaluations instead of 6.
   const calcNormal = Fn(([p]) => {
-    const e = float(0.0015);
+    // Wider mid-morph, where the mixed shapes have creases that would catch hard highlights.
+    const e = U.stamp.mul(float(1).sub(U.stamp)).mul(0.012).add(0.0015);
     const k1 = vec3(1, -1, -1);
     const k2 = vec3(-1, -1, 1);
     const k3 = vec3(-1, 1, -1);

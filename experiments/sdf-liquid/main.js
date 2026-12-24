@@ -57,7 +57,7 @@ if (created) {
     const fov = Math.tan(17.5 * deg);
     U.aspect.value = aspect;
     U.turn.value = aspect < 0.8 ? 1 : 0;
-    framing.far = aspect < 0.8 ? 3.05 / (fov * Math.max(0.6, 1 - 150 / innerHeight)) : Math.max(6, 3.05 / (0.92 * fov * aspect));
+    framing.far = aspect < 0.8 ? 3.05 / (fov * Math.max(0.58, 1 - 175 / innerHeight)) : Math.max(6, 3.05 / (0.92 * fov * aspect));
     framing.near = Math.max(6, 1.05 / (0.72 * fov * Math.min(1, aspect))); // a stamped shape
   };
   addEventListener('resize', () => {
