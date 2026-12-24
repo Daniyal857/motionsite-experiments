@@ -1,4 +1,51 @@
-# Look sign-off: `pocket-planet` (Dibble), round 1
+# Look sign-off: `pocket-planet` (Dibble)
+
+## Round 2: commit ea61dd1, 2026-12-24
+
+**Verdict: NOT signed off yet, but close.** 7 of 10 round-1 items pass. Three remain:
+- R2-1: the default view still doesn't show his face.
+- R2-2: the phone still shows the planet as an ellipse.
+- R2-3: the no-GL banner is still centred.
+
+All three are small and numeric; once they land I'll check only those three shots.
+
+Same setup as round 1 (local build of `origin/claude/pocket-planet` @ ea61dd1). `__lab.errors` was empty everywhere. **53 draw calls** (was 127), 23.5k triangles. New shots carry the `r2-` prefix in [pocket-planet-signoff/](pocket-planet-signoff/).
+
+| Item | Result | Notes |
+|---|---|---|
+| B1 face visible | **PARTIAL → R2-1** | `?zoom` now shows him from the front: snout, belly patch, paws and the tumble/burrow/re-emerge poses all read (`r2-zoom-…`). But the **default view** (`r2-t6`) still shows his back and right side on the top limb, facing screen-right and away; at 300 px he's still a dark blob. |
+| B2 soil caps | **PASS** | Patches conform to the sphere; nothing flat crosses the silhouette. |
+| B3 intro mound | **PASS** | Small, under Dibble's width (`r2-intro`). |
+| B4 phone | **FAIL → R2-2** | Still a vertical ellipse, clipped at the left, and the dial is not visible (`r2-phone-reduce-nogl`, left). |
+| F1 atmosphere | **PASS** | Thin, soft, and no seam at the planet edge. The pink terminator is a sliver. |
+| F2 clay | **PARTIAL (accept for v1)** | The vinyl rim is gone and the silhouette is slightly lumpy. The planet still reads smooth at a distance; acceptable until smudge normals land. One new note: the **face is in shadow** under the noon sun in `?zoom` (the belly patch reads olive-grey), handled in R2-1. |
+| F3 scarf | **PASS (minor)** | No longer a headband. |
+| F4 dial | **PASS** | Pebble knob with ridges; it reads as a knob. |
+| F5 no-GL banner | **FAIL → R2-3** | Still centred over the planet (`r2-phone-reduce-nogl`, bottom right). The lab default isn't applying on this page. |
+| F6 night halos | **PASS** | Firefly dots are visible at night and deep night (`r2-sky-…`). |
+| Instancing | **PASS** | 127 → 53 calls. |
+| 12 fps stepping | **NOT VERIFIED** | A frame-by-frame diff can't separate Dibble's pose from the spinning planet. QA could expose `__lab.poseTick()`, or a flag that freezes the planet, to test it. |
+
+### Remaining numbers
+
+**R2-1. Default view: show his face.**
+1. In `t6` he faces screen-right and away, so the cheat-out rotation sign is probably flipped. The heading should be the camera-facing tangent rotated **35° toward screen-left** (so his snout points left of the camera), applied in idle, tending and sitting.
+2. Move his home further toward the camera: **normalize(0.20, 0.70, 0.68)**, about 45° from the top.
+3. Scale Dibble **×1.2** (0.30 → 0.36 tall): it's still small next to the planet at the default framing.
+4. Add a camera-relative **face fill light**: `#FFE2B8`, intensity **0.35**, from the camera position, affecting Dibble only, so his face is never in full shadow at any dial setting. The belly patch should read pinkish `#B08B93`, not olive.
+5. Pass when, in `t6` at 1440×900, the snout, both eye arcs and the belly patch are visible and the snout is ≥ 3 px at 300 px card size.
+
+**R2-2. Phone ellipse.**
+- Reproduce with Playwright `devices['iPhone 13']` (isMobile, DPR 3, 390×844): the planet renders about 1.35× taller than wide.
+- Check that `renderer.setSize(w, h)` and `camera.aspect = w / h` use the **same** w and h, from `visualViewport` or `innerWidth/innerHeight` after the viewport meta applies, and run them at boot *and* on `resize` and `visualViewport.resize`.
+- Check there's no CSS `height: 100vh` on the canvas while the buffer uses `innerHeight` (on mobile, 100vh ≠ innerHeight). Use `100dvh` or set the canvas size from JS only.
+- Then apply the <640 px layout: planet centre (50 %, 40 %) at 86vw; dial at (50 %, 74 %), ~104 px.
+
+**R2-3. No-GL banner:** bottom-left, 24 px inset, max-width 520 px, the same as the snail page. This page probably overrides the lab class or mounts the banner inside the centred stage. Mount it on `body`, outside the stage.
+
+---
+
+## Round 1: commit 98f7fd8
 
 **Verdict: NOT signed off yet. 4 blockers.**
 - B1: we never see Dibble's face.
