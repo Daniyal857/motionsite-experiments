@@ -21,4 +21,6 @@
 .ctl output { font-family: var(--mono); min-width: 3ch; text-align: right; }
 .ctl select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); }
 .lab-pause { color: #1E1B18; background: rgb(255 248 236 / 0.85); border-color: #5A5246; }
-html[data-lab-ready='fallback'] .caption { bottom: 200px; }
+/* No-WebGL: banner top-right under the bar, caption stays at the bottom (F7). */
+html[data-lab-ready='fallback'] .lab-nogl.has-poster { place-items: start end; padding-top: 72px; }
+html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #EADFC8; background-size: cover; }

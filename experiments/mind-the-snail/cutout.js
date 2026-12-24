@@ -48,27 +48,34 @@ export function createCutout(renderer, scene, camera) {
     // Hand-cut wobble: per-pixel offset from two noise channels, re-seeded at 8 fps.
     const n = vec2(vnoise(css.div(40).add(U.seed.mul(17.3))), vnoise(css.div(40).add(U.seed.mul(9.1)).add(31.7)));
     const off = n.sub(0.5).mul(2).mul(U.wobble).mul(U.px);
-    const at = (dpx) => tex.sample(frag.add(off).add(dpx).div(screenSize));
+    // Sample at pixel centres: linear filtering would blend neighbouring IDs into false in-between
+    // IDs (that caused dark specks along edges).
+    const at = (dpx) => tex.sample(floor(frag.add(off).add(dpx)).add(0.5).div(screenSize));
 
     const c = at(vec2(0, 0));
     const id = c.a;
 
-    // Cut edge: any of 8 neighbours (radius = edge) belongs to a farther layer.
+    // Cut edge: at least 2 of the 4 neighbours (radius = edge) belong to a farther layer,
+    // so single stray pixels never make an edge; drawn on the nearer layer's side.
     const r = U.edge.mul(U.px);
     let farther = float(0);
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      const s = at(vec2(Math.cos(a), Math.sin(a)).mul(r)).a;
-      farther = max(farther, step(s.add(0.03), id));
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      farther = farther.add(step(at(vec2(x, y).mul(r)).a.add(0.03), id));
     }
-    const isEdge = farther.mul(step(0.01, id));
+    const diag = float(0)
+      .add(step(at(vec2(0.7, 0.7).mul(r)).a.add(0.03), id))
+      .add(step(at(vec2(-0.7, -0.7).mul(r)).a.add(0.03), id));
+    const isEdge = step(1.5, farther.add(diag.mul(0.5))).mul(step(0.01, id));
 
     // Drop shadow: a nearer layer, shifted by the offset toward the light, covers this pixel.
     const so = U.shadowOffset.mul(U.px);
     let cover = float(0);
-    const taps = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
+    // 13 taps: centre + two rings, for a smoother penumbra.
+    const taps = [[0, 0]];
+    for (let k = 0; k < 6; k++) taps.push([Math.cos((k / 6) * Math.PI * 2) * 0.6, Math.sin((k / 6) * Math.PI * 2) * 0.6]);
+    for (let k = 0; k < 6; k++) taps.push([Math.cos(((k + 0.5) / 6) * Math.PI * 2) * 1.2, Math.sin(((k + 0.5) / 6) * Math.PI * 2) * 1.2]);
     for (const [x, y] of taps) {
-      const s = at(so.negate().add(vec2(x, y).mul(U.px.mul(4)))).a; // offset is down-right, so look up-left
+      const s = at(so.negate().add(vec2(x, y).mul(U.px.mul(5)))).a; // offset is down-right, so look up-left
       cover = cover.add(step(id.add(0.03), s));
     }
     const shadow = cover.div(taps.length).mul(U.shadowAlpha);

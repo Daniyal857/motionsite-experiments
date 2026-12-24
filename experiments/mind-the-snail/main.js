@@ -33,11 +33,24 @@ if (created) {
   const CAM = new Vector3(0.4, 1.9, 8.5);
   const LOOK = new Vector3(-0.4, 0.45, 0); // leaf sits at ~55–70 % of the height, caption below
   let START_X = 1.3; // Gus starts in the right third (≈ 62 % of the width on desktop)
+  let CREEP = MOTION.creep.range;
   const layout = () => {
     const aspect = innerWidth / innerHeight;
     camera.aspect = aspect;
-    camera.fov = aspect < 0.8 ? 40 : 28;
-    START_X = aspect < 0.8 ? 0.6 : 1.3;
+    camera.fov = 28;
+    if (innerWidth < 640) {
+      // Phone (B2): Gus starts at 50 % width and his ~3.2-unit bbox spans 72 % of the frame.
+      START_X = 0.6;
+      CREEP = 0.6;
+      const dist = 3.2 / 0.72 / (2 * Math.tan(14 * deg) * aspect);
+      LOOK.set(START_X - 0.6, 0.45, 0);
+      CAM.set(LOOK.x + 0.4, 1.9 + dist * 0.12, dist);
+    } else {
+      START_X = 1.3;
+      CREEP = MOTION.creep.range;
+      LOOK.set(-0.4, 0.45, 0);
+      CAM.set(0.4, 1.9, 8.5);
+    }
     camera.updateProjectionMatrix();
   };
   layout();
@@ -148,7 +161,7 @@ if (created) {
 
   // --- helpers ---------------------------------------------------------------------------
   const ray = new Raycaster();
-  const gazePlane = new Plane(new Vector3(0, 0, -1), 1.2); // z = 1.2
+  const gazePlane = new Plane(new Vector3(0, 0, -1), 4.5); // z = 4.5: Gus looks out of the page (B1)
   const leafPlane = new Plane(new Vector3(0, 1, 0), 0);
   const tmp = new Vector3();
   const tmp2 = new Vector3();
@@ -157,7 +170,7 @@ if (created) {
 
   const cursorPoint = (out) => {
     ray.setFromCamera(st.pointer.ndc, camera);
-    return ray.ray.intersectPlane(gazePlane, out) ?? out.set(-2, 1.5, 1.2);
+    return ray.ray.intersectPlane(gazePlane, out) ?? out.set(-2, 1.5, 4.5);
   };
   const mood = () => {
     const idle = st.t - st.lastInput;
@@ -187,7 +200,7 @@ if (created) {
       return leaf.localToWorld(out.set(b.x, b.y, b.z));
     }
     // Default: daydream toward the caption / screen centre.
-    return out.set(-2.2 + Math.sin(st.t * 0.4) * 0.6, 0.9 + Math.sin(st.t * 0.27) * 0.4, 1.2);
+    return out.set(-2.2 + Math.sin(st.t * 0.4) * 0.6, 0.9 + Math.sin(st.t * 0.27) * 0.4, 4.5);
   };
 
   function blinkAt(t) {
@@ -205,11 +218,11 @@ if (created) {
   // Poke timeline (seconds since poke) → extension and stalk-length overrides.
   function pokeState(t) {
     const P = st.poke;
-    if (!P) return { ext: 1, len: [1, 1], peek: false };
+    if (!P) return { ext: 1, len: [1, 1], peek: false, pitch: 0 };
     const e = t - P.t0;
     if (reduced) {
       const out = e < 0.15 ? 1 - e / 0.15 : e < 1.35 ? 0 : clamp01((e - 1.35) / 0.2);
-      return { ext: out, len: [out, out], peek: false };
+      return { ext: out, len: [out, out], peek: false, pitch: 0 };
     }
     const lenIn = e < M.poke.stalksIn ? 1 - 0.95 * e3in(e / M.poke.stalksIn) : 0.05;
     const extIn = e < 0.06 ? 1 : e < 0.28 ? 1 - e2in((e - 0.06) / M.poke.bodyIn) : 0;
@@ -217,11 +230,13 @@ if (created) {
     if (e < out0) return { ext: extIn, len: [lenIn, lenIn], peek: false };
     const pe = e - out0;
     // Peek: head to 40 % (300 ms); left stalk to 0.6× and looks around; then all out (450 ms).
-    const head = pe < 0.3 ? 0.4 * e1out(pe / 0.3) : pe < 1.0 ? 0.4 : 0.4 + 0.6 * back14(clamp01((pe - 1.0) / 0.45));
+    // The whole body emerges as one chain (B3): extension 0 → 0.45 over 300 ms, then all out.
+    const head = pe < 0.3 ? 0.45 * e1out(pe / 0.3) : pe < 1.0 ? 0.45 : 0.45 + 0.55 * back14(clamp01((pe - 1.0) / 0.45));
     const lenL = pe < 0.3 ? 0.05 : pe < 1.0 ? 0.6 : 0.6 + 0.4 * back14(clamp01((pe - 1.0) / 0.45));
     const lenR = pe < 1.0 ? 0.05 : 0.05 + 0.95 * back14(clamp01((pe - 1.0) / 0.45));
     if (pe > 1.6) st.poke = null;
-    return { ext: head, len: [lenL, lenR], peek: pe > 0.3 && pe < 1.0 };
+    const pitch = pe < 1.0 ? -20 * deg * (1 - clamp01(pe / 1.0)) : 0; // head rises from −20° to rest
+    return { ext: head, len: [lenL, lenR], peek: pe > 0.3 && pe < 1.0, pitch };
   }
 
   // --- one fixed sub-step ----------------------------------------------------------------
@@ -260,7 +275,7 @@ if (created) {
     if (!reduced && idle > M.mood.lookAround && idle < M.mood.lookAround + DT * 1.5) {
       st.lookAround = {
         t0: t,
-        targets: [0, 1, 2].map(() => new Vector3(-2.5 + st.rnd() * 3, 0.6 + st.rnd() * 1.8, 1.2)),
+        targets: [0, 1, 2].map(() => new Vector3(-2.5 + st.rnd() * 3, 0.6 + st.rnd() * 1.8, 4.5)),
       };
     }
 
@@ -302,7 +317,7 @@ if (created) {
         if (ray.ray.intersectPlane(leafPlane, tmp2)) (tx = tmp2.x + 1.2), (speed = st.zone === 'near' ? M.creep.near : M.creep.speed);
       }
       if (tx !== null) {
-        tx = Math.max(START_X - M.creep.range, Math.min(START_X + M.creep.range, tx));
+        tx = Math.max(START_X - CREEP, Math.min(START_X + CREEP, tx));
         const dx = tx - st.x;
         st.x += Math.sign(dx) * Math.min(Math.abs(dx), speed * DT);
       }
@@ -328,7 +343,7 @@ if (created) {
       if (ps.peek && k === 0) {
         // Peeking: the left eye looks around at 2 targets, 350 ms apart.
         const pe = t - (st.poke ? st.poke.t0 + 0.28 + st.poke.hide : 0);
-        ss.target.set(pe < 0.65 ? -2.6 : 0.5, 1.6, 1.2);
+        ss.target.set(pe < 0.65 ? -2.6 : 0.5, 1.6, 4.5);
       }
       // Direction from the stalk root to its target, in the head's frame.
       S.root.updateWorldMatrix(true, false);
@@ -377,7 +392,14 @@ if (created) {
     // Loose pupils: mass in a disc, gravity + the stalk tip's acceleration as a pseudo-force.
     gus.stalks.forEach((S, k) => {
       const ss = st.stalks[k];
-      S.eye.lookAt(ss.target);
+      // Each eye aims from its own position (vergence), blended 30 % toward the camera so the
+      // pupils face the viewer instead of turning edge-on (B1).
+      S.eye.updateWorldMatrix(true, false);
+      const eyePos = tmp.setFromMatrixPosition(S.eye.matrixWorld);
+      const toT = tmp2.copy(ss.target).sub(eyePos).normalize();
+      const toC = new Vector3().copy(camera.position).sub(eyePos).normalize();
+      toT.lerp(toC, 0.3).normalize();
+      S.eye.lookAt(eyePos.add(toT));
       if (reduced) return ss.p.set(0, 0);
       S.eye.updateWorldMatrix(true, false);
       const c = tmp.setFromMatrixPosition(S.eye.matrixWorld);
@@ -435,11 +457,13 @@ if (created) {
         const s = Math.sign(dr.vx);
         dr.vx -= s * Math.min(Math.abs(dr.vx), M.drop.friction * DT * 0.5);
         dr.x += dr.vx * DT;
-        if (!dr.drinking && !reduced && Math.abs(dr.x - headTip.x) < 0.25 && Math.abs(dr.z - headTip.z) < 0.5 && ext > 0.9) {
+        // Drink only once Gus has had time to look and creep over (≥ 1.2 s after the split).
+        if (!dr.drinking && !reduced && t - dr.born > 1.2 && Math.abs(dr.x - headTip.x) < 0.25 && Math.abs(dr.z - headTip.z) < 0.5 && ext > 0.9) {
           dr.drinking = t;
           st.wiggleAt = t + M.drop.drink;
         }
-        const gone = (dr.drinking && t - dr.drinking > M.drop.drink) || (reduced && t - dr.born > 3);
+        // Beads last until drunk, or 12 s (3 s under reduced motion).
+        const gone = (dr.drinking && t - dr.drinking > M.drop.drink) || t - dr.born > (reduced ? 3 : 12);
         if (gone) st.drops.splice(i, 1);
       }
     }
@@ -471,10 +495,10 @@ if (created) {
     gus.foot.scale.set(fx, 1, 1);
     gus.foot.position.x = 0.15 * (1 - fx);
     gus.foot.visible = gus.head.visible = ext > 0.04; // fully inside the shell
-    // Head slides out of the aperture.
-    gus.head.position.set(-0.45 + (-1.25 + 0.45) * ext, 0.36 + (0.2 - 0.36) * ext, 0);
+    // The head base rides on the foot's front (one chain, never detached): x = 0.15 − 1.4·fx.
+    gus.head.position.set(0.15 - 1.4 * fx, 0.36 + (0.2 - 0.36) * ext, 0);
     gus.head.scale.setScalar(0.25 + 0.75 * ext);
-    gus.head.rotation.set(0, st.head.yaw.value * ext, -st.head.pitch.value * ext);
+    gus.head.rotation.set(0, st.head.yaw.value * ext, -st.head.pitch.value * ext - (ps.pitch ?? 0));
     // Shell: intro drop + squash, breathing, rock, intro wobble, happy wiggle, close-zone lean.
     const breathe = reduced ? 0 : Math.sin((2 * Math.PI * t) / 3.2);
     const wob = I.wob > 0 && I.wob < 1 ? 5 * deg * Math.sin(I.wob * Math.PI * 4) * (1 - I.wob) : 0;

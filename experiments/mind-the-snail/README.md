@@ -47,4 +47,5 @@ So `?webgl&freeze&t=` is pixel-stable, and seeking backwards matches a fresh loa
 ## Deviations from the concept, and what's not built yet
 - The stalk segments are ~30 % longer (0.34 / 0.29) and bend 55 % toward the target, so they read as the main idea.
 - The aperture rim is hidden; from the side camera it read as a drip.
+- Designer sign-off round 1 fixes: gaze plane at z 4.5 plus a 30 % camera bias, so the pupils face the viewer; pupil 0.52 × eye r; phone framing; the peek emerges as one chain; pixel-centre ID sampling, a 2-of-4 edge rule and 13-tap shadows; head tilt 42°; straight feelers; no blush; a tapered foot tail; beads last up to 12 s; the leaf tip is visible.
 - Not yet built: the scroll-out pop-up book, the foot ripple, crease lines (normal-based inner edges), half-res shadow masks.

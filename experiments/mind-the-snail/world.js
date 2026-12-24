@@ -59,14 +59,18 @@ export function buildWorld() {
   // Main leaf: a broad flat leaf Gus sits on (top surface at y = 0), tilted toward the camera.
   const leaf = new Group();
   leaf.name = 'leaf';
+  // The leaf body is shifted right so its pointed left tip shows near the left edge (F8).
+  const leafBody = new Group();
+  leafBody.position.x = 2.9;
+  leaf.add(leafBody);
   const leafMesh = new Mesh(new ShapeGeometry(leafShape(13, 3.4), 48), paper(TONES.leaf, ID.leaf, { side: DoubleSide }));
   leafMesh.rotation.x = -Math.PI / 2;
-  leaf.add(leafMesh);
+  leafBody.add(leafMesh);
   // Midrib and side veins, raised 0.01 (one tone).
   const veinMat = paper(COLORS.vein, ID.leaf);
   const rib = new Mesh(new BoxGeometry(11.5, 0.004, 0.05), veinMat);
   rib.position.y = 0.01;
-  leaf.add(rib);
+  leafBody.add(rib);
   for (let i = -5; i <= 5; i++) {
     if (i === 0) continue;
     for (const side of [-1, 1]) {
@@ -74,7 +78,7 @@ export function buildWorld() {
       v.position.set(i * 1.0 + 0.35 * side * 0, 0.01, side * 0.45);
       v.rotation.y = side * -38 * deg;
       v.position.x = i * 1.0 + 0.3;
-      leaf.add(v);
+      leafBody.add(v);
     }
   }
   world.add(leaf);
@@ -121,10 +125,16 @@ function buildGus() {
 
   const foot = new Group(); // scaled by "extension"
   foot.name = 'foot';
-  const footMesh = capsule(0.34, 2.4, mats.foot, 16);
+  const footMesh = capsule(0.34, 1.9, mats.foot, 16);
   footMesh.rotation.z = Math.PI / 2;
   footMesh.scale.set(0.45, 1, 1); // flatten (capsule is along local y → world x after rotation)
-  footMesh.position.set(-0.35, 0.15, 0);
+  footMesh.position.set(-0.6, 0.15, 0);
+  // Tapered tail (F5): the last 0.6 u narrows to r 0.14 and lifts 0.04.
+  const tail = capsule(0.14, 0.75, mats.foot, 12);
+  tail.rotation.z = Math.PI / 2 + 4 * deg;
+  tail.scale.set(0.7, 1, 1.4);
+  tail.position.set(0.55, 0.11, 0);
+  foot.add(tail);
   const skirt = new Mesh(new RoundedBoxGeometry(2.3, 0.05, 0.8, 2, 0.025), mats.skinDark);
   skirt.position.set(-0.35, 0.03, 0);
   foot.add(footMesh, skirt);
@@ -151,21 +161,17 @@ function buildGus() {
   head.name = 'head';
   head.position.set(-1.25, 0.2, 0);
   const headTilt = new Group();
-  headTilt.rotation.z = 55 * deg; // capsule along +y → points toward −x, raised 35° above horizontal
+  headTilt.rotation.z = 48 * deg; // capsule along +y → points toward −x, raised 42° above horizontal
   const neck = capsule(0.3, 0.9, mats.skin, 16);
   neck.position.y = 0.3;
   headTilt.add(neck);
   head.add(headTilt);
-  // Lower feelers and cheeks, on the face.
-  for (const s of [-1, 1]) {
-    const f = capsule(0.03, 0.14, mats.feeler);
-    f.position.set(-0.78, 0.36, s * 0.12);
-    f.rotation.z = (90 + 30) * deg;
+  // Lower feelers (F3): two straight capsules at the front of the head, 35° down.
+  for (const sz of [-1, 1]) {
+    const f = capsule(0.035, 0.13, mats.feeler);
+    f.position.set(-0.6, 0.24, sz * 0.09); // on the lower face, pointing down-left
+    f.rotation.z = (90 + 35) * deg;
     head.add(f);
-    const cheek = new Mesh(new CircleGeometry(0.05, 16), mats.blush);
-    cheek.position.set(-0.55, 0.5, s * 0.29);
-    cheek.rotation.y = s > 0 ? 0 : Math.PI;
-    head.add(cheek);
   }
   root.add(head);
 
@@ -208,7 +214,7 @@ function makeStalk(side, segLen, radii, eyeR, rootPos, mat) {
   eyeMat.opacityNode = float(ID.eye);
   const ball = new Mesh(new SphereGeometry(eyeR, 32, 20), eyeMat);
   eye.add(ball);
-  const pupilR = eyeR * 0.45;
+  const pupilR = eyeR * 0.52; // B1: bigger so it reads from the front
   const pupil = new Group();
   pupil.position.z = eyeR * 0.98;
   const pmat = paper(COLORS.pupil, ID.eye + 0.02);
