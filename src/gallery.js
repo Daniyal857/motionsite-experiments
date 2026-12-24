@@ -9,7 +9,8 @@ const metas = Object.values(import.meta.glob('/experiments/*/meta.json', { eager
   .sort((a, b) => b.date.localeCompare(a.date));
 
 export const manifest = metas;
-window.__labManifest = metas.map((m) => ({ slug: m.slug, path: `/experiments/${m.slug}/` }));
+const BASE = import.meta.env.BASE_URL; // '/' on Vercel/dev, '/motionsite-experiments/' on GitHub Pages
+window.__labManifest = metas.map((m) => ({ slug: m.slug, path: `${BASE}experiments/${m.slug}/` }));
 
 // Tag colour families (docs/design/lab-visual-language.md §4); max 4 tags per card.
 const FAMILY = {
@@ -23,7 +24,7 @@ for (const m of metas) {
   const li = document.createElement('li');
   li.className = 'card';
   li.innerHTML = `
-    <a href="/experiments/${m.slug}/">
+    <a href="${BASE}experiments/${m.slug}/">
       <div class="card-thumb" aria-hidden="true"></div>
       <div class="card-body">
         <h2></h2>

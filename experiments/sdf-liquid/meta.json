@@ -1,0 +1,8 @@
+{
+  "slug": "sdf-liquid",
+  "title": "SDF liquid sculpture",
+  "summary": "Sphere tracing and smooth-min: three shapes melt like mercury.",
+  "tags": ["sdf", "tsl", "shader", "maths"],
+  "date": "2026-12-24",
+  "status": "wip"
+}
