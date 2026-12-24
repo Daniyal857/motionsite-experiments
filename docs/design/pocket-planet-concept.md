@@ -345,8 +345,9 @@ Also steer clear of famous "tiny planet" fiction: **no lone child, rose, volcano
 6. The dial's detents feel physical (snap and dip), and the dusk → night change switches on the glow.
 7. 60 fps on a 2020 iGPU at DPR 1 in the default tier; GPU ≤ 6 ms.
 
-## Open questions
+## Decisions (Lead, 2026-12-24)
 
-- Name: Dibble (he/him used in this doc only as a placeholder; the page copy avoids pronouns). Swap freely.
-- Should plucked moons persist across visits (localStorage, a tiny collection), or reset per visit? Current spec: reset.
-- The quality "high" tier (bloom): worth shipping in v1, or later?
+- Name: Dibble, kept. The page copy avoids pronouns.
+- Moons **reset each visit** (no storage).
+- **No bloom tier in v1**: emissive halos only.
+- **Deferred from v1:** gusts, scroll-out, the scent nose-twitch, thumb-smudge normals, and the 3-poster crossfade. v1 ships one poster plus a dial-driven tint for the no-GL page.
