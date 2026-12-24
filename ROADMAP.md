@@ -21,10 +21,10 @@ Status: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked
 | Item | Owner | Status |
 |------|-------|--------|
 | Pick the experiment: **`sdf-liquid`**, a raymarched smooth-union SDF sculpture (Researcher's #1) | Lead | ✅ |
-| Concept, storyboard, motion targets in numbers | Designer | 🟡 in progress |
-| Build in `experiments/<slug>/` on its own branch/PR | Lead | ⬜ |
-| Theory write-up (README + Theory drawer) with references | Lead + Researcher | ⬜ |
-| QA pass: harness green, 60 fps target, reduced motion, `?nogl` | QA | ⬜ |
+| Concept, storyboard, motion targets in numbers | Designer | ✅ `docs/design/sdf-liquid-concept.md` |
+| Build in `experiments/sdf-liquid/` (PR #3) | Lead | 🟡 |
+| Theory write-up (README + Theory drawer with SVG diagrams and live controls) | Lead | ✅ |
+| QA pass: harness green, 60 fps target, reduced motion, `?nogl` | QA | 🟡 |
 
 ## Backlog (experiment ideas)
 From `docs/research/ideas-shortlist.md` (Researcher, ranked) — full theory and references there.
