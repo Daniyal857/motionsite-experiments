@@ -142,8 +142,8 @@ One component for all games: `src/lab/sound-button` (DOM) + `src/lab/sound.js` (
 | Visual, phone | circle **36 px** inside the 44 px target; icon 18 px; no visible label |
 | Label (visible, desktop) | **"Sound"**. The state is shown by the icon and fill, not by changing the word. Optionally a small state word after it: "Sound · off" / "Sound · on", 14/20 px |
 | Accessible name | `aria-label="Sound"`, constant, plus **`aria-pressed="false|true"`**. Don't change the name with the state; screen readers announce "Sound, toggle button, not pressed/pressed" |
-| Tooltip | `title="Sound (M)"` |
-| Keyboard | Tab-reachable in bar order; Enter/Space toggle; global shortcut **M** (ignored while typing in an input) |
+| Tooltip | `title="Sound"` |
+| Keyboard | Tab-reachable in bar order; Enter/Space toggle. **No global shortcut** (Lead decision: kids mash keys) |
 | Off | transparent background, 1 px border `#6B7480` (3.8:1 on the bar, so it passes the 3:1 UI contrast rule), icon and text `#9AA3AE` (7.0:1). Icon: **speaker with a diagonal slash** |
 | On | filled with the **game's accent** (below), border the same colour, icon and text `#0B0D10`. Icon: **speaker with two waves**, plus a **3-bar activity meter** (bars 2 px wide, 2 px gap, heights 4–12 px) that animates only while a sound is playing; it holds at 4 px when quiet |
 | Hover | off: border `#9AA3AE`; on: accent lightened 8 % |
@@ -210,7 +210,15 @@ Every sound fires from a visible event, and the tables in §1 list each sound's 
 | The Sound chip in the toys toolbar (`#sound`) | **Move** to the shared bar button (§2). Keep its `aria-pressed` behaviour |
 | Missing voices for Gus | add **snap + thup** (poke), **rustle** (peek), **sip** (drink), **shuffle** (race), **breath rustle** and **pip** (sleep), per §1.1 |
 
-## Open questions for the Lead
+## Decisions (Lead, 2026-12-24)
+
+- The ★ personality in all four games: paper foley, claymation foley, thermal printer, glass and water.
+- **No ambient beds in v1.**
+- **No M shortcut.**
+- Top-bar button, 44 px, per-game accent, activity meter and sessionStorage memory: approved.
+- Built in PR #8 (`claude/sound`). Two deviations accepted: on phones the meter sits as 3 small bars under the round button, and low tones get a ×3 overtone so phone speakers can play them.
+
+## Open questions for the Lead (answered above)
 
 1. Pick one personality per game (★ are my picks), or mix: for example Dibble B (felt-and-wood) if the owner wants it brighter.
 2. Ambient beds: off in v1 (my recommendation), or opt-in per game?

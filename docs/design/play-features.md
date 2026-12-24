@@ -404,6 +404,20 @@ A **stamp tray**, bottom-centre, 16 px from the bottom edge: **4 round buttons**
 | **390×664** | tray bottom-centre (x 87–303); pause x 330–374; **key-hint line hidden** (it's keyboard text, irrelevant on touch); Sound in the top bar |
 | **844×390** | tray bottom-centre (x 314–530); the key-hint line would collide, so **hide it below 480 px height** (`@media (max-height: 480px)`); it stays reachable in the Theory drawer |
 
+**Phone framing.** On 390×664 at about 3.5 s, the sculpture is cropped by both edges: the loop's "apart" beat spans about ±2.55 units in x, and the camera only fits the vertical FOV. Fix:
+- **Fit the camera to the narrower axis.** Horizontal FOV = 2·atan(tan(fovV/2)·aspect). Choose the camera distance so the loop's widest pose (half-extent **2.55** units including the shapes' radii) fills at most **92 %** of the narrower axis.
+- **Portrait (aspect < 0.8): turn the choreography 90°.** Swap the x and y of every primitive position in the storyboard, so the shapes approach and part **top to bottom**. Leave the camera itself unrolled, so the lighting stays the same. Then the widest extent lies along the tall axis: with fovV 35°, distance = 2.55 / (0.92 · tan 17.5°) ≈ **8.8**. That keeps each shape about 26 % of the screen width, instead of the ~15 distance (and tiny shapes) that fitting the horizontal axis would need.
+- **Landscape and desktop:** no change, but apply the same fit rule, so nothing is cropped at any aspect ratio between 0.45 and 2.4.
+- Pass: at `?webgl&freeze&t=0`, `t=3.5`, `t=10` and `t=17` on 390×664 and 844×390, every primitive is fully inside the canvas with ≥ 16 px margin.
+
+**Touch-friendly hint.**
+- The text key-hint line is for keyboards only: show it only for `(hover: hover) and (pointer: fine)`, and never below 480 px height. On desktop give it `max-width: calc(100vw − 92px)` so it can never run under the 44 px pause button (16 + 44 + 16 + 16 px).
+- On touch (`pointer: coarse`), replace it with a **pictogram hint pill**, top-centre at `top: 68px` (just under the bar, away from the tray and pause): `#1C2027` at 90 %, radius 999, padding 6×12, holding two 28 px icons with a 12 px gap:
+  - a **fingertip with ripple rings** (tap = jelly drum);
+  - a **fingertip pressing down with a bar** (hold = squeeze).
+  - No words; `aria-label="Tap to make it wobble, hold to squeeze"`.
+- It appears **1.0 s after the intro**, stays **4 s**, then fades over 400 ms. It comes back once after **20 s** without a touch. Under reduced motion it appears and fades with no movement.
+
 **Tap vs hold on the liquid:** a **tap** (released < 200 ms, < 8 px movement) is the **jelly drum**; a **hold** (≥ 200 ms) is the existing **squeeze**. Pointer movement still tilts the camera as now.
 
 ### 4.2 Jelly drum
