@@ -118,7 +118,10 @@ export function showNoGL(stage, { poster = null } = {}) {
   const box = document.createElement('div');
   box.className = 'lab-nogl';
   box.dataset.labFallback = '';
-  if (poster) box.style.backgroundImage = `url(${poster})`;
+  if (poster) {
+    box.style.backgroundImage = `url(${poster})`;
+    box.classList.add('has-poster');
+  }
   box.innerHTML = `
     <div class="lab-nogl-banner" role="status">
       <h2>This experiment needs WebGL 2 (or WebGPU)</h2>
