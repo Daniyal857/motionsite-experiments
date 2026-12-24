@@ -1,4 +1,34 @@
-# Look sign-off: `mind-the-snail` (Gus), round 1
+# Look sign-off: `mind-the-snail` (Gus)
+
+## Round 2: commit cdd3a7d, 2026-12-24
+
+**Verdict: SIGNED OFF.** All three blockers are fixed, and Gus now reads as a character: the eyes have visible pupils and look out of the page at the viewer. The rest of the fix list landed too. The three nits below are optional polish and don't need another review.
+
+Same setup as round 1 (local build of `origin/claude/googly-machine` @ cdd3a7d, SwiftShader WebGL 2, 1440×900 DPR 1, iPhone 13 profile). `__lab.errors` was empty on all pages; 39 draw calls, 9.3k triangles. New shots carry the `r2-` prefix in [mind-the-snail-signoff/](mind-the-snail-signoff/).
+
+| Fix | Result | Evidence |
+|---|---|---|
+| B1 pupils | **PASS** | Pupils ≈ 20 px across at DPR 1, in the default pose (`r2-t5`) and with the cursor top-left (`r2-cursor-top-left`). Vergence is visible, and each pupil has a specular dot. |
+| B2 phone crop | **PASS** | `r2-phone-390`: Gus is fully in frame with margins on both sides; the caption sits below the leaf. |
+| B3 detached head | **PASS** | `r2-poke-…` +70/+100/+130: the head emerges attached to the foot and the one-eye peek reads clearly. No sky gap between head and body in any frame. |
+| F1 edge dashes | **PASS** | `r2-edge-zoom-400` (400 % nearest-neighbour): the cut edges are a clean light band with only a soft shadow outside. No dark specks, at DPR 3 either. |
+| F2 head shape | **Improved, nit N1** | The dome is rounder, but the top still reads slightly flat at this camera angle. |
+| F3 feelers | **PASS** | Two small nubs at the front of the head; they read as a snout. |
+| F4 blush | **PASS** | Removed; no pimple. |
+| F5 foot taper | **PASS** | The tail ends in a rounded, tapered tip past the shell. |
+| F6 drink | **PASS** | `r2-drink-every-60f`: the bead lands in front of Gus, he looks down at it, the bead shrinks at his head, and it's gone by +120 frames. |
+| F7 no-GL caption | **PASS** | The caption is back below the leaf, and the re-rendered poster has pupils (`r2-nogl`). |
+| F8 leaf tip | **PASS** | The pointed leaf tip at the left makes the band read as a leaf. |
+
+### Optional nits (no re-review needed)
+
+- **N1 head top:** give the head capsule's upper cap **+0.03** extra radius (or a sphere r **0.33** at the tip), so its silhouette is a clear dome from this camera.
+- **N2 stalk seams:** at 400 % there's a lighter ring at each segment joint. Overlap the segments by **0.012** (or hide the joint inside a sphere r = segment r) so each stalk reads as one soft tube.
+- **N3 no-GL banner placement:** the banner is now top-right, where it sits close to the shell (≈ 10 px). The lab standard is **bottom-left, 24 px inset**, which keeps the plate clear.
+
+---
+
+## Round 1: commit 2f5fd19
 
 **Verdict: NOT signed off yet. 3 blockers (B1 pupils, B2 phone crop, B3 head detaches during the peek) and 6 smaller fixes.** The world is lovely and it now looks nothing like the reference: paper, light, warm, a snail. Nearly everything structural works. The blockers are about whether Gus reads as a character.
 

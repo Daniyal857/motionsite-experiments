@@ -21,6 +21,7 @@ const pokeBtn = document.getElementById('poke');
 const dropBtn = document.getElementById('drop');
 const reduced = flags.reducedMotion;
 if ('ontouchstart' in window) hint.textContent = '(tap the leaf for a dew drop)';
+if (flags.freeze) hint.style.transition = 'none'; // CSS fades run on real time; keep frozen frames exact
 
 const created = await boot(stage, (el) => showNoGL(el, { poster: posterUrl }));
 if (created) {
@@ -62,7 +63,7 @@ if (created) {
 
   // --- pools for dynamic paper pieces -----------------------------------------------
   const dropMat = paper(TONES.drop, ID.drop);
-  const drops = Array.from({ length: 10 }, () => {
+  const drops = Array.from({ length: 16 }, () => { // up to 8 falling + 6 beads
     const m = new Mesh(new SphereGeometry(1, 20, 14), dropMat);
     m.visible = false;
     leaf.add(m);
@@ -133,6 +134,9 @@ if (created) {
     };
   }
   let st = initState();
+  camera.position.copy(CAM);
+  camera.lookAt(LOOK);
+  camera.updateMatrixWorld();
 
   // Intro: "placing the cutouts" (GSAP, seeked from sim time; skipped under reduced motion).
   const I = { far: 1.2, shadow: 3, leafRot: -4, shellY: 1.5, sq: 1, wob: 0, ext: 0, curlL: 1, curlR: 1, pop: 0.6 };
@@ -167,6 +171,11 @@ if (created) {
   const tmp2 = new Vector3();
   const q = new Quaternion();
   const m4 = new Matrix4();
+  const scratchC = new Vector3();
+  const scratchA = new Vector3();
+  const scratchH = new Vector3();
+  const scratchD = new Vector3();
+  const scratch2 = new Vector2();
 
   const cursorPoint = (out) => {
     ray.setFromCamera(st.pointer.ndc, camera);
@@ -199,7 +208,8 @@ if (created) {
       const b = st.bubbles[st.bubbles.length - 1];
       return leaf.localToWorld(out.set(b.x, b.y, b.z));
     }
-    // Default: daydream toward the caption / screen centre.
+    // Default: daydream toward the caption (a fixed point under reduced motion).
+    if (reduced) return out.set(-2.2, 0.9, 4.5);
     return out.set(-2.2 + Math.sin(st.t * 0.4) * 0.6, 0.9 + Math.sin(st.t * 0.27) * 0.4, 4.5);
   };
 
@@ -272,7 +282,7 @@ if (created) {
 
     // Bored: look around once at 8 s idle.
     const idle = t - st.lastInput;
-    if (!reduced && idle > M.mood.lookAround && idle < M.mood.lookAround + DT * 1.5) {
+    if (!reduced && idle > M.mood.lookAround && idle < M.mood.lookAround + DT * 1.5 && !(st.lookAround && t - st.lookAround.t0 < 1)) {
       st.lookAround = {
         t0: t,
         targets: [0, 1, 2].map(() => new Vector3(-2.5 + st.rnd() * 3, 0.6 + st.rnd() * 1.8, 4.5)),
@@ -282,7 +292,7 @@ if (created) {
     // Head turn toward the focus.
     interestPoint(st.focus.key, tmp);
     const headWorld = gus.head.getWorldPosition(tmp2);
-    const d = tmp.clone().sub(headWorld);
+    const d = scratchD.copy(tmp).sub(headWorld);
     st.head.yaw.target = Math.max(-M.head.yaw, Math.min(M.head.yaw, Math.atan2(d.z, -d.x) / deg)) * deg;
     st.head.pitch.target = Math.max(M.head.pitchMin, Math.min(M.head.pitchMax, Math.atan2(d.y, Math.hypot(d.x, d.z)) / deg)) * deg;
     st.head.yaw.step(DT);
@@ -397,13 +407,13 @@ if (created) {
       S.eye.updateWorldMatrix(true, false);
       const eyePos = tmp.setFromMatrixPosition(S.eye.matrixWorld);
       const toT = tmp2.copy(ss.target).sub(eyePos).normalize();
-      const toC = new Vector3().copy(camera.position).sub(eyePos).normalize();
+      const toC = scratchC.copy(camera.position).sub(eyePos).normalize();
       toT.lerp(toC, 0.3).normalize();
       S.eye.lookAt(eyePos.add(toT));
       if (reduced) return ss.p.set(0, 0);
       S.eye.updateWorldMatrix(true, false);
       const c = tmp.setFromMatrixPosition(S.eye.matrixWorld);
-      const acc = new Vector3();
+      const acc = scratchA.set(0, 0, 0);
       if (ss.prev) {
         const vel = tmp2.copy(c).sub(ss.prev).divideScalar(DT);
         acc.copy(vel).sub(ss.prevVel).divideScalar(DT);
@@ -422,7 +432,7 @@ if (created) {
       ss.p.addScaledVector(ss.v, DT);
       const r = ss.p.length();
       if (r > S.maxOffset) {
-        const n = ss.p.clone().divideScalar(r);
+        const n = scratch2.copy(ss.p).divideScalar(r);
         ss.p.copy(n).multiplyScalar(S.maxOffset);
         const vn = ss.v.dot(n);
         if (vn > 0) ss.v.addScaledVector(n, -(1 + P.restitution) * vn);
@@ -430,7 +440,7 @@ if (created) {
     });
 
     // Dew drops: fall, squash, bounce, split into beads, slide, get drunk.
-    const headTip = gus.head.getWorldPosition(new Vector3());
+    const headTip = gus.head.getWorldPosition(scratchH);
     leaf.worldToLocal(headTip);
     headTip.x -= 0.35;
     for (let i = st.drops.length - 1; i >= 0; i--) {
@@ -484,6 +494,13 @@ if (created) {
     st.cam.y.target = reduced || !st.pointer.has ? 0 : st.pointer.ndc.y * M.parallax.y;
     st.cam.x.step(DT);
     st.cam.y.step(DT);
+    poseCamera(); // the next sub-step's raycasts and eye aim must see this camera
+  }
+
+  function poseCamera() {
+    camera.position.set(CAM.x + st.cam.x.value, CAM.y + st.cam.y.value, CAM.z);
+    camera.lookAt(LOOK);
+    camera.updateMatrixWorld();
   }
 
   function poseRig(t, ps, md) {
@@ -552,8 +569,7 @@ if (created) {
       st.zone = dd <= 0.22 ? 'close' : dd <= 0.55 ? 'near' : 'far';
     } else st.zone = 'far';
 
-    camera.position.set(CAM.x + st.cam.x.value, CAM.y + st.cam.y.value, CAM.z);
-    camera.lookAt(LOOK);
+    poseCamera();
 
     // Sync pooled meshes.
     drops.forEach((m, i) => {
@@ -594,6 +610,7 @@ if (created) {
   function reset() {
     simT = 0;
     st = initState();
+    poseCamera();
     if (!reduced) intro.time(0);
   }
 
@@ -624,8 +641,11 @@ if (created) {
     p.exit.multiplyScalar(1.6);
   });
 
+  const live = document.getElementById('live');
+  const say = (msg) => (live.textContent = msg);
   const poke = () => {
     touchInput();
+    say('Gus hides in his shell.');
     const P = st.poke;
     st.pokes.push(simT);
     st.pokes = st.pokes.filter((x) => simT - x < 6);
@@ -646,6 +666,7 @@ if (created) {
   };
   const dropAt = (x, z) => {
     touchInput();
+    say('A dew drop falls on the leaf.');
     st.hadDrop = true;
     const id = `drop${st.dropCount = (st.dropCount ?? 0) + 1}`;
     if (reduced) {

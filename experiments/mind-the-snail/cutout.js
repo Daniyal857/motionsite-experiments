@@ -28,7 +28,8 @@ const vnoise = (p) => {
 };
 
 export function createCutout(renderer, scene, camera) {
-  const scenePass = pass(scene, camera);
+  // No MSAA: resolving 4 samples would average layer IDs at silhouettes (and cost 4× bandwidth).
+  const scenePass = pass(scene, camera, { samples: 0 });
   const tex = scenePass.getTextureNode('output');
 
   const U = {

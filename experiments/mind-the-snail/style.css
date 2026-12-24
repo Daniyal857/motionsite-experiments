@@ -21,6 +21,12 @@
 .ctl output { font-family: var(--mono); min-width: 3ch; text-align: right; }
 .ctl select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); }
 .lab-pause { color: #1E1B18; background: rgb(255 248 236 / 0.85); border-color: #5A5246; }
-/* No-WebGL: banner top-right under the bar, caption stays at the bottom (F7). */
-html[data-lab-ready='fallback'] .lab-nogl.has-poster { place-items: start end; padding-top: 72px; }
+/* No-WebGL: banner top-left (clear of the shell and the caption). */
+html[data-lab-ready='fallback'] .lab-nogl.has-poster { place-items: start start; padding: 104px 24px 24px; }
 html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #EADFC8; background-size: cover; }
+/* Phone landscape / short viewports: a compact caption bottom-left, clear of Gus. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .caption { left: 16px; bottom: 12px; transform: none; text-align: left; width: min(40ch, 45vw); }
+  .caption h2 { font-size: 18px; line-height: 22px; }
+  .caption p { font-size: 13px; line-height: 18px; }
+}

@@ -165,6 +165,9 @@ function buildGus() {
   const neck = capsule(0.3, 0.9, mats.skin, 16);
   neck.position.y = 0.3;
   headTilt.add(neck);
+  const crown = new Mesh(new SphereGeometry(0.33, 24, 16), mats.skin); // rounder head top (sign-off N1)
+  crown.position.y = 0.48;
+  headTilt.add(crown);
   head.add(headTilt);
   // Lower feelers (F3): two straight capsules at the front of the head, 35° down.
   for (const sz of [-1, 1]) {
@@ -194,7 +197,7 @@ function makeStalk(side, segLen, radii, eyeR, rootPos, mat) {
   let parent = root;
   for (let i = 0; i < 3; i++) {
     const g = new Group(); // rotates; its child mesh points along +y
-    const m = capsule(radii[i], segLen + radii[i], mat, 8);
+    const m = capsule(radii[i], segLen + radii[i] + 0.012, mat, 8); // +0.012 overlap hides joint seams
     m.position.y = segLen / 2;
     g.add(m);
     parent.add(g);
@@ -217,9 +220,9 @@ function makeStalk(side, segLen, radii, eyeR, rootPos, mat) {
   const pupilR = eyeR * 0.52; // B1: bigger so it reads from the front
   const pupil = new Group();
   pupil.position.z = eyeR * 0.98;
-  const pmat = paper(COLORS.pupil, ID.eye + 0.02);
+  const pmat = paper(COLORS.pupil, ID.eye + 0.015);
   const disc = new Mesh(new CircleGeometry(pupilR, 24), pmat);
-  const glint = new Mesh(new CircleGeometry(pupilR * 0.22, 12), paper('#FFFFFF', ID.eye + 0.03));
+  const glint = new Mesh(new CircleGeometry(pupilR * 0.22, 12), paper('#FFFFFF', ID.eye + 0.025)); // under the 0.03 edge threshold
   glint.position.set(-pupilR * 0.35, pupilR * 0.35, 0.002);
   pupil.add(disc, glint);
   eye.add(pupil);
