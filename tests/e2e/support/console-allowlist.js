@@ -14,5 +14,10 @@ export const allowlist = [
     reason:
       'Headless Chromium with --enable-unsafe-webgpu drops the Dawn instance soon after the first present (the device-lost issue in the playbook). hello-tsl shows it too after ~4 s; the webgpu project only checks initialisation, pixels are tested on WebGL 2.',
   },
+  {
+    text: 'Running out of reserved outsideRenderPass queueSerial',
+    reason:
+      'ANGLE (Vulkan on SwiftShader) "GL Driver Message … Performance" hint, logged when a long seek replay issues many GL calls outside a render pass. A driver performance note in our software renderer, not an app error; seen on pocket-planet (PR #4) with identical pixels.',
+  },
 ];
 export const isAllowed = (msg) => allowlist.some((a) => msg.includes(a.text));
