@@ -6,6 +6,9 @@
 //   ?t=<seconds>  render the scene at that time, then hold (GSAP timelines seeked too)
 //   ?seed=<n>     seed for lab.random (default 1)
 //   ?motion=reduce  force the reduced-motion path
+//   ?holiday=1|0  force the seasonal layer on or off (off by default under ?freeze / ?t=; see season.js)
+import { holidayFlag } from './season.js';
+
 const params = new URLSearchParams(location.search);
 
 const num = (key) => {
@@ -25,14 +28,6 @@ function fullMotionOptIn() {
   }
 }
 
-/** Last day of the 2026 holiday layer (inclusive, local time). */
-export const HOLIDAY_LAST_DAY = new Date(2027, 0, 2);
-export function isHolidaySeason(now) {
-  const end = new Date(HOLIDAY_LAST_DAY);
-  end.setDate(end.getDate() + 1);
-  return now < end;
-}
-
 /** sessionStorage key: the visitor opted into full motion on this page. */
 export const FULL_MOTION_KEY = `lab:full-motion:${location.pathname}`;
 
@@ -46,9 +41,7 @@ export const flags = {
   reducedMotion:
     params.get('motion') === 'reduce' ||
     (matchMedia('(prefers-reduced-motion: reduce)').matches && !fullMotionOptIn()),
-  // Seasonal layer (hats, bunting, greetings): on through HOLIDAY_LAST_DAY in the visitor's local time.
-  // ?holiday=1 / ?holiday=0 force it either way (tests and previews).
-  holiday: params.has('holiday') ? params.get('holiday') !== '0' : isHolidaySeason(new Date()),
+  holiday: holidayFlag(params),
 };
 // Elements marked .holiday-only are hidden by lab.css when this class is absent.
 document.documentElement.classList.toggle('lab-holiday', flags.holiday);

@@ -8,7 +8,8 @@ import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
 import { Spring } from '../../src/lab/spring.js';
 import { buildWorld, buildSprout, placeOnPlanet, tangentQuat, R, LIGHT, deg } from './world.js';
 import { PALETTE } from './clay.js';
-import posterUrl from './thumb.webp';
+import plainPosterUrl from './thumb.webp';
+import holidayPosterUrl from './thumb-holiday.webp';
 import './style.css';
 
 mountChrome({ title: "Dibble's planet" });
@@ -20,7 +21,7 @@ const reduced = flags.reducedMotion;
 const SKY_NAMES = ['Dawn', 'Noon', 'Dusk', 'Night', 'Deep night'];
 const zoom = new URLSearchParams(location.search).has('zoom');
 
-const created = await boot(stage, (el) => showNoGL(el, { poster: posterUrl }));
+const created = await boot(stage, (el) => showNoGL(el, { poster: flags.holiday ? holidayPosterUrl : plainPosterUrl }));
 if (created) {
   const { renderer, backend } = created;
   const uTime = uniform(0);
