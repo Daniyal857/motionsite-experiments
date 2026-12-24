@@ -128,7 +128,7 @@ function buildBunting(text) {
     for (let k = 0; k < uvA.count; k++) uvA.setXY(k, (pos.getX(k) + 0.17) / 0.34, 1 + pos.getY(k) / 0.38);
     const flag = new Mesh(geo, mat);
     const u = i / (n - 1);
-    const x = -4.6 + u * 6.4;
+    const x = -4.35 + u * 6.15; // first flag clears the left edge
     const sag = 0.55 * 4 * u * (1 - u);
     flag.position.set(x, 2.35 - sag, -1.6);
     flag.userData.phase = i * 0.7;
@@ -150,9 +150,9 @@ function buildBunting(text) {
   return { root, flags };
 }
 
-function capsule(r, len, mat, segs = 10) {
+function capsule(r, len, mat, segs = 10, capSegs = 6, heightSegs = 1) {
   // CapsuleGeometry's length is the straight middle section, along y.
-  return new Mesh(new CapsuleGeometry(r, Math.max(len - 2 * r, 0.001), 6, segs), mat);
+  return new Mesh(new CapsuleGeometry(r, Math.max(len - 2 * r, 0.001), capSegs, segs, heightSegs), mat);
 }
 
 function buildGus() {
@@ -223,12 +223,11 @@ function buildGus() {
   head.position.set(-1.25, 0.2, 0);
   const headTilt = new Group();
   headTilt.rotation.z = 48 * deg; // capsule along +y → points toward −x, raised 42° above horizontal
-  const neck = capsule(0.3, 0.9, mats.skin, 16);
-  neck.position.y = 0.3;
+  // One capsule r 0.33 whose top cap sits where the old crown sphere did (rounder head top, sign-off N1).
+  // A separate crown sphere poked through the neck and showed as a flat light quad when he pitched down (T3b).
+  const neck = capsule(0.33, 1.02, mats.skin, 32, 12);
+  neck.position.y = 0.3; // top cap centre at 0.48, like the old crown
   headTilt.add(neck);
-  const crown = new Mesh(new SphereGeometry(0.33, 24, 16), mats.skin); // rounder head top (sign-off N1)
-  crown.position.y = 0.48;
-  headTilt.add(crown);
   // Holiday: a tiny paper party hat, slightly askew.
   const hat = new Group();
   hat.position.set(0.3, 0.56, 0); // on the back of the crown, clear of the stalks
