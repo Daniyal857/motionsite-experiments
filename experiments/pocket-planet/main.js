@@ -35,6 +35,7 @@ if (created) {
   const LOOK = new Vector3();
   let camDist = 5.3;
   const phone = () => innerWidth < 640;
+  const NOMINAL_CAM = new Vector3();
   const layout = () => {
     const aspect = innerWidth / innerHeight;
     camera.aspect = aspect;
@@ -52,6 +53,7 @@ if (created) {
       LOOK.set(0.12 * halfW, -0.06 * halfH, 0); // planet at (44 %, 47 %)
       dial.root.position.set(0.12 * halfW + 0.5 * halfW, -0.06 * halfH - 0.12 * halfH, 0.4); // dial right of the planet; tag hangs below
     }
+    NOMINAL_CAM.set(LOOK.x, LOOK.y + Math.sin(12 * deg) * camDist, LOOK.z + Math.cos(12 * deg) * camDist);
     camera.updateProjectionMatrix();
   };
   layout();
@@ -316,6 +318,18 @@ if (created) {
     }
     dib.spin = dib.h > 0.002 && band === 'tumble' ? dib.spin + 2 * Math.PI * 1.25 * DT * 1.6 : dib.h > 0.002 ? dib.spin : 0;
 
+    // Staging (not gaze): when idle or tending, his heading cheats 60 % toward the camera-facing
+    // tangent rotated 35° to screen-left, so we see his face at three-quarters. Uses the nominal
+    // camera (no parallax) so the simulation never depends on render state.
+    if (['idle', 'pat', 'poke', 'sit'].includes(dib.mode) && dib.band === 'calm') {
+      const camL = NOMINAL_CAM.clone().applyQuaternion(invQ);
+      const toCam = camL.addScaledVector(dib.u, -camL.dot(dib.u)).normalize().applyAxisAngle(dib.u, 35 * deg);
+      if (!dib.restFwd || dib.restMode !== dib.modeT0) (dib.restFwd = dib.fwd.clone()), (dib.restMode = dib.modeT0);
+      const want = dib.restFwd.clone().multiplyScalar(0.4).addScaledVector(toCam, 0.6);
+      want.addScaledVector(dib.u, -want.dot(dib.u)).normalize();
+      dib.fwd.lerp(want, 1 - Math.exp(-4 * DT)).normalize();
+    }
+
     // Lean into the surface motion (spring, max 24° / 12° reduced).
     const maxLean = (reduced ? 12 : 24) * deg;
     dib.leanF.target = Math.max(-maxLean, Math.min(maxLean, -vF * 0.6));
@@ -502,8 +516,9 @@ if (created) {
     const n = night();
     LIGHT.night.value = n;
     LIGHT.sunIntensity.value = 2.2 * 0.8 * (1 - 0.75 * n);
-    LIGHT.hemiIntensity.value = 0.35 * (1 - 0.4 * n);
-    W.haloStrength.value = Math.min(1, Math.max(0, (v - 1.8) / 1.2));
+    LIGHT.hemiIntensity.value = 0.5; // constant fill so the night side stays readable
+    W.haloStrength.value = 1.3 * Math.min(1, Math.max(0, (v - 1.8) / 1.2));
+    for (const h of W.halos) h.visible = W.haloStrength.value > 0.01; // no sprite draws by day
     uStars.value = (reduced ? 1 : 0.6 + 0.4 * Math.min(1, simT / 0.8)) * (1 + 0.5 * n);
     const wig = I.dial > 0 && I.dial < 1 ? Math.sin(I.dial * Math.PI * 4) * 8 * deg * (1 - I.dial) : 0;
     dial.knob.rotation.y = -v * 72 * deg + wig;
@@ -519,10 +534,16 @@ if (created) {
       // ?zoom: a close-up on Dibble for look reviews.
       const p = D.root.getWorldPosition(new Vector3());
       const n = p.clone().normalize();
-      camera.position.copy(p).addScaledVector(n, 0.35).add(new Vector3(0, 0, 0.6));
-      camera.lookAt(p.addScaledVector(n, 0.12));
+      const f = new Vector3(0, 0, 1).applyQuaternion(D.root.getWorldQuaternion(new Quaternion()));
+      const side = new Vector3().crossVectors(n, f).normalize();
+      // Three-quarter view on the snout side; the body fills ~35 % of the height.
+      camera.position.copy(p).addScaledVector(n, 0.32).addScaledVector(f, 1.0).addScaledVector(side, 0.55);
+      camera.up.copy(n);
+      camera.lookAt(p.addScaledVector(n, 0.13));
     } else {
-      camera.position.set(LOOK.x + Math.sin(yaw) * camDist, LOOK.y + Math.sin(pitch) * camDist + 0.15, LOOK.z + Math.cos(yaw) * camDist);
+      const el = 12 * deg + pitch; // looks slightly down onto the front-top
+      camera.position.set(LOOK.x + Math.sin(yaw) * Math.cos(el) * camDist, LOOK.y + Math.sin(el) * camDist, LOOK.z + Math.cos(yaw) * Math.cos(el) * camDist);
+      camera.up.set(0, 1, 0);
       camera.lookAt(LOOK);
     }
 

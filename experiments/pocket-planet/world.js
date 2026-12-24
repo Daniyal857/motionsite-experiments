@@ -1,7 +1,7 @@
 // Dibble's planet: geometry from primitives (docs/design/pocket-planet-concept.md).
 import {
   Group, Mesh, IcosahedronGeometry, SphereGeometry, CapsuleGeometry, CylinderGeometry, ConeGeometry, TorusGeometry, CircleGeometry,
-  BoxGeometry, Sprite, SpriteNodeMaterial, AdditiveBlending, Vector3, Quaternion, Matrix4, MeshBasicNodeMaterial,
+  BoxGeometry, Sprite, SpriteNodeMaterial, AdditiveBlending, Vector3, Quaternion, Matrix4, MeshBasicNodeMaterial, InstancedMesh, Object3D,
 } from 'three/webgpu';
 import { uv, length, exp, color, float, uniform, smoothstep } from 'three/tsl';
 import { clay, atmosphere, sky, PALETTE, LIGHT } from './clay.js';
@@ -42,7 +42,7 @@ export function buildWorld(rand, time, starBoost) {
   planet.name = 'planet';
   root.add(planet);
 
-  const ground = new Mesh(new IcosahedronGeometry(R, 12), clay(PALETTE.planet, { w: 0.3, terminator: 0.3, jitter: 0.006, haze: 0.4 }));
+  const ground = new Mesh(new IcosahedronGeometry(R, 12), clay(PALETTE.planet, { w: 0.3, terminator: 0.45, sat: 1.5, jitter: 0.014, freq: 2.5, haze: 0.65 }));
   ground.name = 'ground';
   planet.add(ground);
 
@@ -52,20 +52,25 @@ export function buildWorld(rand, time, starBoost) {
   // Soil patches: flattened clay caps.
   const soilMat = clay(PALETTE.soil, { w: 0.3, terminator: 0.3, jitter: 0.004 });
   for (let i = 0; i < 5; i++) {
+    // Spherical caps hugging the surface (flat discs stuck out as planks at the limb).
     const u = randDir();
     const a = (8 + rand() * 6) * deg;
-    const p = ellipsoid(Math.sin(a), 0.012, Math.sin(a), soilMat, 24);
-    placeOnPlanet(p, u, up, -0.004);
-    planet.add(p);
+    const cap = new Mesh(new SphereGeometry(R + 0.006, 32, 8, 0, Math.PI * 2, 0, a), soilMat);
+    tangentQuat(u, up, cap.quaternion);
+    planet.add(cap);
   }
   // Pebbles.
   const pebbleMat = clay(PALETTE.pebble, { w: 0.3, terminator: 0.3, jitter: 0.003 });
+  const dummy = new Object3D();
+  const pebbles = new InstancedMesh(new SphereGeometry(1, 10, 7), pebbleMat, 9);
   for (let i = 0; i < 9; i++) {
     const s = 0.02 + rand() * 0.03;
-    const p = ellipsoid(s, s * 0.6, s * 0.8, pebbleMat, 10);
-    placeOnPlanet(p, randDir(), up, s * 0.3);
-    planet.add(p);
+    placeOnPlanet(dummy, randDir(), up, s * 0.3);
+    dummy.scale.set(s, s * 0.6, s * 0.8);
+    dummy.updateMatrix();
+    pebbles.setMatrixAt(i, dummy.matrix);
   }
+  planet.add(pebbles);
   // Moss tufts (glow at night through halo sprites).
   const mossMat = clay(PALETTE.moss, { w: 0.4, terminator: 0.3, jitter: 0.003 });
   const glowNodes = [];
@@ -77,43 +82,54 @@ export function buildWorld(rand, time, starBoost) {
     haloMat.colorNode = color(PALETTE.glow);
     haloMat.opacityNode = exp(r.mul(r).mul(-9)).mul(haloStrength);
   }
+  // Tufts: one instanced mesh of 42 blobs; 9 of 14 tufts on the camera-facing hemisphere so
+  // night has visible "fireflies".
+  const blobs = new InstancedMesh(new SphereGeometry(1, 10, 7), mossMat, 42);
+  let bi = 0;
   for (let i = 0; i < 14; i++) {
-    const tuft = new Group();
+    const u = randDir();
+    if (i < 9) u.z = Math.abs(u.z) + 0.3;
+    u.normalize();
+    const frame = new Object3D();
+    placeOnPlanet(frame, u, up);
+    frame.updateMatrix();
     for (let k = 0; k < 3; k++) {
       const s = 0.015 + rand() * 0.01;
-      const b = ellipsoid(s, s * 0.9, s, mossMat, 10);
-      b.position.set((rand() - 0.5) * 0.04, s * 0.6, (rand() - 0.5) * 0.04);
-      tuft.add(b);
+      dummy.position.set((rand() - 0.5) * 0.04, s * 0.6, (rand() - 0.5) * 0.04);
+      dummy.quaternion.identity();
+      dummy.scale.set(s, s * 0.9, s);
+      dummy.updateMatrix();
+      blobs.setMatrixAt(bi++, frame.matrix.clone().multiply(dummy.matrix));
     }
     const halo = new Sprite(haloMat);
-    halo.scale.setScalar(0.07);
-    halo.position.y = 0.03;
-    tuft.add(halo);
+    halo.scale.setScalar(0.1);
+    halo.position.copy(u).multiplyScalar(R + 0.03);
+    planet.add(halo);
     halos.push(halo);
-    const u = randDir();
-    placeOnPlanet(tuft, u, up);
-    tuft.userData.u = u;
-    planet.add(tuft);
-    glowNodes.push(tuft);
+    glowNodes.push(halo);
   }
+  planet.add(blobs);
 
   // Burrow (home): dark disc + raised rim, and a soil mound used when digging.
-  // Home near the upper limb, so Dibble reads in profile against the sky.
-  const burrowU = new Vector3(0.12, 0.82, 0.56).normalize();
+  // Home on the upper front hemisphere (~35° from the top toward the camera), so we see his face.
+  const burrowU = new Vector3(0.3, 0.78, 0.55).normalize();
   const burrow = new Group();
   const hole = new Mesh(new CircleGeometry(0.06, 24), new MeshBasicNodeMaterial({ color: PALETTE.ink }));
   hole.rotation.x = -Math.PI / 2;
   hole.position.y = 0.004;
   const rim = new Mesh(new TorusGeometry(0.06, 0.012, 8, 24), soilMat);
   rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.006;
-  const mound = ellipsoid(0.08, 0.04, 0.08, soilMat, 16);
+  rim.position.y = 0.004;
+  // The mound's shape lives on its child, so scaling the group 0 → 1 never overwrites it
+  // (that made it ~12× too big); max radius 0.07.
+  const mound = new Group();
+  mound.add(ellipsoid(0.07, 0.035, 0.07, soilMat, 16));
   mound.scale.setScalar(0.0001);
   burrow.add(hole, rim);
   placeOnPlanet(burrow, burrowU, up);
   planet.add(burrow);
 
-  const atm = new Mesh(new SphereGeometry(1.12, 64, 32), atmosphere(1));
+  const atm = new Mesh(new SphereGeometry(1.08, 64, 32), atmosphere(1));
   root.add(atm);
 
   const dibble = buildDibble();
@@ -189,13 +205,13 @@ function buildDibble() {
   tail.rotation.x = -60 * deg;
   body.add(tail);
   // Scarf loop + a 4-link tail chain (each link rotates relative to the previous).
-  const scarf = new Mesh(new TorusGeometry(0.078, 0.018, 8, 24), scarfMat);
-  scarf.position.set(0, 0.205, 0);
-  scarf.rotation.x = Math.PI / 2 + 8 * deg;
+  const scarf = new Mesh(new TorusGeometry(0.078, 0.022, 8, 24), scarfMat);
+  scarf.position.set(0, 0.175, 0);
+  scarf.rotation.x = Math.PI / 2 + 15 * deg; // tilted forward-down: a scarf, not a headband
   body.add(scarf);
   const chain = [];
   let parent = new Group();
-  parent.position.set(0.05, 0.2, -0.06);
+  parent.position.set(-0.07, 0.17, -0.03); // hangs from his right shoulder (camera side)
   body.add(parent);
   for (let i = 0; i < 4; i++) {
     const link = new Group();
@@ -257,24 +273,28 @@ export function buildSprout() {
 }
 
 function buildDial() {
-  const knobMat = clay('#C9A27E', { w: 0.4, jitter: 0.003 });
+  const knobMat = clay('#C9BBA8', { w: 0.4, jitter: 0.003 });
+  const ridgeMat = clay('#B4724E', { w: 0.4, jitter: 0.002 });
   const baseMat = clay('#8A6A55', { w: 0.4, jitter: 0.003 });
   const root = new Group();
   root.name = 'dial';
   const base = new Mesh(new CylinderGeometry(0.27, 0.27, 0.03, 40), baseMat);
   root.add(base);
   const knob = new Group();
-  knob.position.y = 0.065;
-  const cyl = new Mesh(new CylinderGeometry(0.22, 0.22, 0.1, 40), knobMat);
+  knob.position.y = 0.085;
+  const cyl = new Mesh(new CylinderGeometry(0.22, 0.22, 0.14, 40), knobMat);
   knob.add(cyl);
+  const ridges = new InstancedMesh(new BoxGeometry(0.02, 0.14, 0.02), ridgeMat, 12);
+  const d2 = new Object3D();
   for (let i = 0; i < 12; i++) {
-    const r = new Mesh(new BoxGeometry(0.02, 0.1, 0.02), knobMat);
     const a = (i / 12) * Math.PI * 2;
-    r.position.set(Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22);
-    knob.add(r);
+    d2.position.set(Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22);
+    d2.updateMatrix();
+    ridges.setMatrixAt(i, d2.matrix);
   }
+  knob.add(ridges);
   const nub = ellipsoid(0.03, 0.03, 0.03, clay(PALETTE.scarf, { jitter: 0.002 }), 12);
-  nub.position.set(0, 0.06, -0.15);
+  nub.position.set(0, 0.08, -0.15);
   knob.add(nub);
   root.add(knob);
   const stopCols = ['#FFB86B', '#FFE2B8', '#FF9E6B', '#5B3FA8', '#2A1F5C'];
@@ -285,6 +305,7 @@ function buildDial() {
     root.add(dot);
   });
   root.rotation.x = 0.5;
+  root.scale.setScalar(0.73); // ~120 px on a 1440×900 screen
   return { root, knob, cyl };
 }
 

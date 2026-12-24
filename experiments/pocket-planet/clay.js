@@ -39,9 +39,9 @@ export const LIGHT = {
   sunIntensity: uniform(2.2 * 0.8),
   hemiSky: uniform(color('#2A3566')),
   hemiGround: uniform(color('#7FA86E')),
-  hemiIntensity: uniform(0.35),
-  rimColor: uniform(color('#7FD3FF')),
-  rimIntensity: uniform(0.9),
+  hemiIntensity: uniform(0.5), // night fill: darkest meadow no darker than ~#2E4A35
+  rimColor: uniform(color('#9FB8E6')), // desaturated: separates without a vinyl edge
+  rimIntensity: uniform(0.45),
   night: uniform(0), // 0 day … 1 deep night
   boil: uniform(0), // character jitter seed (12 fps)
 };
@@ -51,11 +51,11 @@ export const LIGHT = {
  * opts: { w, terminator, jitter, boil (bool), haze (planet aerial haze), emissive (node), glossy }
  */
 export function clay(hex, opts = {}) {
-  const { w = 0.4, terminator = 0.45, jitter = 0.004, boil = false, haze = 0, glossy = false } = opts;
+  const { w = 0.4, terminator = 0.45, sat = 1.35, jitter = 0.004, freq = 3, boil = false, haze = 0, glossy = false } = opts;
   const m = new MeshBasicNodeMaterial();
   if (jitter > 0) {
     const seed = boil ? LIGHT.boil.mul(13.7) : float(0);
-    const n = mx_noise_float(positionLocal.mul(3).add(seed));
+    const n = mx_noise_float(positionLocal.mul(freq).add(seed));
     m.positionNode = positionLocal.add(normalLocal.mul(n.mul(jitter)));
   }
   const base = color(hex);
@@ -68,7 +68,9 @@ export function clay(hex, opts = {}) {
     // Terminator band: rises over [0, w] and falls over [w, 2w] of (N·L + w).
     const x = ndl.add(w);
     const band = smoothstep(0, w, x).sub(smoothstep(w, 2 * w, x));
-    const warm = base.mul(vec3(1.18, 1.0, 0.84)).mul(1.1); // ≈ saturation 1.35, value 1.10
+    // Warmer, more saturated band colour (≈ saturation `sat`, value 1.10).
+    const k = (sat - 1) * 0.5;
+    const warm = base.mul(vec3(1 + k, 1, 1 - k * 0.9)).mul(1.1);
     const hemi = mix(LIGHT.hemiGround, LIGHT.hemiSky, N.y.mul(0.5).add(0.5)).mul(LIGHT.hemiIntensity);
     let c = base.mul(LIGHT.sunColor.mul(wrap.mul(LIGHT.sunIntensity)).add(hemi));
     c = c.add(warm.mul(band.mul(terminator)).mul(LIGHT.sunIntensity.mul(0.45)));
@@ -99,13 +101,13 @@ export function atmosphere(intensity) {
     // |N·V|: three may flip back-face normals, so don't rely on the sign.
     const d = dot(N, V).abs();
     // Broad glow that fades out at the shell's silhouette (edge fade 0.3) and toward the centre.
-    const glow = pow(float(1).sub(d), 2).mul(smoothstep(0, 0.45, d)).mul(1.7);
+    const glow = pow(float(1).sub(d), 4).mul(smoothstep(0, 0.45, d)).mul(2.6);
     // Light by the shell's radial direction (sign-safe).
     const ndl = dot(normalize(positionWorld), normalize(LIGHT.sun));
     const tint = mix(color(PALETTE.atmNight), color(PALETTE.atmDay), clamp(ndl.mul(0.5).add(0.5), 0, 1));
-    const term = float(1).sub(smoothstep(0, 0.12, ndl.abs()));
-    const col = mix(tint, color(PALETTE.atmTerm), term.mul(0.7));
-    const k = mix(float(1.15), float(0.55), LIGHT.night).mul(intensity);
+    const term = float(1).sub(smoothstep(0, 0.05, ndl.abs())); // a thin sliver at the day/night limb
+    const col = mix(tint, color(PALETTE.atmTerm), term.mul(0.6));
+    const k = mix(float(0.75), float(0.4), LIGHT.night).mul(intensity);
     return col.mul(glow).mul(k);
   })();
   return m;
