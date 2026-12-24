@@ -8,7 +8,7 @@ import { tangentQuat, R, deg } from './world.js';
 export const SPECIES = {
   daisy: { name: 'daisy-cup', where: 'near the equator', hz: 330, glow: '#FFE27A' },
   puff: { name: 'puff-ball', where: 'in the middle', hz: 392, glow: '#FFB3D1' },
-  bell: { name: 'frost-bell', where: 'near the pole', hz: 523, glow: '#9CFFD0' },
+  bell: { name: 'frost-bell', where: 'near the pole', hz: 523, glow: '#BDE8FF' },
 };
 export const ZONE = { mid: Math.sin(25 * deg), pole: Math.sin(60 * deg) }; // |y| of the unit direction
 export const speciesAt = (u) => (Math.abs(u.y) >= ZONE.pole ? 'bell' : Math.abs(u.y) >= ZONE.mid ? 'puff' : 'daisy');
@@ -56,7 +56,7 @@ export function buildGarden(planet) {
     cream: batch(ball, '#F6F1E4', N * 6),
     gold: batch(ball, '#F2C14E', N),
     pink: batch(ball, '#F2A7C3', N * 11),
-    blue: batch(bellGeo, '#A9D6F5', N, DoubleSide),
+    blue: batch(bellGeo, '#7DB8E0', N, DoubleSide),
   };
   const put = (b, m, x, y, z, sx, sy, sz) => {
     out.multiplyMatrices(m, local.compose(P.set(x, y, z), Q.identity(), S.set(sx, sy, sz)));
@@ -133,7 +133,7 @@ export function buildGarden(planet) {
       const tip = drawPlant(p, t, sway);
       if (p.stage < 3 || p.glow.value < 0.02 || p.wiltAt !== null) continue;
       const h = halos[p.species];
-      const size = (p.species === 'puff' ? 0.24 : 0.19) * Math.min(1.3, p.glow.value);
+      const size = (p.species === 'daisy' ? 0.19 : 0.24) * Math.min(1.3, p.glow.value);
       head.setFromMatrixPosition(tip);
       head.addScaledVector(p.u, 0.012);
       h.setMatrixAt(h.count++, out.compose(head, facing, S.set(size, size, size)));

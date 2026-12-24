@@ -51,7 +51,7 @@ export function buildWorld(rand, time, starBoost) {
   const lat = normalize(positionLocal).y.abs().add(mx_noise_float(positionLocal.mul(5)).mul(0.03));
   const zones = mix(
     mix(color(PALETTE.planet), color('#9CC284'), smoothstep(0.37, 0.47, lat)),
-    color('#DCEBEF'),
+    mix(color('#B8D4E3'), color('#D3E6F0'), smoothstep(0.875, 0.9, lat)), // a slightly bluer rim
     smoothstep(0.86, 0.88, lat),
   );
   const ground = new Mesh(new IcosahedronGeometry(R, 12), clay(PALETTE.planet, { base: zones, w: 0.3, terminator: 0.45, sat: 1.5, jitter: 0.014, freq: 2.5, haze: 0.65 }));

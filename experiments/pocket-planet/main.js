@@ -388,7 +388,7 @@ if (created) {
       const p = st.sprouts.find((s) => s.id === st.waterQ[0] && s.wiltAt === null);
       if (!p) st.waterQ.shift();
       else {
-        walkTo(p.u, 0.17, () => {
+        walkTo(p.u, 0.27, () => {
           dib.watering = p.id;
           dib.poured = false;
           dib.fwd.copy(p.u).addScaledVector(dib.u, -p.u.dot(dib.u)).normalize();

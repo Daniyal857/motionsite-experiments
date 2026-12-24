@@ -23,7 +23,7 @@ html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #05060C
 .kbd-actions button:focus-visible { opacity: 1; pointer-events: auto; }
 /* Phone landscape / short viewports: compact tag bottom-left, clear of the dial. */
 @media (max-height: 480px) and (orientation: landscape) {
-  .tag { left: 16px; right: auto; bottom: 12px; width: 200px; padding: 8px 10px; transform: rotate(-2deg); }
+  .tag { left: 16px; right: auto; bottom: 12px; width: auto; min-width: 200px; padding: 8px 12px; transform: rotate(-2deg); }
   .tag::after { display: none; }
   .tag p { display: none; }
 }
