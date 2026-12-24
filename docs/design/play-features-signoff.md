@@ -87,3 +87,35 @@ Shots: `gus-*.webp`.
 - **G-b.** The **stripe sticker** reads as a dash at phone size: 0.18 × 0.05 → **0.21 × 0.065**.
 - **G-c.** **Rings on phones** are thin, about 1 device px: draw them at **2.5 CSS px** below 640 px width (2 px on desktop is fine). Optional: give each puddle a **1 px `#8FC7D0` rim**, so the pale ellipses never read as pebbles on the green leaf.
 - **G-d.** **844×390:** the caption box (x 16–396) overlaps the toolbar's left edge (x 383) by 13 px. The text happens to wrap clear today, but cap the caption at `max-width: calc(toolbar left − 32px)`, i.e. ≈ 350 px, so longer copy or zoomed text can't collide.
+
+## Dibble sky garden: PR #11 (`claude/dibble-garden` @ 0328fb1), 2026-12-24
+
+**Verdict: SIGNED OFF, with 5 nits (D-a to D-e), no re-review.** Species by zone, the 3 stages, the day/night responses and watering all work in the three viewports. `__lab.errors` was empty. **69 draw calls** with 7 blooms (budget ≤ 75).
+
+**How I checked:** a garden of 2 sprouts per zone via `__lab.sprout` (the Lead's recipe), grown to stage 3, at `sky(1)` and `sky(3)`, plus a zoomed watering sequence (`?zoom`, `tapPlant`). Shots: `dibble-*.webp`.
+
+**`__lab.garden()` at noon and night:**
+- Daisies: open 1 / glow 0 at noon → open 0 / glow 1 at night.
+- Puffs: swell 0 → 1, glow 0 → 1.
+- Bells: glow 0 → 1.
+
+This matches the §3.4 table.
+
+**What you asked me to judge:**
+
+| Item | Verdict |
+|---|---|
+| **Plants at 1.55×** | **Accepted.** They read at phone size (`dibble-phone-…`): the daisy is unmistakable, the puff reads as a pink pom-pom, and the bells are visible. My size was too small. |
+| **Frost caps and middle band** | **Accepted, with a tint nit (D-a).** The cap reads clearly as "the different top bit", which is the discovery cue. The middle band is subtle but present, which is enough. |
+| **Night glow** | **Works.** Daisies close and glow yellow, puffs swell and glow pink, bells glow. One readability issue: bells use the same mint as the moss tufts, so at night they don't stand out (D-b). |
+| **Watering cup** | **Reads** in `?zoom`: a cup held up, droplets falling, the plant stepping up to the next stage (`dibble-watering-zoom`). Staging nit D-c. |
+| Not built: sparkles, wilt dirt puff, "fed" seeds | Fine for v1. The drink squash and stage-up carry the reward. |
+
+**Nits (no re-review):**
+- **D-a. Frost cap tint:** under the warm key light it renders creamy, closer to sand than ice. Push it cooler: **`#D3E6F0`**, with a faint blue rim **`#B8D4E3`** (2 % of the cap radius), so "cold pole" reads at a glance.
+- **D-b. Frost-bell colours:**
+  - By day, the pale bell `#A9D6F5` on the pale cap is low contrast: deepen it to **`#7DB8E0`** with a lighter lip `#CFE8F8`.
+  - At night, change the bell glow from mint to **icy blue `#BDE8FF`**, halo 0.08 → **0.11**, so bells don't blend in with the mint moss tufts.
+- **D-c. Watering stance:** Dibble stops so close that the plant overlaps his snout and its stem crosses his belly (`dibble-watering-zoom`, frames 2–5). Stop at **≥ 0.23** from the plant (body radius 0.13 + 0.10), offset **sideways relative to the camera** (the tangent perpendicular to the view direction), so both his face and the plant stay visible.
+- **D-d. Landscape tag:** at 844×390 the sky-state word ("Noon", "Night") spills past the tag's right edge (`dibble-land-tag-clip`). Either let the compact tag grow to fit (`width: auto; min-width: 200px`), or put the state word on its own line under the slider.
+- **D-e. Cap 12** isn't verified here: my hook-planted test queued walks and only reached 9 plants. Please add a QA test that plants 13 with `__lab.sprout` and expects 12 with the oldest wilting.
