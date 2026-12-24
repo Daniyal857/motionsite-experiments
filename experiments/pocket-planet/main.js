@@ -41,10 +41,13 @@ if (created) {
     camera.aspect = aspect;
     const t = Math.tan(17.5 * deg);
     if (phone()) {
-      camDist = 1 / (0.86 * t * aspect); // diameter ≈ 86vw
+      // Diameter ≈ 74vw so the atmosphere rim never clips; planet centre at (50 %, 36 %).
+      camDist = 1 / (0.74 * t * aspect);
       const halfH = camDist * t;
-      LOOK.set(0, -0.2 * halfH, 0); // planet at (50 %, 40 %)
-      dial.root.position.set(0, -1.75, 0.5);
+      const halfW = halfH * aspect;
+      LOOK.set(0, -0.28 * halfH, 0);
+      // Dial lower right, between the planet and the tag (R2-2).
+      dial.root.position.set(0.66 * halfW, LOOK.y - 0.27 * halfH, 0.3);
     } else {
       // Planet diameter = min(60vh, 48vw): 2R / (2·d·tan) = fraction of the view height.
       camDist = Math.max(1 / (0.6 * t), 1 / (0.48 * t * aspect));
@@ -58,6 +61,7 @@ if (created) {
   };
   layout();
   addEventListener('resize', layout);
+  visualViewport?.addEventListener('resize', layout);
 
   // --- constants ---------------------------------------------------------------------------
   const GM = ((2 * Math.PI * 1.45) / 7) ** 2 * 1.45; // circular orbit at r 1.45 has a 7 s period
@@ -327,7 +331,7 @@ if (created) {
     // camera (no parallax) so the simulation never depends on render state.
     if (['idle', 'pat', 'poke', 'sit'].includes(dib.mode) && dib.band === 'calm') {
       const camL = NOMINAL_CAM.clone().applyQuaternion(invQ);
-      const toCam = camL.addScaledVector(dib.u, -camL.dot(dib.u)).normalize().applyAxisAngle(dib.u, 35 * deg);
+      const toCam = camL.addScaledVector(dib.u, -camL.dot(dib.u)).normalize().applyAxisAngle(dib.u, -35 * deg); // negative about up = toward screen-left
       if (!dib.restFwd || dib.restMode !== dib.modeT0) (dib.restFwd = dib.fwd.clone()), (dib.restMode = dib.modeT0);
       const want = dib.restFwd.clone().multiplyScalar(0.4).addScaledVector(toCam, 0.6);
       want.addScaledVector(dib.u, -want.dot(dib.u)).normalize();

@@ -116,7 +116,7 @@ export function buildWorld(rand, time, starBoost) {
 
   // Burrow (home): dark disc + raised rim, and a soil mound used when digging.
   // Home on the upper front hemisphere (~35° from the top toward the camera), so we see his face.
-  const burrowU = new Vector3(0.3, 0.78, 0.55).normalize();
+  const burrowU = new Vector3(0.2, 0.7, 0.68).normalize(); // home faces the camera (Designer R2-1)
   const burrow = new Group();
   const hole = new Mesh(new CircleGeometry(0.06, 24), new MeshBasicNodeMaterial({ color: PALETTE.ink }));
   hole.rotation.x = -Math.PI / 2;
@@ -179,16 +179,17 @@ export function buildWorld(rand, time, starBoost) {
 }
 
 function buildDibble() {
-  const furMat = clay(PALETTE.fur, { boil: true });
-  const bellyMat = clay(PALETTE.belly, { boil: true });
-  const noseMat = clay(PALETTE.nose, { boil: true });
-  const glossNose = clay(PALETTE.nose, { boil: true, glossy: true });
+  const furMat = clay(PALETTE.fur, { boil: true, fill: true });
+  const bellyMat = clay(PALETTE.belly, { boil: true, fill: true });
+  const noseMat = clay(PALETTE.nose, { boil: true, fill: true });
+  const glossNose = clay(PALETTE.nose, { boil: true, glossy: true, fill: true });
   const inkMat = clay(PALETTE.ink, { jitter: 0 });
-  const scarfMat = clay(PALETTE.scarf, { boil: true, w: 0.5 });
+  const scarfMat = clay(PALETTE.scarf, { boil: true, w: 0.5, fill: true });
 
   const root = new Group(); // placed on the planet (position + tangent frame)
   root.name = 'dibble';
   const lean = new Group(); // lean / tumble / burrow sink
+  lean.scale.setScalar(1.2); // R2-1: reads at phone size
   root.add(lean);
   const body = new Group(); // squash, breathing, shake
   lean.add(body);

@@ -48,10 +48,11 @@ export const LIGHT = {
 
 /**
  * Clay material.
- * opts: { w, terminator, jitter, boil (bool), haze (planet aerial haze), emissive (node), glossy }
+ * opts: { w, terminator, jitter, boil (bool), haze (planet aerial haze), emissive (node), glossy,
+ *         fill (camera-relative warm face fill, Dibble only, so his front never reads olive) }
  */
 export function clay(hex, opts = {}) {
-  const { w = 0.4, terminator = 0.45, sat = 1.35, jitter = 0.004, freq = 3, boil = false, haze = 0, glossy = false } = opts;
+  const { w = 0.4, terminator = 0.45, sat = 1.35, jitter = 0.004, freq = 3, boil = false, haze = 0, glossy = false, fill = false } = opts;
   const m = new MeshBasicNodeMaterial();
   if (jitter > 0) {
     const seed = boil ? LIGHT.boil.mul(13.7) : float(0);
@@ -78,6 +79,7 @@ export function clay(hex, opts = {}) {
     const rimDir = normalize(L.negate().add(vec3(0, 0.6, 0)));
     const fres = pow(float(1).sub(max(dot(N, V), 0)), 3);
     c = c.add(LIGHT.rimColor.mul(fres.mul(max(dot(N, rimDir), 0).add(0.2)).mul(LIGHT.rimIntensity).mul(0.6)));
+    if (fill) c = c.add(base.mul(color('#FFE2B8')).mul(max(dot(N, V), 0).mul(0.35)));
     if (glossy) {
       // The wet nose tip: the only glint in the scene.
       const H = normalize(L.add(V));

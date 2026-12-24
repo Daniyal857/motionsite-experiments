@@ -100,7 +100,8 @@ a { color: var(--accent); }
 }
 
 /* No WebGL / WebGPU */
-.lab-nogl { position: absolute; inset: 0; background: var(--bg) center / cover no-repeat; display: grid; place-items: center; padding: 24px; }
+/* The poster stays visible: the banner sits bottom-left, 24 px in, over a fixed full-viewport layer. */
+.lab-nogl { position: fixed; inset: 0; z-index: 1; background: var(--bg) center / cover no-repeat; display: grid; place-items: end start; padding: 24px; }
 .lab-nogl-banner {
   max-width: 560px; padding: 16px 20px; background: var(--surface);
   border-left: 4px solid var(--danger); border-radius: var(--r-sm);
