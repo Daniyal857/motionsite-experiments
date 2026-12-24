@@ -318,7 +318,7 @@ if (created) {
     if (pointer.has && pointer.inside && !reduced) glyphs.pointer = pointer.css;
     else glyphs.pointer = null;
     glyphs.draw(simT);
-    if (!reduced && clicks === 0 && simT > 6) hint.classList.add('show');
+    hint.classList.toggle('show', !reduced && clicks === 0 && simT > 6); // a pure function of time (seek-safe)
 
     post.pipeline.render();
   }

@@ -1,8 +1,8 @@
 import './lab/lab.css';
 import './gallery.css';
 
-// Posters: experiments/<slug>/thumb.webp, bundled by Vite (hashed URLs).
-const thumbs = import.meta.glob('/experiments/*/thumb.webp', { eager: true, query: '?url', import: 'default' });
+// Posters: experiments/<slug>/card.webp or thumb.webp, bundled by Vite (hashed URLs).
+const thumbs = import.meta.glob('/experiments/*/{card,thumb}.webp', { eager: true, query: '?url', import: 'default' });
 
 // The gallery manifest is every experiments/<slug>/meta.json, newest first.
 const metas = Object.values(import.meta.glob('/experiments/*/meta.json', { eager: true, import: 'default' }))
@@ -42,7 +42,8 @@ for (const m of metas) {
   }
   // Thumbnail: a static poster if the experiment has one, else a generated gradient.
   const thumb = li.querySelector('.card-thumb');
-  const poster = thumbs[`/experiments/${m.slug}/thumb.webp`];
+  // card.webp (small, for the grid) if present, else the full poster.
+  const poster = thumbs[`/experiments/${m.slug}/card.webp`] ?? thumbs[`/experiments/${m.slug}/thumb.webp`];
   if (poster) thumb.style.backgroundImage = `url(${poster})`;
   grid.append(li);
 }
