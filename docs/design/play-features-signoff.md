@@ -119,3 +119,35 @@ This matches the §3.4 table.
 - **D-c. Watering stance:** Dibble stops so close that the plant overlaps his snout and its stem crosses his belly (`dibble-watering-zoom`, frames 2–5). Stop at **≥ 0.23** from the plant (body radius 0.13 + 0.10), offset **sideways relative to the camera** (the tangent perpendicular to the view direction), so both his face and the plant stay visible.
 - **D-d. Landscape tag:** at 844×390 the sky-state word ("Noon", "Night") spills past the tag's right edge (`dibble-land-tag-clip`). Either let the compact tag grow to fit (`width: auto; min-width: 200px`), or put the state word on its own line under the slider.
 - **D-e. Cap 12** isn't verified here: my hook-planted test queued walks and only reached 9 plants. Please add a QA test that plants 13 with `__lab.sprout` and expects 12 with the oldest wilting.
+
+## Liquid jelly drum and shape stamps: PR #12 (`claude/liquid-play` @ 45edb51), 2026-12-24
+
+**Verdict: SIGNED OFF, with 3 nits (L-a to L-c), no re-review.** Framing, stamps, ripples, tray and the draining ring all work at 1440×900, 390×664 and 844×390. `__lab.errors` was empty.
+
+**How I checked:**
+- `t = 0 / 3.5 / 10 / 17` framing shots in all three viewports.
+- `__lab.tapLiquid` at the centre (squash −0.014, 1 ripple).
+- 6 rapid taps → **4** active ripples (cap holds).
+- All 4 stamps, plus a mid-morph shot.
+- A live phone and desktop run for the hint pill, Sound and pause.
+
+Shots: `liquid-*.webp`.
+
+**What you asked me to judge:**
+
+| Item | Verdict |
+|---|---|
+| **Star and heart puffed like balloons** | **Accepted, and better than my flat plates.** The star reads instantly, with a hard rim catching the light; the heart reads as a glossy balloon with two highlights (`liquid-desk-stamps`). Flat extrusions on black would have been silhouettes only. |
+| **Whole-body squash** | **Accepted.** It reads as "the jelly flinched", which is clearer at a distance than squashing just the hit primitive. |
+| **Ripple strength and wavefront flash** | **Good.** The violet rings are clearly visible on the dark body without breaking the silhouette; 4 stacked ripples give a satisfying interference look, with no holes or speckles (`liquid-desk-ripples`, `liquid-phone-stamps-ripples`). |
+| **Portrait framing** (camera ≈ 12, closer while stamped) | **PASS.** The vertical choreography fits: sphere, torus and box stacked, nothing cropped at any keyframe, and the box clears the tray (`liquid-phone-framing…`). Landscape is also uncropped. The stamped close-in makes the shapes nicely big on a phone. Nit L-a on the top margin. |
+| **Tray and draining ring** | **PASS.** 4 round buttons, mint when active, the draining arc clearly visible around the active one; phone row x 87–303 with pause at x 330, no overlap. On desktop the key-hint line ends at x 539, clear of the tray. |
+| **Touch hint pill** | **Placement and timing good; icons need work (L-b).** |
+
+**Nits (no re-review):**
+- **L-a. Top margin in portrait:** at t ≈ 3.5 s the sphere's top sits about 12 px under the bar; the spec asked for ≥ 16. Add 4–6 % to the portrait camera distance (12 → about 12.6), or nudge the target down 0.1.
+- **L-b. Pill icons:** zoomed in, they read as a **Wi-Fi symbol** and a **"U" magnet with an underline** (`liquid-touch-pill-zoom`), not fingers. Use filled **fingertip silhouettes** (a rounded finger with a nail arc, pointing down):
+  - **Tap:** the fingertip with **2 small ripple arcs below it**, curving downward and away from the tip.
+  - **Hold:** the fingertip pressed onto a **flattened oval** with a **small circular progress arc** beside it (like the draining ring).
+  - Icons **32 px** (from 28), mint `#7CF2C8` on the pill.
+- **L-c. Mid-morph highlight wedge:** in the star mid-morph frame there's a pale triangular highlight wedge at the upper left (`liquid-desk-stamps`, first frame). It looks like a specular artefact from the interpolated normal. It's brief, but if it's cheap, compute the normal with a slightly larger epsilon (×1.5) while `s` is between 0.2 and 0.8.
