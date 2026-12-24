@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SDF liquid sculpture · Motionsite Experiments</title>
+    <meta name="description" content="Three raymarched shapes melt into one another: signed distance fields, sphere tracing and smooth-min, in three.js TSL." />
+  </head>
+  <body>
+    <main class="lab-stage" id="stage"></main>
+    <p class="hint-keys">Move to tilt · hold to squeeze · ←/→ orbit · ↑/↓ blend · R restart</p>
+
+    <template id="theory">
+      <h2>1. Shapes as distance functions</h2>
+      <p>
+        A signed distance function (SDF) answers one question for any point <code>p</code>: how far is the nearest
+        surface? Negative means inside. A sphere is <code>length(p) − r</code>; a torus and a rounded box are a few
+        lines more. Moving or rotating a shape is just transforming <code>p</code> before asking.
+      </p>
+      <h2>2. Sphere tracing</h2>
+      <svg class="diagram" viewBox="0 0 400 140" role="img" aria-label="A ray stepping toward a surface past an obstacle; each step's circle reaches exactly the nearest surface.">
+        <path d="M300 10 Q 250 70 300 130" fill="none" stroke="#7CF2C8" stroke-width="3" />
+        <circle cx="140" cy="15" r="25" fill="none" stroke="#B69CFF" stroke-width="3" />
+        <line x1="20" y1="70" x2="275" y2="70" stroke="#9AA3AE" stroke-dasharray="4 4" />
+        <circle cx="30" cy="70" r="98" fill="none" stroke="#3A414C" /><circle cx="30" cy="70" r="4" fill="#E8EAED" />
+        <circle cx="128" cy="70" r="31" fill="none" stroke="#3A414C" /><circle cx="128" cy="70" r="4" fill="#E8EAED" />
+        <circle cx="159" cy="70" r="33" fill="none" stroke="#3A414C" /><circle cx="159" cy="70" r="4" fill="#E8EAED" />
+        <circle cx="192" cy="70" r="51" fill="none" stroke="#3A414C" /><circle cx="192" cy="70" r="4" fill="#E8EAED" />
+        <circle cx="243" cy="70" r="32" fill="none" stroke="#3A414C" /><circle cx="243" cy="70" r="4" fill="#E8EAED" />
+        <circle cx="275" cy="70" r="4" fill="#FFB86B" />
+      </svg>
+      <p class="caption-sm">Each circle's radius is the distance to the nearest surface (the purple obstacle or the green wall), so a step never passes through anything.</p>
+      <p>
+        To render a pixel, shoot a ray and step forward by the SDF's value: no surface can be closer, so the step
+        never passes through anything. Near a surface the steps shrink; when the distance drops below a tiny
+        epsilon, we have a hit. Grazing rays need many steps, which is why the step budget matters
+        (turn on the heatmap below).
+      </p>
+      <h2>3. Smooth-min: why it looks liquid</h2>
+      <svg class="diagram" viewBox="0 0 400 140" role="img" aria-label="Plot of min versus smooth min: the smooth curve rounds the corner over a width k.">
+        <line x1="20" y1="20" x2="200" y2="120" stroke="#9AA3AE" stroke-width="2" />
+        <line x1="200" y1="120" x2="380" y2="20" stroke="#9AA3AE" stroke-width="2" />
+        <path d="M120 75 Q 200 150 280 75" fill="none" stroke="#B69CFF" stroke-width="3" />
+        <text x="208" y="112" fill="#9AA3AE" font-size="12">min (crease)</text>
+        <text x="150" y="136" fill="#B69CFF" font-size="12">smin, width k</text>
+      </svg>
+      <p>
+        The union of two shapes is <code>min(a, b)</code>, which leaves a sharp crease where they meet. The
+        polynomial smooth-min <code>min(a,b) − h²k/4</code> with <code>h = max(k − |a − b|, 0)/k</code> rounds that
+        crease over a width <code>k</code>. It never exceeds the real minimum, so marching still can't overshoot.
+        Animate <code>k</code> and the shapes melt and pinch apart like mercury.
+      </p>
+      <div class="ctl">
+        <div class="row"><label>Blend k <input id="ctl-k" type="range" min="0" max="1.5" step="0.01" value="0.1" /> <output id="ctl-k-v">auto</output></label> <button id="ctl-k-auto" type="button">auto</button></div>
+        <label>Steps <input id="ctl-steps" type="range" min="16" max="96" step="8" value="80" /> <output id="ctl-steps-v">80</output></label>
+        <label>Render scale <input id="ctl-scale" type="range" min="0.5" max="0.75" step="0.05" value="0.75" /> <output id="ctl-scale-v">0.75</output></label>
+        <label><input id="ctl-heat" type="checkbox" /> Show step-count heatmap</label>
+      </div>
+      <p class="caption-sm">Below ~48 steps the holes and banding at grazing angles are the lesson.</p>
+      <h2>4. Shading for free</h2>
+      <p>
+        The SDF's gradient is the surface normal (four samples with the tetrahedron trick). Marching toward the light
+        and keeping the closest near-miss gives a soft shadow; sampling along the normal gives ambient occlusion.
+        Colour comes from a Fresnel term mapped through a three-stop ramp, so it lives on rims and curvature, like a
+        thin oil film.
+      </p>
+      <h2>Sources</h2>
+      <ul>
+        <li><a href="https://iquilezles.org/articles/distfunctions/" rel="noopener">Inigo Quilez, distance functions</a></li>
+        <li><a href="https://iquilezles.org/articles/smin/" rel="noopener">Inigo Quilez, smooth minimum</a></li>
+        <li><a href="https://jamie-wong.com/2016/07/15/ray-marching-signed-distance-functions/" rel="noopener">Jamie Wong, ray marching and SDFs</a></li>
+        <li><a href="https://threejs.org/docs/pages/TSL.html" rel="noopener">three.js TSL</a></li>
+      </ul>
+    </template>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

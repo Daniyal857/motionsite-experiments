@@ -87,6 +87,7 @@ export function mountChrome({ title }) {
     document.body.append(pauseBtn);
   }
 
+  document.documentElement.classList.toggle('lab-reduced', flags.reducedMotion);
   if (flags.reducedMotion) {
     const note = document.createElement('p');
     note.className = 'lab-note';
