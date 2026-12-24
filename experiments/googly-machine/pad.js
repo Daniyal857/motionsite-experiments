@@ -112,7 +112,7 @@ export function createPad({ opener, onPrint, onToggle, canPrint, sound }) {
         ${['Black', 'Rust', 'Peach'].map((n, i) => `<button type="button" class="pad-crayon" aria-label="${n} crayon" aria-pressed="${i === 0}" style="--c:${CRAYONS[i]}"></button>`).join('')}
         <span class="pad-gap"></span>
         <button type="button" class="pad-tool" data-do="undo" aria-label="Undo">${icon('M8 5L4 9l4 4M4 9h9a6 6 0 0 1 0 12h-3')}</button>
-        <button type="button" class="pad-tool" data-do="clear" aria-label="Clear">${icon('M5 7l5-3 6 2 4 5-2 7-6 3-6-2-3-6zM9 9l4 3-2 4M13 12l4-2')}</button>
+        <button type="button" class="pad-tool" data-do="clear" aria-label="Clear">${icon('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5')}</button>
         <button type="button" class="pad-print" aria-label="Print your drawing">${PRINTER}</button>
       </div>
     </div>`;
