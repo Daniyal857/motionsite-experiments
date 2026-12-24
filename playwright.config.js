@@ -31,7 +31,7 @@ export default defineConfig({
     baseURL,
     trace: 'off',
     extraHTTPHeaders: bypass
-      ? { 'x-vercel-protection-bypass': bypass, 'x-vercel-set-bypass-cookie': 'samesitenone' }
+      ? { 'x-vercel-protection-bypass': bypass, 'x-vercel-set-bypass-cookie': 'samesitenone', 'x-vercel-skip-toolbar': '1' }
       : undefined,
   },
   projects: [

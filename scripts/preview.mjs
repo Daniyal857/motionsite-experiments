@@ -63,7 +63,7 @@ if (cmd === 'status') {
   const browser = await chromium.launch();
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
-    extraHTTPHeaders: { 'x-vercel-protection-bypass': await bypassSecret(), 'x-vercel-set-bypass-cookie': 'true' },
+    extraHTTPHeaders: { 'x-vercel-protection-bypass': await bypassSecret(), 'x-vercel-set-bypass-cookie': 'true', 'x-vercel-skip-toolbar': '1' },
   });
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

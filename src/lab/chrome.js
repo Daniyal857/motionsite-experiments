@@ -93,7 +93,11 @@ export function mountChrome({ title }) {
     note.innerHTML = 'Reduced motion is on — showing a calmer version. <a href="#">Play full version</a>';
     note.querySelector('a').addEventListener('click', (e) => {
       e.preventDefault();
-      sessionStorage.setItem(FULL_MOTION_KEY, '1');
+      try {
+        sessionStorage.setItem(FULL_MOTION_KEY, '1');
+      } catch {
+        /* storage blocked: nothing to persist */
+      }
       location.reload();
     });
     document.body.append(note);

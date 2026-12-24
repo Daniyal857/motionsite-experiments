@@ -40,6 +40,9 @@ export async function createRenderer(canvasParent, options = {}) {
     return { error: `renderer init failed: ${err?.message ?? err}` };
   }
 
+  // three can fall back to WebGL inside init() if the WebGPU device fails: honour ?webgpu.
+  if (flags.webgpu && !renderer.backend.isWebGPUBackend) return { error: '?webgpu: WebGPU device init failed (fell back)' };
+
   const device = renderer.backend.device;
   if (device) {
     device.addEventListener('uncapturederror', (e) => lab.errors.push(`GPU: ${e.error?.message}`));
@@ -85,6 +88,8 @@ export async function boot(stage, showFallback, options) {
     return null;
   }
   if (created.error) {
+    // Visitors get the same graceful message; tests see data-lab-ready="error".
+    if (!flags.webgpu) showFallback(stage);
     setError(created.error);
     return null;
   }

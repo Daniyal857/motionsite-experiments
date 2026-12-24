@@ -16,6 +16,15 @@ const num = (key) => {
 
 const t = num('t');
 
+// sessionStorage can throw (SecurityError) when storage is blocked: never let that kill the page.
+function fullMotionOptIn() {
+  try {
+    return sessionStorage.getItem(FULL_MOTION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 /** sessionStorage key: the visitor opted into full motion on this page. */
 export const FULL_MOTION_KEY = `lab:full-motion:${location.pathname}`;
 
@@ -28,7 +37,7 @@ export const flags = {
   seed: num('seed') ?? 1,
   reducedMotion:
     params.get('motion') === 'reduce' ||
-    (matchMedia('(prefers-reduced-motion: reduce)').matches && sessionStorage.getItem(FULL_MOTION_KEY) !== '1'),
+    (matchMedia('(prefers-reduced-motion: reduce)').matches && !fullMotionOptIn()),
 };
 
 // mulberry32: tiny seeded PRNG. Use lab.random() instead of Math.random().
