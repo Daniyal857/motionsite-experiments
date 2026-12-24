@@ -185,9 +185,11 @@ if (created) {
   };
   let lastInput = 0;
   let demoDone = false;
+  let pending = null; // { marks, landed }: a drawing on its way into the slot. It always prints next.
   const requestPrint = () => {
-    clicks++;
     lastInput = simT;
+    if (pending) return; // the second tap of a double-tap on Print lands on the canvas
+    clicks++;
     hint.classList.remove('show');
     if (!active) startPrint(simT, TICKET_LINES[Math.floor(simRandom() * TICKET_LINES.length)], 0.9 + simRandom() * 0.7);
     else if (!queued) queued = true;
@@ -200,6 +202,7 @@ if (created) {
   const DRAW_LENGTH = 1.42;
   const printDrawing = (marks) => {
     if (active) return null;
+    pending = null;
     clicks++;
     lastInput = simT;
     hint.classList.remove('show');
@@ -275,6 +278,7 @@ if (created) {
       introHello = true;
       flags.holiday ? startPrint(t, 'HAPPY HOLIDAYS!', 0.5) : startPrint(t, 'HELLO.', 0.35);
     }
+    if (pending?.landed && !active) printDrawing(pending.marks);
     // Nobody has touched anything for a while: Tikk shows what the pencil is for, once.
     if (!demoDone && !active && t - lastInput >= 25) {
       demoDone = true;
@@ -414,6 +418,7 @@ if (created) {
     hops.length = 0;
     introHello = reduced;
     lastInput = 0;
+    pending = null;
     demoDone = false;
     showView.snap(0);
     layout();
@@ -427,7 +432,8 @@ if (created) {
   const canvas = renderer.domElement;
   const updatePointer = (e) => {
     // Browsers send a phantom pointermove (no movement) after load or layout: nobody is there.
-    if (e.type === 'pointermove' && e.movementX === 0 && e.movementY === 0) return;
+    // (Touch is excluded: some browsers report 0 movement for real finger moves.)
+    if (e.type === 'pointermove' && e.pointerType !== 'touch' && !e.movementX && !e.movementY && (!pointer.has || (e.clientX === pointer.css.x && e.clientY === pointer.css.y))) return;
     pointer.has = true;
     pointer.inside = true;
     pointer.css = { x: e.clientX, y: e.clientY };
@@ -463,16 +469,19 @@ if (created) {
   const pad = createPad({
     opener: drawBtn,
     sound,
-    canPrint: () => !active,
+    canPrint: () => !active && !pending,
+    onBusy: () => (live.textContent = 'Tikk is still printing. Your drawing is safe: try again in a moment.'),
     onToggle(open) {
       drew = true;
       lastInput = simT;
       drawBtn.classList.remove('wiggle');
       document.documentElement.classList.toggle('tikk-pad', open);
+      for (const el of [stage, headline, drawBtn.parentElement]) el.inert = open;
       padView.target = open ? 1 : 0;
       if (reduced) padView.snap(padView.target);
     },
     onPrint(marks, canvas, from) {
+      pending = { marks, landed: false };
       if (reduced || flags.freeze) return printDrawing(marks);
       const fly = document.createElement('canvas');
       fly.className = 'pad-fly';
@@ -486,7 +495,7 @@ if (created) {
       const done = () => {
         fly.remove();
         sound.play('gulp');
-        printDrawing(marks);
+        if (pending) pending.landed = true; // prints on the next step, or as soon as Tikk is free
       };
       fly.animate(
         [{ transform: 'none' }, { transform: `translate(${dx * 0.6}px, ${dy * 0.6 - 60}px) scale(0.5)`, offset: 0.55 }, { transform: `translate(${dx}px, ${dy}px) scale(0.1)`, opacity: 0.6 }],
