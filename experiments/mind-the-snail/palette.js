@@ -62,6 +62,9 @@ export const MOTION = {
   mood: { lookAround: 8, drowsy: 20, asleep: 32 },
   feed: { race: 0.3, bites: 5, biteEvery: 0.5, max: 3 },
   rain: { duration: 6, rate: 6, maxBeads: 14 },
+  sticker: { press: 0.18, admire: 1.0, bend: [-70, -50, -40], peelHold: 0.5, peel: 0.3 },
+  // Left to right, biggest (lowest) first: C D E G A, so the demo drip plays the scale upward.
+  puddle: { r: [0.27, 0.24, 0.215, 0.19, 0.165], hz: [262, 294, 330, 392, 440], life: 40, z: 0.66, rings: 0.7, watch: 3 },
 };
 
 export const CAPTION = {

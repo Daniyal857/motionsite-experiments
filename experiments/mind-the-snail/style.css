@@ -30,18 +30,49 @@ html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #EADFC8
   .caption h2 { font-size: 18px; line-height: 22px; }
   .caption p { font-size: 13px; line-height: 18px; }
 }
-/* Toys: paper tags bottom-right (strawberry, lettuce, rain). */
-.toys { position: fixed; z-index: 6; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 50vw; }
-.toys button {
+/* Toys: paper tags bottom-right (strawberry, lettuce, rain, stickers). */
+.toys { position: fixed; z-index: 6; right: 16px; bottom: 16px; display: flex; gap: 8px; }
+.toys button, .tray button {
   font: inherit; font-size: 14px; color: #1E1B18; background: #FFF8EC; border: 1px solid #C9BBA8;
-  border-radius: 6px; padding: 6px 12px; cursor: pointer; box-shadow: 2px 3px 0 rgb(43 42 36 / 0.18);
+  border-radius: 6px; height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 2px 3px 0 rgb(43 42 36 / 0.18);
   transition: transform 120ms ease, box-shadow 120ms ease;
 }
-.toys button:hover { transform: translateY(-1px); box-shadow: 3px 4px 0 rgb(43 42 36 / 0.22); }
-.toys button[aria-pressed='true'] { background: #F2C14E; border-color: #D9A23A; }
+.toys button:hover, .tray button:hover { transform: translateY(-1px); box-shadow: 3px 4px 0 rgb(43 42 36 / 0.22); }
+.toys button[aria-pressed='true'], .toys button[aria-expanded='true'] { background: #F2C14E; border-color: #D9A23A; }
 .toys button:disabled { opacity: 0.5; cursor: default; transform: none; }
-.lab-pause { bottom: 64px; }
-@media (max-width: 640px) { .toys { left: 16px; right: 16px; max-width: none; justify-content: center; } .caption { bottom: 72px; } }
+.toys button.wiggle { animation: gus-wiggle 400ms ease-in-out 2; }
+@keyframes gus-wiggle { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+.tray {
+  position: fixed; z-index: 7; right: 16px; bottom: 72px; padding: 8px; display: flex; gap: 8px; align-items: center;
+  background: #FFF8EC; border: 1px solid #D8CDB6; border-radius: 10px; box-shadow: 4px 6px 0 rgb(43 42 36 / 0.24);
+}
+.tray[hidden] { display: none; }
+.tray [role='radiogroup'] { display: flex; gap: 8px; }
+/* The stickers sit on shell blue, so the cream star shows. */
+.tray button[role='radio'] { width: 52px; height: 52px; padding: 0; justify-content: center; background: #3E5BA9; border-color: #2C437F; }
+.tray button[role='radio'] svg { width: 32px; height: 32px; }
+.tray button[aria-checked='true'] { outline: 3px solid #F2C14E; outline-offset: 1px; }
+.tray-key:not(:focus-visible) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.held { position: fixed; z-index: 8; left: 0; top: 0; pointer-events: none; filter: drop-shadow(4px 6px 0 rgb(43 42 36 / 0.24)); }
+.held svg { display: block; width: 34px; height: 34px; }
+@media (hover: none) { .held { display: none; } }
+.peel-ring { position: fixed; z-index: 8; width: 56px; height: 56px; margin: -28px 0 0 -28px; pointer-events: none; border-radius: 50%; border: 4px solid #F2C14E; animation: gus-peel 500ms linear both; }
+.peel-ring[hidden] { display: none; }
+@keyframes gus-peel { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+.kbd-actions[hidden] { display: none; }
+#puddles { top: 112px; }
+.lab-pause { bottom: 72px; }
+@media (max-width: 640px) {
+  .toys { left: 0; right: 0; justify-content: center; pointer-events: none; }
+  .toys button { width: 48px; height: 48px; padding: 0; justify-content: center; pointer-events: auto; }
+  .toys button span { display: none; }
+  .tray { left: 50%; right: auto; transform: translateX(-50%); }
+  .caption { bottom: 72px; }
+  .tray:not([hidden]) ~ .caption p { opacity: 0; } /* the tray sits here */
+  .lab-pause { bottom: 18px; }
+}
 html[data-lab-ready='fallback'] .toys { display: none; }
+html.lab-reduced .toys button, html.lab-reduced .tray button { transition: none; }
+html.lab-reduced .toys button.wiggle { animation: none; outline: 2px solid #D9A23A; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .toys button { transition: none; } }
 .caption .ps { margin-top: 6px; font-size: 14px; font-style: italic; color: #8A3A30; }

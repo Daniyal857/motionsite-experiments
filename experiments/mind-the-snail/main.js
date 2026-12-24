@@ -1,5 +1,5 @@
 import {
-  Scene, PerspectiveCamera, Vector2, Vector3, Quaternion, Matrix4, Plane, Raycaster, Mesh, SphereGeometry, CircleGeometry, Color, Group, ConeGeometry, BoxGeometry, Shape, ShapeGeometry, DoubleSide,
+  Scene, PerspectiveCamera, Vector2, Vector3, Quaternion, Matrix4, Plane, Raycaster, Mesh, SphereGeometry, CircleGeometry, Color, Group, ConeGeometry, BoxGeometry, Shape, ShapeGeometry, RingGeometry, DoubleSide,
 } from 'three/webgpu';
 import gsap from 'gsap';
 import { flags, lab, makeRandom, setReady } from '../../src/lab/hooks.js';
@@ -7,7 +7,7 @@ import { boot } from '../../src/lab/renderer.js';
 import { startLoop } from '../../src/lab/clock.js';
 import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
 import { Spring } from '../../src/lab/spring.js';
-import { buildWorld, paper, deg } from './world.js';
+import { buildWorld, paper, deg, buildSticker, stickerSlots, STICKERS } from './world.js';
 import { createCutout } from './cutout.js';
 import { MOTION, TONES, COLORS, ID } from './palette.js';
 import plainPosterUrl from './thumb.webp';
@@ -176,6 +176,51 @@ if (created) {
     return m;
   });
 
+  // Shell stickers: one group per sticker on the shell, holding all four kinds (one visible).
+  const stickerMeshes = Array.from({ length: 10 }, () => {
+    const g = new Group();
+    const kinds = STICKERS.map((k) => buildSticker(k));
+    kinds.forEach((k) => g.add(k));
+    g.visible = false;
+    gus.shellPivot.add(g);
+    return { g, kinds };
+  });
+  // Puddle drums: a flat dome each, and two ripple rings.
+  const puddleMat = paper(['#8FC7D0', '#8FC7D0', '#BFE3E8'], ID.leaf + 0.06);
+  const ringMat = paper('#FFF8EC', ID.leaf + 0.08);
+  const puddleMeshes = MOTION.puddle.r.map(() => {
+    const g = new Group();
+    const dome = new Mesh(new SphereGeometry(1, 28, 10), puddleMat);
+    const rings = [0, 1].map(() => new Mesh(new RingGeometry(0.93, 1, 48), ringMat));
+    for (const r of rings) (r.rotation.x = -Math.PI / 2), (r.position.y = 0.012), g.add(r);
+    g.add(dome);
+    g.visible = false;
+    leaf.add(g);
+    return { g, dome, rings };
+  });
+
+  // Decorations last between visits. Read once, never under ?freeze, and never fed back into the physics.
+  const STORE = 'gus.stickers';
+  const loadStickers = () => {
+    if (flags.freeze) return [];
+    try {
+      const seen = new Set();
+      return JSON.parse(localStorage.getItem(STORE) ?? '[]')
+        .filter((s) => Number.isInteger(s?.slot) && s.slot >= 0 && s.slot < stickerSlots.length && !seen.has(s.slot) && seen.add(s.slot))
+        .map((s) => ({ slot: s.slot, kind: STICKERS.includes(s.kind) ? s.kind : 'leaf', at: -10, peelAt: null }));
+    } catch {
+      return [];
+    }
+  };
+  const saveStickers = () => {
+    if (flags.freeze) return;
+    try {
+      localStorage.setItem(STORE, JSON.stringify(st.stickers.filter((s) => s.peelAt === null).map(({ slot, kind }) => ({ slot, kind }))));
+    } catch {
+      /* storage blocked: the stickers last for this page */
+    }
+  };
+
   // --- simulation state (everything mutable lives here; reset() rebuilds it) ----------
   const M = MOTION;
   const sound = createSound({ voices, guards, accent: '#F2C14E' });
@@ -223,6 +268,13 @@ if (created) {
       wiggleAt: -1,
       wakeAt: -1,
       asleep: false,
+      stickers: loadStickers(), // { slot, kind, at, peelAt }
+      admire: null, // { t0, slot, sigh }
+      proudAt: -1,
+      sighed: false,
+      puddles: [], // { x, z, r, i, born, hits: [t], demoAt }
+      drum: { last: -1e9, taps: [], bobAt: -1, focus: 0 },
+      dance: null, // { t0, beat }
     };
   }
   let st = initState();
@@ -300,6 +352,10 @@ if (created) {
       const f = st.foods.find((ff) => ff.id === key);
       if (f) return leaf.localToWorld(out.set(f.x, f.y + 0.1, f.z));
     }
+    if (key.startsWith('puddle')) {
+      const p = st.puddles[Number(key.slice(6))];
+      if (p) return leaf.localToWorld(out.set(p.x, 0.05, p.z));
+    }
     if (key === 'bubble' && st.bubbles.length) {
       const b = st.bubbles[st.bubbles.length - 1];
       return leaf.localToWorld(out.set(b.x, b.y, b.z));
@@ -348,6 +404,7 @@ if (created) {
   const bead = (id, x, z, t) => ({ id, x, z, y: 0.07, vx: 0, vy: 0, r: 0.07, bead: true, born: t, contacts: 2, drinking: null });
 
   // --- one fixed sub-step ----------------------------------------------------------------
+  const FRONT = new Vector3(0, 0, 1);
   const DT = 1 / 240;
   function sub(t) {
     st.t = t;
@@ -374,6 +431,7 @@ if (created) {
     const nearestBead = st.drops.filter((d) => d.bead && !d.drinking).sort((a, b) => Math.abs(a.x - st.x) - Math.abs(b.x - st.x))[0];
     const food = st.foods.find((f) => !f.eatenAt);
     if (falling) setFocus(falling.id);
+    else if (t - st.drum.last < 1.5) setFocus(`puddle${st.drum.focus}`);
     else if (food && t - food.born < 6) setFocus(food.id);
     else if (st.pointer.has && !st.pointer.inside && t - st.pointer.leftAt < 1.0) setFocus('exit');
     else if (st.lookAround && t - st.lookAround.t0 < 3.3) setFocus('look');
@@ -421,7 +479,7 @@ if (created) {
     st.dip.step(DT);
 
     // Creep toward the cursor's x (or a bead), slowly.
-    if (!reduced && md === 'awake' && !st.poke && I.ext > 0.99) {
+    if (!reduced && md === 'awake' && !st.poke && I.ext > 0.99 && !admiring(t) && t - st.drum.last > M.puddle.watch) {
       let tx = null;
       let speed = M.creep.speed;
       // The mouth (head tip) sits 1.6 left of Gus's root, so park the root 1.65 right of the target.
@@ -453,6 +511,8 @@ if (created) {
     poseRig(t, ps, md);
 
     // Stalks: per-eye targets (split attention), CCD-lite bend share, per-segment springs.
+    const look = admiring(t) ? stickerPoint(st.admire.slot, lookPoint) : null;
+    const sway = danceAt(t) * 14 * deg;
     const blinkL = blinkAt(t);
     const blinkR = blinkAt(t - M.blink.lag);
     gus.stalks.forEach((S, k) => {
@@ -486,11 +546,18 @@ if (created) {
         let tax = restAx / 3 + share * (ax - restAx) + curl * 70 * deg;
         let taz = restAz / 3 + share * (az - restAz) + (k === 0 ? 8 * deg : 0);
         if (md === 'drowsy' && i === 2) tax += 25 * deg;
-        ss.ax[i].target = tax;
+        if (look) {
+          // Admiring: both stalks fold right back over the shell.
+          tax = M.sticker.bend[i] * deg * (st.admire.sigh ? 0.56 : 1);
+          taz = (k === 0 ? 6 : -4) * deg;
+        }
+        ss.ax[i].target = tax - sway;
         ss.az[i].target = taz;
+        if (reduced && (look || st.wasAdmiring)) ss.ax[i].snap(), ss.az[i].snap(); // a cut, not a swing
         ss.ax[i].step(DT);
         ss.az[i].step(DT);
       }
+      if (look) ss.target.copy(look);
       // Length: zone × hover × blink × poke × leave-stretch × extension.
       let len = 1;
       if (st.zone === 'near') len = 1.2;
@@ -503,10 +570,13 @@ if (created) {
       len *= 1 - M.blink.depth * (k === 0 ? blinkL : blinkR);
       len *= ps.len[k];
       if (st.biteAt && t - st.biteAt < 0.25) len *= 0.92; // stalks bob with each bite
+      if (t - st.drum.bobAt < 0.12) len *= 0.8; // … and with each drum hit
+      if (look) len = st.admire.sigh && t - st.admire.t0 > 0.8 ? 0.8 : 1.1;
       len *= Math.max(0.05, ext);
       ss.len.target = len;
       ss.len.step(DT);
     });
+    st.wasAdmiring = !!look;
     applyStalks();
 
     // Loose pupils: mass in a disc, gravity + the stalk tip's acceleration as a pseudo-force.
@@ -604,8 +674,12 @@ if (created) {
           st.drops.push({ id: `rain${Math.round(t * 1000)}`, x: R.cx - 0.9 + st.rnd() * 1.8, z: (st.rnd() - 0.5) * 1.2, y: 1.5, vy: -1.2, vx: 0, r: 0.08, bead: false, born: t, contacts: 0, drinking: null, rain: true });
         }
       }
-      if (t > R.until + 1.2) st.rain = null;
+      if (t > R.until + 1.2) {
+        st.rain = null;
+        formPuddles(t);
+      }
     }
+    stepToys(t, md);
 
     // Food: falls, settles, and gets nibbled in 5 bites once Gus's head reaches it.
     for (let i = st.foods.length - 1; i >= 0; i--) {
@@ -666,6 +740,73 @@ if (created) {
     poseCamera(); // the next sub-step's raycasts and eye aim must see this camera
   }
 
+  // --- stickers and puddles ----------------------------------------------------------------
+  const lookPoint = new Vector3();
+  const stickerPoint = (slot, out) => {
+    gus.shellPivot.updateWorldMatrix(true, false);
+    return gus.shellPivot.localToWorld(out.copy(stickerSlots[slot].pos));
+  };
+  const admiring = (t) => !!st.admire && t >= st.admire.t0 && t < st.admire.t0 + 0.5 + M.sticker.admire;
+  // −1…1 swing of the dance: four beats in the visitor's own tempo.
+  const danceAt = (t) => {
+    const d = st.dance;
+    if (!d || reduced || t < d.t0 || t > d.t0 + d.beat * 4) return 0;
+    return Math.sin((Math.PI * (t - d.t0)) / d.beat);
+  };
+
+  function formPuddles(t) {
+    // The rain gathers into five puddles along the front of the leaf; two beads stay for Gus to drink.
+    const beads = st.drops.filter((d) => d.bead && String(d.id).startsWith('rain')).sort((a, b) => b.born - a.born);
+    st.drops = st.drops.filter((d) => !beads.includes(d) || beads.indexOf(d) < 2);
+    const phone = innerWidth < 640;
+    const step = phone ? 0.78 : 0.95;
+    const mid = phone ? LOOK.x : LOOK.x - 0.4;
+    st.puddles = M.puddle.r.map((r, i) => ({ i, r, x: mid + (i - 2) * step, z: M.puddle.z, born: t, hits: [], demoAt: t + 0.8 + i * 0.25 }));
+  }
+  function hitPuddle(i, t, demo = false) {
+    const p = st.puddles[i];
+    if (!p) return;
+    p.hits = [...p.hits.slice(-1), t];
+    sound.play('note', { t, x: panX(p.x), f: M.puddle.hz[i] });
+    if (demo) return;
+    const D = st.drum;
+    D.last = D.bobAt = t;
+    D.focus = i;
+    D.taps = [...D.taps.slice(-3), t];
+    if (D.taps.length < 4 || (st.dance && t < st.dance.t0 + st.dance.beat * 4 + 3)) return;
+    const gaps = [1, 2, 3].map((k) => D.taps[k] - D.taps[k - 1]);
+    const lo = Math.min(...gaps);
+    const hi = Math.max(...gaps);
+    if (lo >= 0.2 && hi <= 0.9 && hi <= lo * 1.2) {
+      const beat = (gaps[0] + gaps[1] + gaps[2]) / 3;
+      st.dance = { t0: t + beat * 0.5, beat };
+      st.blinks.push(t + beat * 4.8);
+      st.blinks.sort((a, b) => a - b);
+      D.taps = [];
+    }
+  }
+
+  function stepToys(t, md) {
+    for (const p of st.puddles) if (p.demoAt && t >= p.demoAt) (p.demoAt = 0), hitPuddle(p.i, t, true);
+    if (st.puddles.length && t - st.puddles[0].born > M.puddle.life + 2) st.puddles = [];
+    if (st.admire && t > st.admire.t0 + 0.5 + M.sticker.admire) {
+      if (!reduced && !st.admire.sigh) st.rock.velocity += 1.1; // happy rock
+      const live = st.stickers.filter((s) => s.peelAt === null);
+      if (st.admire.full && live.length === stickerSlots.length) {
+        st.proudAt = t;
+        sound.play('proud', { t, x: panX(st.x) });
+        if (!reduced) st.rock.velocity += 1.1;
+      }
+      st.admire = null;
+    }
+    if (st.stickers.some((s) => s.peelAt !== null && t > s.peelAt + M.sticker.peel)) st.stickers = st.stickers.filter((s) => s.peelAt === null || t <= s.peelAt + M.sticker.peel);
+    // Left alone with a bare shell, he looks back at it and sighs, once; the Stickers button wiggles.
+    if (!st.sighed && md === 'awake' && t - st.lastInput > 14 && !st.poke && !st.rain && !st.stickers.length && st.ext > 0.99) {
+      st.sighed = true;
+      st.admire = { t0: t, slot: 0, sigh: true };
+    }
+  }
+
   function poseCamera() {
     camera.position.set(CAM.x + st.cam.x.value, CAM.y + st.cam.y.value, CAM.z);
     camera.lookAt(LOOK);
@@ -693,7 +834,7 @@ if (created) {
     const lean = st.zone === 'close' ? -4 * deg : 0;
     const sh = gus.shellPivot;
     sh.position.y = 0.06 + (reduced ? 0 : I.shellY);
-    sh.rotation.z = st.rock.value + wob + wig + lean;
+    sh.rotation.z = st.rock.value + wob + wig + lean + danceAt(t) * 6 * deg;
     sh.scale.set(1, (reduced ? 1 : I.sq) * (1 + 0.015 * breathe) * (st.squashUntil > t ? 0.94 : 1), 1);
     // Leaf: intro rotation settle + impact dip.
     leaf.rotation.z = (reduced ? 0 : I.leafRot) * deg;
@@ -798,6 +939,46 @@ if (created) {
       m.material = trailMats[Math.min(7, Math.floor(((simT - tr.born) / 12) * 8))];
     });
 
+    // Stickers: press on (scale 1.25 → 1), bob when the shell is full, curl off when peeled.
+    const proud = simT - st.proudAt;
+    stickerMeshes.forEach(({ g, kinds }, i) => {
+      const s = st.stickers[i];
+      g.visible = !!s;
+      if (!s) return;
+      kinds.forEach((k, j) => (k.visible = STICKERS[j] === s.kind));
+      const slot = stickerSlots[s.slot];
+      const e = clamp01((simT - s.at) / M.sticker.press);
+      const off = s.peelAt === null ? 0 : clamp01((simT - s.peelAt) / M.sticker.peel);
+      const bob = st.proudAt > 0 && !reduced ? Math.sin(Math.PI * clamp01((proud - i * 0.06) / 0.3)) * 0.18 : 0;
+      g.position.copy(slot.pos).addScaledVector(slot.n, reduced ? 0 : off * 0.35 + 0.1 * (1 - e));
+      g.quaternion.setFromUnitVectors(FRONT, slot.n);
+      if (s.kind === 'stripe') g.rotateZ(slot.along + Math.PI / 2 - 0.31); // follows the spiral
+      else g.rotateZ((s.slot % 3) * 0.3 - 0.3); // hand-placed
+      if (off && !reduced) g.rotateX(-off * 2.1);
+      g.scale.setScalar(Math.max(0.001, reduced ? Math.min(1, e * 1.2) * (1 - off) : (1.25 - 0.25 * back2(e) + bob) * (1 - off * 0.6)));
+    });
+    gus.sheen.value = st.proudAt > 0 && proud < 0.6 ? (reduced ? 0 : -1.2 + (proud / 0.6) * 2.4) : -9;
+    if (!flags.freeze) stickersBtn.classList.toggle('wiggle', !!st.admire?.sigh);
+
+    // Puddles and their ripples.
+    puddleMeshes.forEach(({ g, dome, rings }, i) => {
+      const p = st.puddles[i];
+      g.visible = !!p;
+      if (!p) return;
+      const age = simT - p.born;
+      const size = p.r * (reduced ? 1 : back2(clamp01(age / 0.8))) * (1 - clamp01((age - M.puddle.life) / 2));
+      const hit = p.hits.at(-1);
+      const squash = !reduced && hit !== undefined && simT - hit < 0.16 ? 0.7 + 0.3 * ((simT - hit) / 0.16) : 1;
+      g.position.set(p.x, 0, p.z);
+      dome.scale.set(Math.max(0.001, size), Math.max(0.001, size * 0.34 * squash), Math.max(0.001, size));
+      rings.forEach((m, j) => {
+        const e = hit === undefined ? 1 : (simT - hit - (reduced ? 0 : j * 0.12)) / (reduced ? 0.3 : M.puddle.rings);
+        m.visible = e >= 0 && e < 1;
+        if (m.visible) m.scale.setScalar(p.r + (reduced ? 0.12 * (j + 1) : 0.3 * e1out(e)));
+      });
+    });
+    puddleGroup.hidden = !st.puddles.length;
+
     // Cutout uniforms: boil seed at 8 fps (off under reduced motion), intro shadow offset.
     post.U.seed.value = reduced ? 0 : Math.floor(simT * 8);
     const so = (reduced ? 1 : I.shadow) * shadowUser;
@@ -819,6 +1000,8 @@ if (created) {
   const canvas = renderer.domElement;
   const touchInput = () => (st.lastInput = simT);
   const updatePointer = (e) => {
+    // Browsers send a phantom pointermove (no movement) after load or layout: nobody is there.
+    if (e.type === 'pointermove' && e.movementX === 0 && e.movementY === 0) return;
     const p = st.pointer;
     p.has = true;
     p.inside = true;
@@ -883,7 +1066,18 @@ if (created) {
   canvas.addEventListener('pointerdown', (e) => {
     updatePointer(e);
     ray.setFromCamera(st.pointer.ndc, camera);
-    if (ray.intersectObject(gus.root, true).length) return poke();
+    if (held) {
+      // A sticker in hand: the shell takes it; anywhere else puts the tray away.
+      const spot = ray.intersectObject(gus.shell, false)[0];
+      return spot ? tapShell(spot.point) : closeTray();
+    }
+    closeTray();
+    const drum = armed ? -1 : puddleAt(e.clientX, e.clientY);
+    if (drum >= 0) return tapPuddle(drum);
+    if (ray.intersectObject(gus.root, true).length) {
+      const on = stickerAt(e.clientX, e.clientY);
+      return on ? startPeel(on, e) : poke();
+    }
     if (ray.ray.intersectPlane(leafPlane, tmp)) {
       leaf.worldToLocal(tmp);
       if (armed) {
@@ -914,6 +1108,158 @@ if (created) {
     sound.play('rain', { t: simT, seconds: M.rain.duration });
   };
   let armed = null;
+
+  // Stickers.
+  const $ = (id) => document.getElementById(id);
+  const stickersBtn = $('stickers');
+  const tray = $('tray');
+  const heldEl = $('held');
+  const peelRing = $('peel-ring');
+  const radios = [...tray.querySelectorAll('[role="radio"]')];
+  let held = null;
+  const toScreen = (v) => {
+    v.project(camera);
+    return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
+  };
+  const hold = (kind) => {
+    held = kind;
+    radios.forEach((r) => r.setAttribute('aria-checked', String(r.dataset.sticker === kind)));
+    heldEl.hidden = !kind;
+    if (kind) heldEl.innerHTML = radios.find((r) => r.dataset.sticker === kind).innerHTML;
+  };
+  const closeTray = (focus = false) => {
+    if (tray.hidden) return;
+    tray.hidden = true;
+    hold(null);
+    stickersBtn.setAttribute('aria-expanded', 'false');
+    if (focus) stickersBtn.focus();
+  };
+  const liveStickers = () => st.stickers.filter((s) => s.peelAt === null);
+  const name = (kind) => kind[0].toUpperCase() + kind.slice(1);
+  const stick = (kind, slot) => {
+    touchInput();
+    st.sighed = true;
+    let live = liveStickers();
+    if (slot === undefined) slot = stickerSlots.findIndex((_, i) => !live.some((s) => s.slot === i));
+    if (slot < 0) slot = live[0].slot; // full: the oldest makes room
+    const old = live.find((s) => s.slot === slot);
+    if (old) old.peelAt = simT;
+    st.stickers.push({ slot, kind, at: simT, peelAt: null });
+    live = liveStickers();
+    // If he is hiding from a poke (not from rain), he pops out early to look.
+    const P = st.poke;
+    if (P && !st.rain) P.hide = Math.min(P.hide, Math.max(0, simT - P.t0 - 0.28));
+    st.admire = { t0: simT + (P ? 1.5 : 0.1), slot, full: !old && live.length === stickerSlots.length };
+    if (!reduced) st.rock.velocity += 0.5;
+    sound.play('stick', { t: simT, x: panX(st.x) });
+    say(`${name(kind)} sticker added. ${live.length} of ${stickerSlots.length}.`);
+    saveStickers();
+  };
+  const tapShell = (point) => {
+    if (!held) return poke();
+    // The free spot nearest to the tap (or the oldest sticker's spot when the shell is full).
+    const live = liveStickers();
+    let best;
+    let d = Infinity;
+    stickerSlots.forEach((_, i) => {
+      if (live.some((s) => s.slot === i)) return;
+      const e = point ? stickerPoint(i, tmp2).distanceTo(point) : i;
+      if (e < d) (d = e), (best = i);
+    });
+    stick(held, best);
+  };
+  const peel = (s) => {
+    if (!s || s.peelAt !== null) return;
+    touchInput();
+    s.peelAt = simT;
+    if (st.admire?.slot === s.slot) st.admire = null;
+    st.blinks.push(simT + 0.05);
+    st.blinks.sort((a, b) => a - b);
+    sound.play('peel', { t: simT, x: panX(st.x) });
+    say(`${name(s.kind)} sticker peeled off. ${liveStickers().length} of ${stickerSlots.length}.`);
+    saveStickers();
+  };
+  const stickerAt = (x, y) =>
+    st.ext > 0 &&
+    liveStickers()
+      .map((s) => ({ s, p: toScreen(stickerPoint(s.slot, tmp2)) }))
+      .map(({ s, p }) => ({ s, p, d: Math.hypot(p[0] - x, p[1] - y) }))
+      .filter((o) => o.d < 22)
+      .sort((a, b) => a.d - b.d)[0];
+  // Press and hold a sticker to peel it; a short tap is an ordinary poke.
+  let peeling = 0;
+  const startPeel = ({ s, p }) => {
+    peelRing.style.left = `${p[0]}px`;
+    peelRing.style.top = `${p[1]}px`;
+    peelRing.hidden = false;
+    peeling = setTimeout(() => {
+      peeling = 0;
+      peelRing.hidden = true;
+      peel(s);
+    }, M.sticker.peelHold * 1000);
+  };
+  const endPeel = (e) => {
+    if (!peeling) return;
+    clearTimeout(peeling);
+    peeling = 0;
+    peelRing.hidden = true;
+    if (e.type === 'pointerup') poke();
+  };
+  addEventListener('pointerup', endPeel);
+  addEventListener('pointercancel', endPeel);
+  canvas.addEventListener('contextmenu', (e) => peeling && e.preventDefault());
+
+  stickersBtn.addEventListener('click', () => {
+    touchInput();
+    if (!tray.hidden) return closeTray();
+    disarm();
+    tray.hidden = false;
+    stickersBtn.setAttribute('aria-expanded', 'true');
+    radios.find((r) => r.tabIndex === 0).focus({ preventScroll: true });
+  });
+  radios.forEach((r, i) => {
+    r.addEventListener('click', () => {
+      radios.forEach((o) => (o.tabIndex = o === r ? 0 : -1));
+      hold(held === r.dataset.sticker ? null : r.dataset.sticker);
+      sound.play('flick', { t: simT });
+    });
+    r.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const next = radios[(i + d + radios.length) % radios.length];
+      next.focus();
+      if (held !== next.dataset.sticker) next.click();
+    });
+  });
+  tray.addEventListener('keydown', (e) => e.key === 'Escape' && closeTray(true));
+  $('stick-it').addEventListener('click', () => stick(held ?? 'dot'));
+  $('peel-last').addEventListener('click', () => peel(liveStickers().at(-1)));
+  addEventListener('pointermove', (e) => held && (heldEl.style.transform = `translate(${e.clientX - 17}px, ${e.clientY - 21}px)`));
+
+  // Puddle drums.
+  const puddleGroup = $('puddles');
+  const puddleAt = (x, y) => {
+    let best = -1;
+    let d = 1;
+    st.puddles.forEach((p, i) => {
+      const [cx, cy] = toScreen(leaf.localToWorld(tmp2.set(p.x, 0.03, p.z)));
+      const [ex] = toScreen(leaf.localToWorld(tmp2.set(p.x + p.r, 0.03, p.z)));
+      const e = Math.hypot((x - cx) / Math.max(24, ex - cx + 6), (y - cy) / 22);
+      if (e < d) (d = e), (best = i);
+    });
+    return best;
+  };
+  const tapPuddle = (i) => {
+    touchInput();
+    hitPuddle(i, simT);
+  };
+  puddleGroup.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => tapPuddle(i)));
+  addEventListener('keydown', (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !st.puddles.length || document.documentElement.classList.contains('lab-open')) return;
+    if (e.target.closest?.('input, select, textarea')) return;
+    if (e.key >= '1' && e.key <= '5') tapPuddle(Number(e.key) - 1);
+  });
   const disarm = () => {
     armed = null;
     document.querySelectorAll('.toys button[data-food]').forEach((x) => x.setAttribute('aria-pressed', 'false'));
@@ -925,6 +1271,7 @@ if (created) {
       // Keyboard (detail 0): place it right away; pointer: arm, then click the leaf to drop it there.
       // e.detail is the click count: 0 means the click came from the keyboard (Enter/Space).
       if (e.detail === 0) return feedAt(kind, st.x - 2.2);
+      closeTray();
       armed = armed === kind ? null : kind;
       document.querySelectorAll('.toys button[data-food]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.food === armed)));
       canvas.style.cursor = armed ? 'copy' : 'default';
@@ -955,6 +1302,12 @@ if (created) {
   lab.drop = (x = 0, z = 0.3) => dropAt(x, z);
   lab.feed = (kind = 'strawberry', x = 0) => feedAt(kind, x);
   lab.rain = () => rain();
+  lab.sticker = (kind = 'star') => hold(kind);
+  lab.tapShell = () => tapShell();
+  lab.peel = () => peel(liveStickers().at(-1));
+  lab.tapPuddle = (i) => tapPuddle(i);
+  lab.stickerAt = (i) => toScreen(stickerPoint(liveStickers()[i].slot, new Vector3()));
+  lab.gus = () => ({ stickers: liveStickers().map(({ slot, kind }) => ({ slot, kind })), puddles: st.puddles.length, hiding: !!st.poke, admiring: admiring(simT), dancing: !!st.dance && simT < st.dance.t0 + st.dance.beat * 4, bend: st.stalks.map((s) => (s.ax[0].value + s.ax[1].value + s.ax[2].value) / deg) });
   await startLoop(renderer, frame);
   setReady(backend);
 } else {
