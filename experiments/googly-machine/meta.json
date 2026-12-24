@@ -1,8 +1,0 @@
-{
-  "slug": "googly-machine",
-  "title": "Googly machine",
-  "summary": "Eyes that follow the cursor: look-at maths, loose-pupil physics, dithering.",
-  "tags": ["three", "tsl", "physics", "shader"],
-  "date": "2026-12-24",
-  "status": "wip"
-}

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mind the snail · Motionsite Experiments</title>
+    <meta name="description" content="A shy cut-paper snail whose eye-stalks follow your cursor: spring chains, loose pupils and a paper-cutout shader." />
+  </head>
+  <body>
+    <main class="lab-stage" id="stage"></main>
+    <p class="plate-no" aria-hidden="true">Pl. 7</p>
+    <div class="kbd-actions">
+      <button id="poke" type="button">Poke Gus</button>
+      <button id="drop" type="button">Drop a dew drop</button>
+    </div>
+    <section class="caption" id="caption">
+      <h2>Mind the snail.</h2>
+      <p>Gus is curious about your cursor and frightened of everything else. Poke him, or offer him a drink.</p>
+      <p class="hint" id="hint">(click the leaf for a dew drop)</p>
+    </section>
+
+    <template id="theory">
+      <h2>1. Aiming a chain, not an eye</h2>
+      <p>
+        Each eye sits on a stalk of three segments. To aim it, we take the direction from the stalk's root to the
+        target, in the head's frame, and turn it into two bend angles. Instead of solving the chain exactly (inverse
+        kinematics), each segment takes a fixed share of the bend: 50 % at the root, 30 % in the middle, 20 % at the tip.
+        It is a cheap cousin of cyclic coordinate descent, and it always looks smooth because the bend is spread out.
+      </p>
+      <h2>2. Soft tissue from springs</h2>
+      <p>
+        Every segment follows its share through its own damped spring, <code>x'' = ω₀²(target − x) − 2ζω₀x'</code>.
+        The root is heavy and calm (ζ 0.9, ω₀ 10), the tip light and whippy (ζ 0.5, ω₀ 18), so the tip arrives a little
+        late and overshoots: that lag is what makes a stalk read as soft. Stretching and retracting use a length spring
+        (ζ 0.6) with about 10 % overshoot. Gravity is a small constant bias, tripled when Gus gets drowsy.
+      </p>
+      <h2>3. Loose pupils on a moving tip</h2>
+      <p>
+        Each eyeball points straight at its target; the pupil inside is a small mass on a soft spring (ζ 0.18). In the
+        tip's accelerating frame, the tip's acceleration acts like a force in the opposite direction, so a whipping stalk
+        makes the pupil swing; it bounces off the rim with restitution 0.5. The two eyes aim from their own positions
+        (vergence), and the left eye takes new things first while the right one keeps the old for about a second.
+      </p>
+      <h2>4. Paper cutout in one pass</h2>
+      <p>
+        Every material is flat paper: three hard tones from <code>N·L</code>. Each layer writes its ID into the colour
+        buffer's alpha. One post pass then finds the cut edges (a neighbour with a lower ID), paints the white core of the
+        card there, and casts a soft shadow wherever a nearer layer sits up-left of a pixel. Every lookup is nudged by
+        value noise, re-seeded 8 times a second: the edges "boil" like stop-motion while the motion stays at 60 fps.
+        Grain is fixed to the screen, so the cutouts slide under it.
+      </p>
+      <div class="ctl">
+        <label>Edge <input id="ctl-edge" type="range" min="0" max="4" step="0.5" value="2" /> <output id="ctl-edge-v">2</output> px</label>
+        <label>Wobble <input id="ctl-wobble" type="range" min="0" max="4" step="0.5" value="1.5" /> <output id="ctl-wobble-v">1.5</output> px</label>
+        <label>Shadow <input id="ctl-shadow" type="range" min="0" max="16" step="1" value="8" /> <output id="ctl-shadow-v">8</output> px</label>
+        <label>Show
+          <select id="ctl-view">
+            <option value="0">final</option>
+            <option value="1">layer IDs</option>
+            <option value="2">edges</option>
+            <option value="3">shadows</option>
+          </select>
+        </label>
+      </div>
+      <h2>Sources</h2>
+      <ul>
+        <li><a href="https://www.joshwcomeau.com/animation/a-friendly-introduction-to-spring-physics/" rel="noopener">Josh W. Comeau, spring physics</a></li>
+        <li><a href="https://en.wikipedia.org/wiki/Inverse_kinematics" rel="noopener">Inverse kinematics (CCD)</a></li>
+        <li><a href="https://threejs.org/docs/pages/TSL.html" rel="noopener">three.js TSL</a></li>
+      </ul>
+    </template>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,224 @@
+// Gus and his leaf, built from primitives. Every material is a flat "paper" material:
+// 3 cel tones from N·L (no lighting model), and its layer ID written to alpha for the
+// cut-edge / drop-shadow post pass (transparent + NoBlending so alpha is stored as is).
+import {
+  Group, Mesh, CapsuleGeometry, SphereGeometry, TorusGeometry, CircleGeometry, ShapeGeometry, Shape, PlaneGeometry,
+  MeshBasicNodeMaterial, NoBlending, DoubleSide, BoxGeometry,
+} from 'three/webgpu';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {
+  float, color, mix, step, dot, normalize, vec3, normalWorld, normalLocal, positionLocal, length, atan, log, fract, min, uniform, max, smoothstep,
+} from 'three/tsl';
+import { TONES, COLORS, ID, LIGHT, CEL } from './palette.js';
+
+const deg = Math.PI / 180;
+const L = normalize(vec3(...LIGHT));
+
+/** Flat paper material: 3 cel tones (hard bands at CEL thresholds) or one colour. */
+export function paper(tones, id, extra = {}) {
+  const m = new MeshBasicNodeMaterial({ transparent: true, blending: NoBlending, depthWrite: true, ...extra });
+  if (Array.isArray(tones)) {
+    const ndl = dot(normalWorld, L).mul(0.5).add(0.5); // wrap so the shadow side isn't black
+    const band = (t) => smoothstep(t - 0.01, t + 0.01, ndl);
+    m.colorNode = mix(mix(color(tones[0]), color(tones[1]), band(CEL[0])), color(tones[2]), band(CEL[1]));
+  } else {
+    m.colorNode = color(tones);
+  }
+  m.opacityNode = float(id);
+  return m;
+}
+
+function leafShape(len, wid) {
+  // A pointed leaf outline along x.
+  const s = new Shape();
+  s.moveTo(-len / 2, 0);
+  s.bezierCurveTo(-len * 0.25, wid * 0.62, len * 0.2, wid * 0.6, len / 2, 0);
+  s.bezierCurveTo(len * 0.2, -wid * 0.6, -len * 0.25, -wid * 0.62, -len / 2, 0);
+  return s;
+}
+
+export function buildWorld() {
+  const world = new Group();
+
+  // Far leaves: upright cutouts in two depth layers (parallax comes from the camera).
+  const far = [];
+  const farDefs = [
+    { tones: TONES.farLeafA, id: ID.farA, x: -3.2, y: 1.6, z: -5, rot: 28, len: 6.5, wid: 2.2 },
+    { tones: TONES.farLeafB, id: ID.farB, x: 3.4, y: 2.2, z: -3.2, rot: -22, len: 5.5, wid: 1.9 },
+    { tones: TONES.farLeafB, id: ID.farB, x: -5.5, y: -0.2, z: -3.4, rot: -8, len: 4.6, wid: 1.6 },
+  ];
+  for (const d of farDefs) {
+    const m = new Mesh(new ShapeGeometry(leafShape(d.len, d.wid), 24), paper(d.tones, d.id, { side: DoubleSide }));
+    m.position.set(d.x, d.y, d.z);
+    m.rotation.z = d.rot * deg;
+    m.userData.baseY = d.y;
+    world.add(m);
+    far.push(m);
+  }
+
+  // Main leaf: a broad flat leaf Gus sits on (top surface at y = 0), tilted toward the camera.
+  const leaf = new Group();
+  leaf.name = 'leaf';
+  const leafMesh = new Mesh(new ShapeGeometry(leafShape(13, 3.4), 48), paper(TONES.leaf, ID.leaf, { side: DoubleSide }));
+  leafMesh.rotation.x = -Math.PI / 2;
+  leaf.add(leafMesh);
+  // Midrib and side veins, raised 0.01 (one tone).
+  const veinMat = paper(COLORS.vein, ID.leaf);
+  const rib = new Mesh(new BoxGeometry(11.5, 0.004, 0.05), veinMat);
+  rib.position.y = 0.01;
+  leaf.add(rib);
+  for (let i = -5; i <= 5; i++) {
+    if (i === 0) continue;
+    for (const side of [-1, 1]) {
+      const v = new Mesh(new BoxGeometry(1.3 - Math.abs(i) * 0.08, 0.004, 0.03), veinMat);
+      v.position.set(i * 1.0 + 0.35 * side * 0, 0.01, side * 0.45);
+      v.rotation.y = side * -38 * deg;
+      v.position.x = i * 1.0 + 0.3;
+      leaf.add(v);
+    }
+  }
+  world.add(leaf);
+
+  const gus = buildGus();
+  leaf.add(gus.root);
+
+  return { world, far, leaf, gus };
+}
+
+function capsule(r, len, mat, segs = 10) {
+  // CapsuleGeometry's length is the straight middle section, along y.
+  return new Mesh(new CapsuleGeometry(r, Math.max(len - 2 * r, 0.001), 6, segs), mat);
+}
+
+function buildGus() {
+  const mats = {
+    skin: paper(TONES.skin, ID.head),
+    foot: paper(TONES.skin, ID.foot),
+    skinDark: paper(TONES.skinDark, ID.foot),
+    feeler: paper(TONES.skinDark, ID.head),
+    shellDark: paper(TONES.shellDark, ID.shell),
+    stalk: paper(TONES.skin, ID.stalk),
+    blush: paper(COLORS.blush, ID.head),
+  };
+
+  // Shell with a marigold log-spiral stripe r = 0.06·e^(0.32θ), in the shell's local xy.
+  const shellMat = paper(TONES.shell, ID.shell);
+  {
+    const ndl = dot(normalWorld, L).mul(0.5).add(0.5);
+    const band = (t) => smoothstep(t - 0.01, t + 0.01, ndl);
+    const tone = (tt) => mix(mix(color(tt[0]), color(tt[1]), band(0.3)), color(tt[2]), band(0.72));
+    const p = positionLocal.xy;
+    const r = max(length(p), 1e-3);
+    const theta = atan(p.y, p.x);
+    const u = log(r.div(0.06)).div(0.32).sub(theta).div(Math.PI * 2);
+    const f = fract(u);
+    const onStripe = float(1).sub(step(0.09, min(f, float(1).sub(f)))).mul(step(0.0, positionLocal.z));
+    shellMat.colorNode = mix(tone(TONES.shell), tone(TONES.stripe), onStripe);
+  }
+
+  const root = new Group(); // creeps along x on the leaf
+  root.name = 'gus';
+
+  const foot = new Group(); // scaled by "extension"
+  foot.name = 'foot';
+  const footMesh = capsule(0.34, 2.4, mats.foot, 16);
+  footMesh.rotation.z = Math.PI / 2;
+  footMesh.scale.set(0.45, 1, 1); // flatten (capsule is along local y → world x after rotation)
+  footMesh.position.set(-0.35, 0.15, 0);
+  const skirt = new Mesh(new RoundedBoxGeometry(2.3, 0.05, 0.8, 2, 0.025), mats.skinDark);
+  skirt.position.set(-0.35, 0.03, 0);
+  foot.add(footMesh, skirt);
+  root.add(foot);
+
+  // Shell group pivots on its contact point so it can rock on the leaf.
+  const shellPivot = new Group();
+  shellPivot.name = 'shell';
+  shellPivot.position.set(0.15, 0.06, 0);
+  const shell = new Mesh(new SphereGeometry(0.78, 48, 32), shellMat);
+  shell.scale.set(1.0, 0.95, 0.78);
+  shell.position.set(0, 0.76, 0);
+  shell.rotation.z = -12 * deg;
+  // Aperture rim, turned 35° toward the camera so it reads as an ellipse, not a bar.
+  const rim = new Mesh(new TorusGeometry(0.38, 0.05, 10, 40), mats.shellDark);
+  rim.position.set(-0.56, 0.4, 0.12);
+  rim.rotation.y = 55 * deg;
+  rim.visible = false; // read as a 'drip' from the side camera; the shell edge + cut line is enough
+  shellPivot.add(shell, rim);
+  root.add(shellPivot);
+
+  // Head: a capsule tilted up 35° from −x, pivoting at its base (−1.25, 0.20).
+  const head = new Group();
+  head.name = 'head';
+  head.position.set(-1.25, 0.2, 0);
+  const headTilt = new Group();
+  headTilt.rotation.z = 55 * deg; // capsule along +y → points toward −x, raised 35° above horizontal
+  const neck = capsule(0.3, 0.9, mats.skin, 16);
+  neck.position.y = 0.3;
+  headTilt.add(neck);
+  head.add(headTilt);
+  // Lower feelers and cheeks, on the face.
+  for (const s of [-1, 1]) {
+    const f = capsule(0.03, 0.14, mats.feeler);
+    f.position.set(-0.78, 0.36, s * 0.12);
+    f.rotation.z = (90 + 30) * deg;
+    head.add(f);
+    const cheek = new Mesh(new CircleGeometry(0.05, 16), mats.blush);
+    cheek.position.set(-0.55, 0.5, s * 0.29);
+    cheek.rotation.y = s > 0 ? 0 : Math.PI;
+    head.add(cheek);
+  }
+  root.add(head);
+
+  // Eye-stalks: 3 tapered capsule segments each, nested so each rotates relative to the last.
+  const stalks = [
+    // Segments ~30 % longer than the concept (0.26 / 0.22) so the stalks read as the main idea.
+    makeStalk('L', 0.34, [0.05, 0.042, 0.034], 0.13, [-0.42, 0.5, 0.1], mats.stalk),
+    makeStalk('R', 0.29, [0.05, 0.042, 0.034], 0.11, [-0.14, 0.58, -0.1], mats.stalk),
+  ];
+  for (const s of stalks) head.add(s.root);
+
+  return { root, foot, shellPivot, head, stalks, mats };
+}
+
+function makeStalk(side, segLen, radii, eyeR, rootPos, mat) {
+  const root = new Group();
+  root.name = `stalk_${side}`;
+  root.position.set(...rootPos);
+  const segs = [];
+  let parent = root;
+  for (let i = 0; i < 3; i++) {
+    const g = new Group(); // rotates; its child mesh points along +y
+    const m = capsule(radii[i], segLen + radii[i], mat, 8);
+    m.position.y = segLen / 2;
+    g.add(m);
+    parent.add(g);
+    const next = new Group(); // the next joint; its y moves with the segment's length
+    next.position.y = segLen;
+    g.add(next);
+    segs.push({ group: g, mesh: m, next });
+    parent = next;
+  }
+  // Eyeball at the tip: a flat white disc look (eye-white + a shade crescent) and a loose pupil.
+  const eye = new Group();
+  eye.name = `eye_${side}`;
+  parent.add(eye);
+  const eyeMat = new MeshBasicNodeMaterial({ transparent: true, blending: NoBlending, depthWrite: true });
+  const crescent = step(0.62, dot(normalLocal, normalize(vec3(0.5, -0.6, 0.6))));
+  eyeMat.colorNode = mix(color(COLORS.eyeWhite), color(COLORS.eyeShade), crescent);
+  eyeMat.opacityNode = float(ID.eye);
+  const ball = new Mesh(new SphereGeometry(eyeR, 32, 20), eyeMat);
+  eye.add(ball);
+  const pupilR = eyeR * 0.45;
+  const pupil = new Group();
+  pupil.position.z = eyeR * 0.98;
+  const pmat = paper(COLORS.pupil, ID.eye + 0.02);
+  const disc = new Mesh(new CircleGeometry(pupilR, 24), pmat);
+  const glint = new Mesh(new CircleGeometry(pupilR * 0.22, 12), paper('#FFFFFF', ID.eye + 0.03));
+  glint.position.set(-pupilR * 0.35, pupilR * 0.35, 0.002);
+  pupil.add(disc, glint);
+  eye.add(pupil);
+  const maxOffset = eyeR - pupilR - 0.01; // 0.0615 / 0.0505
+  return { side, root, segs, segLen, eye, pupil, eyeR, maxOffset };
+}
+
+export { deg, uniform };

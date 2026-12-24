@@ -18,7 +18,7 @@ Status: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked
 | Vercel project linked to the repo, preview per branch | Lead (owner approved) | ✅ |
 | Preview-check tool (`npm run preview:check`) + Protection Bypass for Automation (owner approved) | Lead | ✅ |
 
-## Owner request: `googly-machine` (inspired by the dovetail.com hero; original character)
+## Owner request: googly eyes → `mind-the-snail` (v1 "Tikk" replaced for originality)
 | Item | Owner | Status |
 |------|-------|--------|
 | Reference teardown + theory notes | Researcher | ✅ `docs/research/googly-machine.md` |
@@ -27,7 +27,9 @@ Status: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked
 | Look sign-off on the preview | Designer | ✅ round 2, conditions applied (`docs/design/googly-machine-signoff.md`) |
 | Code review + determinism check | QA | 🟡 |
 | No-WebGL poster (`thumb.webp`, also the gallery card) | Lead | ✅ |
-| v2: scroll-out, near/close zones, bored/drowsy, long-press, tilt, CSS eyes over the poster, sound, Blender glTF | Lead | ⬜ |
+| Owner: "make it so nobody says it looks similar" → distinctiveness redesign (Designer `docs/design/googly-v2-concept.md`, Researcher `docs/research/googly-tropes.md`) | Designer + Researcher | ✅ |
+| `mind-the-snail` (Gus): spring-chain eye-stalks, split attention, paper-cutout shader, poke, dew drops, moods | Lead | 🟡 PR #2 |
+| Gus follow-ups: scroll-out pop-up book, foot ripple, crease lines, half-res shadows | Lead | ⬜ |
 | References from motionsites.ai (public pages only) → experiment ideas | Researcher | ✅ `docs/research/motionsites-references.md` |
 
 ## M1: first experiment (TSL shader study + theory write-up)
