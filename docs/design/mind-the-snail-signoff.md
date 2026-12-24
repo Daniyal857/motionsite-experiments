@@ -1,5 +1,39 @@
 # Look sign-off: `mind-the-snail` (Gus)
 
+## Toys look pass: commit 45da299 (Feed Gus + Rain shower), 2026-12-24
+
+**Verdict: the toys work and are signed off in behaviour.** The race, bites, crumbs, rain → hide → peek → drink and bead cap all play correctly, with no errors. **Four look fixes** before merge (T1–T4); T5 and T6 are optional. The base sign-off (round 2) still stands. Shots: `toys-toolbar.webp`, `toys-feed-strawberry-lettuce.webp` (strawberry at +20/60/120/200/300 frames, lettuce at +120), `toys-rain-30-600f.webp` (+30/90/180/300/420/600), `toys-phone.webp`.
+
+**T1. The strawberry reads as a watermelon slice or a red pennant** (a flat red triangle with a green top).
+- Make it a rounded berry: a sphere r **0.10**, scaled (1, 1.15, 0.85), tapered at the bottom (lower half scaled ×0.75 in x/z), body `#E0473E`.
+- Seeds: **8** discs r 0.008, `#F6D36B`, on the camera side.
+- Calyx: a 5-point star of flattened leaves, `#5E9A4A`, r 0.05, on top.
+- It keeps the cut edge and drop shadow like every paper part.
+
+**T2. Lettuce disappears into the leaf** (green on green; `toys-feed-…` last frame).
+- Pale and ruffled: base **`#D3EC9A`**, vein **`#8DB678`** (1-tone midrib), scalloped edge (8–10 bumps).
+- Size **0.24 × 0.15**, lifted **0.02** above the leaf with its own drop shadow (4, 6) px at 24 %.
+
+**T3. A light rectangular patch appears on Gus's head while he eats** (frames +60 to +200: a beige square on the side of the head that reads like a sticker).
+- If it's meant to be a mouth: an oval **0.05 × 0.03**, `#8C5544`, at the head's front-low, opening and closing with each bite (scaleY 0.4 ↔ 1.0, 120 ms).
+- Otherwise remove it.
+
+**T4. The rain cloud is clipped by the top chrome bar** (`toys-rain-…`).
+- Lower the cloud from y 1.95 → **1.70**, or compute it so its top is ≥ **24 px** below the bar at every viewport.
+- Give it a rain-cloud underside: a bottom band in **`#DCE3EA`** (one tone), about 30 % of its height, so it reads as rain, not a sheep or a thought bubble.
+
+**T5 (optional). Toolbar styling.** The buttons already have the paper look on the phone. To finish them:
+- An **18 px paper icon** before each label (a strawberry, a lettuce leaf, a cloud with 2 drops, a speaker or muted speaker), drawn with the same cut edge.
+- Chip: background `#FFF8EC`, 1 px border `#D8CDB6`, shadow `0 2px 0 rgba(43,42,36,.18)`, radius 8 px, padding 8×12, 14/20 px 600 `#1E1B18`.
+- Pressed: translateY(1px), shadow 0 1px. Focus: the lab focus ring.
+- **Disable "Rain"** (aria-disabled, 50 % opacity) while a shower is running, instead of silently ignoring presses.
+
+**T6 (optional). Copy update.** The caption still says "Poke him, or offer him a drink." Suggest: "Gus is curious about your cursor and frightened of everything else. **Poke him, feed him, or make it rain.**" The 6 s hint becomes "(click the leaf for a dew drop, or pick a snack below)".
+
+Numbers check (as built, from the frames): the race to the food is clearly faster than creep (0.3 u/s reads as eager); 5 bites are visible as the strawberry shrinks over ~2.5 s; rain fills the leaf with ≤ 14 beads, and Gus stays hidden through the shower, peeks, and drinks. No number changes needed.
+
+---
+
 ## Round 2: commit cdd3a7d, 2026-12-24
 
 **Verdict: SIGNED OFF.** All three blockers are fixed, and Gus now reads as a character: the eyes have visible pupils and look out of the page at the viewer. The rest of the fix list landed too. The three nits below are optional polish and don't need another review.
