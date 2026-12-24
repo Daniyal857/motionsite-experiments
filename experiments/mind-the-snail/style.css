@@ -1,0 +1,49 @@
+.lab-stage { background: #EADFC8; }
+.plate-no { position: fixed; z-index: 5; left: 24px; top: 72px; margin: 0; font-size: 14px; color: #5A5246; letter-spacing: 0.02em; }
+.caption {
+  position: fixed; z-index: 5; left: 50%; bottom: 40px; transform: translateX(-50%);
+  width: min(34ch, calc(100vw - 32px)); text-align: center; visibility: hidden; pointer-events: none;
+}
+.caption h2 { margin: 0 0 6px; font-size: 24px; line-height: 30px; font-weight: 600; color: #1E1B18; letter-spacing: -0.01em; }
+.caption p { margin: 0; font-size: 16px; line-height: 24px; color: #5A5246; }
+.caption .hint { margin-top: 8px; font-size: 14px; opacity: 0; transition: opacity 400ms ease; }
+.caption .hint.show { opacity: 1; }
+/* Keyboard path to the two clicks; visible on focus only. */
+.kbd-actions { position: fixed; z-index: 11; left: 50%; top: 72px; transform: translateX(-50%); display: flex; gap: 8px; }
+.kbd-actions button {
+  font: inherit; font-size: var(--fs-small); color: #1E1B18; background: #FFF8EC; border: 1px solid #5A5246;
+  border-radius: var(--r-full); padding: 6px 14px; cursor: pointer; opacity: 0; pointer-events: none;
+}
+.kbd-actions button:focus-visible { opacity: 1; pointer-events: auto; }
+.ctl { display: grid; gap: 8px; margin: 8px 0 16px; padding: 12px; background: var(--surface-2); border-radius: var(--r-sm); font-size: var(--fs-small); }
+.ctl label { display: flex; align-items: center; gap: 8px; }
+.ctl input[type='range'] { flex: 1; accent-color: var(--accent); }
+.ctl output { font-family: var(--mono); min-width: 3ch; text-align: right; }
+.ctl select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); }
+.lab-pause { color: #1E1B18; background: rgb(255 248 236 / 0.85); border-color: #5A5246; }
+/* No-WebGL: banner top-left (clear of the shell and the caption). */
+html[data-lab-ready='fallback'] .lab-nogl.has-poster { place-items: start start; padding: 104px 24px 24px; }
+html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #EADFC8; background-size: cover; }
+/* Phone landscape / short viewports: a compact caption bottom-left, clear of Gus. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .caption { left: 16px; bottom: 12px; transform: none; text-align: left; width: min(40ch, 45vw); }
+  .caption h2 { font-size: 18px; line-height: 22px; }
+  .caption p { font-size: 13px; line-height: 18px; }
+}
+/* Toys: paper tags bottom-right (strawberry, lettuce, rain, sound). */
+.toys { position: fixed; z-index: 6; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 50vw; }
+.toys button {
+  font: inherit; font-size: 14px; color: #1E1B18; background: #FFF8EC; border: 1px solid #C9BBA8;
+  border-radius: 6px; padding: 6px 12px; cursor: pointer; box-shadow: 2px 3px 0 rgb(43 42 36 / 0.18);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.toys button:hover { transform: translateY(-1px); box-shadow: 3px 4px 0 rgb(43 42 36 / 0.22); }
+.toys button[aria-pressed='true'] { background: #F2C14E; border-color: #D9A23A; }
+.toys button#sound { color: #5A5246; }
+.toys button#sound[aria-pressed='true'] { color: #1E1B18; background: #F2C14E; border-color: #D9A23A; }
+.toys button:disabled { opacity: 0.5; cursor: default; transform: none; }
+.lab-pause { bottom: 64px; }
+@media (max-width: 640px) { .toys { left: 16px; right: 16px; max-width: none; justify-content: center; } .caption { bottom: 72px; } }
+html[data-lab-ready='fallback'] .toys { display: none; }
+@media (prefers-reduced-motion: reduce) { .toys button { transition: none; } }
+.caption .ps { margin-top: 6px; font-size: 14px; font-style: italic; color: #8A3A30; }
