@@ -1001,7 +1001,8 @@ if (created) {
   const touchInput = () => (st.lastInput = simT);
   const updatePointer = (e) => {
     // Browsers send a phantom pointermove (no movement) after load or layout: nobody is there.
-    if (e.type === 'pointermove' && e.movementX === 0 && e.movementY === 0) return;
+    // (Touch is excluded: some browsers report 0 movement for real finger moves.)
+    if (e.type === 'pointermove' && e.pointerType !== 'touch' && !e.movementX && !e.movementY && (!st.pointer.has || (e.clientX === st.pointer.css.x && e.clientY === st.pointer.css.y))) return;
     const p = st.pointer;
     p.has = true;
     p.inside = true;
