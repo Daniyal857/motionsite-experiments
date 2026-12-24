@@ -14,8 +14,8 @@ for (const exp of experiments) {
       expect(s.backend).toBe('webgl2');
       expect(s.backendReason).toMatch(/no WebGPU adapter/);
       expect(s.stats.calls, 'draw calls in the last frame').toBeGreaterThan(0);
-      await expect(page.locator('canvas')).toHaveCount(1);
-      await expect(page.locator('canvas')).toHaveAttribute('aria-hidden', 'true');
+      await expect(page.locator('canvas[data-lab-canvas]')).toHaveCount(1);
+      await expect(page.locator('canvas[data-lab-canvas]')).toHaveAttribute('aria-hidden', 'true');
     });
 
     test('?webgl&freeze&t=2: hooks work and the canvas is not blank', async ({ page, lab }) => {
@@ -47,7 +47,7 @@ for (const exp of experiments) {
       await expect(page).toHaveTitle(new RegExp(exp.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
       await expect(page.locator('html')).toHaveAttribute('lang', /.+/);
       await expect(page.locator('h1')).toHaveCount(1);
-      await expect(page.locator('canvas')).toHaveAttribute('aria-hidden', 'true');
+      await expect(page.locator('canvas[data-lab-canvas]')).toHaveAttribute('aria-hidden', 'true');
     });
 
     test('Theory dialog: opens by button and T, traps focus, Esc closes and returns focus', async ({ page, lab }) => {

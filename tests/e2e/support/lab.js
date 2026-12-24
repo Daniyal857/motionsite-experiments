@@ -67,7 +67,7 @@ export const test = base.extend({
        * preserveDrawingBuffer, so drawImage/readPixels after present return black.
        */
       async canvasStats() {
-        const canvas = page.locator('canvas');
+        const canvas = page.locator('canvas[data-lab-canvas]');
         if (!(await canvas.count())) return null;
         const png = (await canvas.screenshot({ animations: 'disabled', caret: 'hide' })).toString('base64');
         return page.evaluate(async ([b64, cw, ch]) => {

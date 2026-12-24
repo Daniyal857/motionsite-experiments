@@ -20,6 +20,6 @@ for (const exp of experiments) {
     await expect(page.locator('[data-lab-fallback]')).toBeVisible();
     await expect(page.locator('[data-lab-fallback] [role="status"]')).toBeVisible();
     await expect(page.locator('.lab-pause')).toBeHidden();
-    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect(page.locator('canvas[data-lab-canvas]')).toHaveCount(0);
   });
 }

@@ -50,6 +50,7 @@ export async function createRenderer(canvasParent, options = {}) {
   renderer.setPixelRatio(flags.freeze ? 1 : Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.domElement.setAttribute('aria-hidden', 'true');
+  renderer.domElement.dataset.labCanvas = ''; // the experiment's WebGL canvas (pages may add 2D canvases)
   canvasParent.appendChild(renderer.domElement);
   addEventListener('resize', () => renderer.setSize(innerWidth, innerHeight));
 

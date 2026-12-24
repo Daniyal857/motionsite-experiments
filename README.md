@@ -36,7 +36,7 @@ Create `experiments/<slug>/` with `index.html`, `main.js`, `meta.json` (title, s
 
 `window.__lab` (contract 1) exposes `ready` (Promise), `backend` (`webgpu` / `webgl2` / `none`), `backendReason`, `reducedMotion`, `errors[]` (shader/GPU errors, uncaught exceptions), `frame(n)`, `seek(t)`, `fps()`, `stats()` (draw calls, triangles, geometries, textures of the last frame).
 
-`<html data-lab-ready>` is `1` once the first frame is presented, `fallback` when the no-GL message is shown, `error` when initialisation failed. Under `?freeze` the pixel ratio is fixed to 1.
+`<html data-lab-ready>` is `1` once the first frame is presented, `fallback` when the no-GL message is shown, `error` when initialisation failed. Under `?freeze` the pixel ratio is fixed to 1. The experiment's WebGL canvas carries `data-lab-canvas` (pages may add their own 2D canvases).
 
 The gallery manifest is the set of `experiments/*/meta.json` files (readable from Node with `fs`, so the test harness discovers experiments synchronously). An optional `qa` block (`times`, `maxDiffPixelRatio`, `skip` + `reason`) tunes per-experiment checks.
 
