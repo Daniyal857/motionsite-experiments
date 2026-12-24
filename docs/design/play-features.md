@@ -131,3 +131,128 @@ A `role="dialog"` sheet, `aria-modal="true"`, `aria-label="Drawing pad"`. Card `
 8. **No errors:** `__lab.errors` is empty after 3 prints, and a 4th tap on Print during a print is ignored with the chip visibly disabled.
 
 ---
+## 2. Gus: shell stickers and puddle drums
+
+### 2.1 Toolbar: how stickers fit without crowding
+
+- **Sound moves out of the toolbar into the top bar** (sound.md §2), which frees one slot.
+- **Stickers takes it**, as a single chip that opens a small tray. So the toolbar stays at **4 chips**: Strawberry · Lettuce · Rain · Stickers.
+- Puddle drums need **no chip**: you play the puddles in the scene.
+
+| Viewport | Toolbar | Chip size |
+|---|---|---|
+| ≥ 640 px | bottom-right, 16 px inset (as now), labels shown | height 44, icon 18 px + label |
+| **390×664** | bottom, centred, full width minus 16 px (as now), **icon-only** | **48×48** each, gap 8, so the row is 216 px wide (x 87–303). The caption sits above (bottom 72 px) |
+| **844×390** | bottom-right, labels shown; the caption is compact bottom-left (existing rule) | height 44 |
+
+- Each chip has an 18 px paper icon (strawberry, lettuce, cloud with drops, **a star sticker with a peeled corner**), plus `aria-label`.
+- The lab pause button moves up when the toolbar is bottom-right (existing `.lab-pause { bottom: 64px }`).
+
+### 2.2 Shell stickers
+
+**The tray** opens above the Stickers chip:
+- Paper card `#FFF8EC`, 1 px `#D8CDB6`, radius 10, padding 8, with the paper drop shadow (4, 6) px at 24 %.
+- **4 sticker buttons**, 52 px visuals in 52 px targets, `role="radiogroup"` with `aria-label` "Stickers": dot, star, stripe, leaf.
+- On phones the tray is centred above the toolbar (bottom 72 px). On desktop it's right-aligned above the chip.
+- Tap outside, Esc, or tap the chip again to close.
+
+| Sticker | Shape (paper cutout, own layer ID so it gets cut edges) | Size on shell | Colour (on cobalt `#3E5BA9`) |
+|---|---|---|---|
+| Dot | circle | r 0.07 | coral `#F08A6C` |
+| Star | 5-point star | r 0.09 | cream `#FFF8EC` |
+| Stripe | rounded bar, rotated to follow the spiral | 0.18 × 0.05 | mint `#9FD8C4` |
+| Leaf | leaf with a midrib | 0.12 × 0.07 | leaf `#8DB678`, midrib `#4F7A43` |
+
+- **Slots:** **8** fixed slots on the shell's camera-facing side, spaced along the log spiral between the marigold stripe turns (θ steps of 40°, so they never cover the stripe).
+- A tap on the shell uses the **nearest free slot** to the tap point. If all 8 are full, the oldest sticker gets replaced: it peels off and the new one goes on.
+
+**Gesture rules (so poking still works):**
+
+| Held sticker? | Gesture on the shell | Result |
+|---|---|---|
+| no | tap | **poke**, as now (Gus hides) |
+| **yes** | tap | **stick** (no poke). The held sticker stays selected, so you can stamp several |
+| no | **long-press a placed sticker, 500 ms** (a ring fills around it) | **peel it off** |
+| no | release before 500 ms | poke, as now |
+
+Selecting the same tray sticker again, or closing the tray, drops the held sticker.
+
+**Storyboard (one sticker):**
+
+| Beat | What happens | Numbers |
+|---|---|---|
+| Rest | Toolbar visible; shell bare or decorated. | — |
+| Anticipation | Pick a sticker. It appears "held": it follows the pointer, lifted, with a paper shadow (8, 10) px at 24 %. On touch it sits in the chip until you tap. Gus's **left eye glances at the tray** (split attention) for 0.8 s. | follow spring ζ 1 / ω₀ 20 |
+| Action | Tap the shell. The sticker **presses on**: scale 1.25 → 1, shadow (8, 10) → (2, 3) px, with a tiny shell rock ±2°. | 180 ms `back.out(2)` |
+| Reaction | Gus **admires it**: both stalks bend back over his shell (root −70°, mid −50°, tip −40°, i.e. about 160° in total) and both eyes look at the new sticker. Hold 1.0 s, then a happy rock ±4°, 2 swings. If Gus was hiding, he pops out early to look. | bend 600 ms on the stalk springs; rock 400 ms |
+| Settle | Stalks return to tracking. | 500 ms |
+| **Full shell (8 stickers)** | A one-time **"proud" beat**: a white sheen sweeps across the shell (an 8 % white band, 600 ms), the stickers bob in turn (scale 1.1 → 1, 60 ms stagger), and Gus does a double happy rock. | once per full shell |
+| Peel | Long-press: a ring fills (500 ms). Then the sticker **curls** (rotates about its edge 0 → 120°, 300 ms), lifts, and flies back into the tray icon (300 ms). Gus gives a flinch-blink. | — |
+
+**Saving (💾):** `localStorage['gus.stickers']` holds `[{slot, kind}]`, inside `try/catch`, read once at load and never under `?freeze`.
+
+**Keyboard:**
+- Tab to **Stickers** → Enter opens the tray; focus goes to the radio group. Arrow keys choose a sticker.
+- **Stick it** (44 px button in the tray) places it at the next free slot.
+- **Peel last** (44 px) removes the most recent sticker.
+- Esc closes the tray and returns focus to the chip.
+- `aria-live`: "Star sticker added. 3 of 8."
+
+**Discovery (no reading):** once per visit, after 30 s idle with a bare shell, Gus looks back at his shell (stalks bend back 90°), droops for 0.6 s (a "sigh"), and the Stickers chip wiggles (±6°, 2 swings, 400 ms).
+
+**Sound (paper foley ★):**
+- Pick: paper flick, 40 ms.
+- Stick: a soft **pat** (low-mid thup, 80 ms) plus a paper rustle.
+- Admire: none (it's a look).
+- Full shell: a 3-note rising **plink** arpeggio (C5 E5 G5, 80 ms apart).
+- Peel: a sticky **tear** (noise sweep high → mid, 200 ms).
+- Each has the visual cue described above.
+
+**Reduced motion:**
+- The sticker appears with a 150 ms fade (no press squash). The held sticker sits in the chip; it doesn't follow the pointer.
+- The admire pose is a **cut**: the stalks jump to the bent pose, hold 1.0 s, and jump back. No rocks.
+- The full-shell beat is a static sheen frame for 300 ms. Peel is a fade.
+
+### 2.3 Puddle drums (after rain)
+
+**Puddles:**
+- When a shower ends, the beads within 0.25 of each other merge into **up to 5 puddles** over 800 ms. They're flat ellipses on the leaf, radius from bead count: **0.08–0.20**, `#8FC7D0` with a `#BFE3E8` highlight crescent, a cut edge, and a soft shadow.
+- They last **40 s**, then evaporate (shrink to 0 over 2 s).
+- Gus still drinks: he drinks from the nearest puddle (each drink shrinks it 20 %), but **pauses drinking while you drum** (he watches instead) and resumes 3 s after the last tap.
+- Hit area: at least **44 px** across on screen, even when the visual is smaller.
+
+**Notes:** major pentatonic, mapped by size (biggest = lowest): **C4 262, D4 294, E4 330, G4 392, A4 440 Hz**. Sine plus a quiet triangle an octave up (20 %), attack 5 ms, exponential decay **0.4 s**. Only with sound on; the ripple is the visual cue either way.
+
+**Storyboard:**
+
+| Beat | What happens | Numbers |
+|---|---|---|
+| Rest | After rain, the puddles settle. | merge 800 ms |
+| Discovery (no reading) | As soon as the puddles exist, each one does one **demo drip** left to right: a ripple, plus its note if sound is on. This "plays the scale", so it's obvious they're instruments. | 250 ms apart, once per shower |
+| Anticipation | Hover: cursor `pointer`, and the puddle's highlight brightens 20 %. | 120 ms |
+| Action | Tap a puddle: **2 ripple rings** expand from the tap point (white cut-edge rings, 2 CSS px), radius r → r + 0.25, fading 1 → 0. The puddle squashes slightly (scaleY 0.85 → 1). | rings 700 ms, the 2nd starting 120 ms later, `power2.out`; squash 160 ms |
+| Reaction | Gus's **stalks bob** on each hit (length −8 % for 90 ms, then back), and one eye looks at the tapped puddle. | — |
+| Rhythm bonus | **4 taps** whose last 3 intervals are within **20 %** of each other (and between 200 and 900 ms) → Gus **dances**: shell wiggle ±6°, 4 swings, each swing lasting the measured interval (so he dances in your tempo), with stalks swaying in opposition. Then a happy flinch-blink. | dance cooldown 3 s |
+| Settle | Ripples fade; Gus goes back to drinking after 3 s. | — |
+
+**Keyboard:**
+- Number keys **1–5** tap the puddles left to right whenever puddles exist.
+- A visually hidden **"Puddles" group** of buttons (one per puddle, `aria-label` "Puddle 1, low note" … "Puddle 5, high note") appears in the Tab order after the toolbar, and shows as focus-visible chips above the leaf when focused.
+
+**Layout check:**
+- **390×664:** the leaf band sits about y 380–470 px, and the puddles appear on the open leaf left of Gus, clear of the toolbar (row top at 600 px) and the caption.
+- **844×390:** the leaf band sits about y 215–290 px; the toolbar top is at 326 px. Clear.
+
+**Reduced motion:** the ripple is **2 static rings** at their final radius that fade over 300 ms (no expansion); no squash; the stalk bob becomes a single 90 ms shorten; the dance is replaced by one bob. The demo drips still play, as static rings in sequence.
+
+### 2.4 Pass/fail checks (Gus)
+
+1. **Toolbar:** on 390×664 the toolbar is exactly 4 icon chips of 48×48 on one row, not overlapping the caption or the pause button; Sound is in the top bar.
+2. **Stickers:** with a sticker held, a tap on the shell sticks it (Gus does **not** hide); with none held, a tap pokes (Gus hides). Verify both with `__lab.sticker('star')` then `__lab.tapShell()`, and with `__lab.poke()`.
+3. **Admire:** within 600 ms of sticking, both eyes point at the new sticker and the stalks bend back ≥ 140° in total.
+4. **8 slots:** 8 stickers never overlap the marigold stripe; a 9th replaces the oldest with the peel animation.
+5. **Peel:** a 500 ms long-press peels; a shorter press pokes.
+6. **Puddles:** after `__lab.rain()` finishes, 1–5 puddles exist with ≥ 44 px hit areas; the demo drips play once in left-to-right order; `__lab.tapPuddle(i)` produces 2 rings.
+7. **Rhythm:** 4 taps at 500 ms ±10 % trigger the dance; 4 taps at 300/700/400 ms don't.
+8. **Reduced motion:** no stalk bend animation (a cut), no ring expansion, no dance.
+9. **Holiday off:** both features are identical (no holly sticker needed; any saved holly sticker renders as the leaf).
