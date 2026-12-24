@@ -227,7 +227,7 @@ if (created) {
     if (!reduced) intro.time(Math.min(t, intro.duration()));
     if (!introHello && t >= 2.1) {
       introHello = true;
-      startPrint(t, 'HAPPY HOLIDAYS!', 0.5); // seasonal greeting stub
+      flags.holiday ? startPrint(t, 'HAPPY HOLIDAYS!', 0.5) : startPrint(t, 'HELLO.', 0.35);
     }
     extendBlinks(t + 10);
 
