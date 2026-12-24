@@ -129,7 +129,8 @@ export function buildGarden(planet) {
   function draw(plants, t, { pulse, sway, facing }) {
     for (const b of Object.values(B)) b.count = 0;
     for (const k of Object.keys(SPECIES)) (halos[k].count = 0), (strength[k].value = 0.55 + 0.35 * pulse);
-    for (const p of plants) {
+    for (const p of plants.slice(-N)) {
+      // (never more than the meshes can hold)
       const tip = drawPlant(p, t, sway);
       if (p.stage < 3 || p.glow.value < 0.02 || p.wiltAt !== null) continue;
       const h = halos[p.species];

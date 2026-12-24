@@ -10,8 +10,8 @@
 .tag h2 { margin: 0 0 4px; font-size: 16px; line-height: 22px; font-weight: 600; }
 .tag p { margin: 0 0 8px; font-size: 14px; line-height: 20px; color: #5A4A3A; }
 .tag label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #2B2118; position: relative; z-index: 1; }
-.tag input[type='range'] { flex: 1; accent-color: #E9B44C; }
-.tag output { min-width: 7ch; font-weight: 600; }
+.tag input[type='range'] { flex: 1; min-width: 0; accent-color: #E9B44C; }
+.tag output { min-width: 9.5ch; font-weight: 600; white-space: nowrap; }
 @media (max-width: 640px) {
   .tag { left: 50%; right: auto; bottom: 16px; width: 260px; transform: translateX(-50%) rotate(-3deg); }
 }

@@ -334,6 +334,7 @@ if (created) {
     if (dib.mode === 'emerge' && t - dib.modeT0 > 0.75) setMode('idle');
 
     // Mode behaviour.
+    const sleepAt = st.dial.target >= 3 ? 20 : 45;
     const airborne = dib.h > 0.0005 || dib.vh > 0;
     if (!busy && !reduced && band !== 'calm') {
       // Treadmill: run against the surface motion so he stays put in the world.
@@ -384,6 +385,8 @@ if (created) {
       }
     } else if (dib.mode === 'sit' && st.waterQ.length) {
       setMode('idle'); // up he gets: something is thirsty
+    } else if (dib.mode === 'sit' && !reduced && idleFor() > sleepAt) {
+      walkTo(W.burrowU, 0.06, () => setMode('sleep')); // long enough alone: home to bed
     } else if (dib.mode === 'idle' && st.waterQ.length) {
       const p = st.sprouts.find((s) => s.id === st.waterQ[0] && s.wiltAt === null);
       if (!p) st.waterQ.shift();
@@ -395,6 +398,7 @@ if (created) {
           setMode('water');
         });
         dib.toWater = true;
+        dib.watering = p.id;
       }
     } else if (dib.mode === 'poke' && t - dib.modeT0 > 0.5) {
       setMode('pat');
@@ -405,9 +409,8 @@ if (created) {
       job?.();
     } else if (dib.mode === 'idle' && !reduced) {
       // Gardening loop, then sleepy.
-      const sleepAt = st.dial.target >= 3 ? 20 : 45;
       if (idleFor() > sleepAt) {
-        walkTo(W.burrowU, 0.02, () => setMode('sleep'));
+        walkTo(W.burrowU, 0.06, () => setMode('sleep'));
       } else if (idleFor() > 15) {
         setMode('sit');
       } else if (t > st.nextTend && st.sprouts.length) {
@@ -595,6 +598,11 @@ if (created) {
     const s = st.sprouts[i];
     st.sprouts.splice(i, 1);
     st.waterQ = st.waterQ.filter((q) => q !== s.id);
+    // He was on his way to water it (or pouring): nothing left to do there.
+    if (st.dib.watering === s.id && (st.dib.mode === 'water' || (st.dib.mode === 'walk' && st.dib.toWater))) {
+      st.dib.target = st.dib.then = null;
+      setMode('idle');
+    }
     say(`Plucked a ${SPECIES[s.species].name} into a moon.`);
     sound.play('pluck', { t: st.t, x: panOf(s.u) });
     // Launch from the sprout tip with 1.08 × circular speed along the flick (or a tangent).
