@@ -12,8 +12,9 @@ export function mountChrome({ title }) {
   const bar = document.createElement('header');
   bar.className = 'lab-bar';
   bar.innerHTML = `
-    <a class="lab-back" href="/">← Gallery</a>
+    <a class="lab-back" href="${import.meta.env.BASE_URL}">← Gallery</a>
     <h1 class="lab-title"></h1>
+    <a class="lab-credit" href="https://github.com/Daniyal857" rel="author noopener">by Daniyal Khan</a>
     <button class="lab-btn" type="button" aria-haspopup="dialog" aria-controls="lab-theory">Theory</button>`;
   bar.querySelector('.lab-title').textContent = title;
   document.body.prepend(bar);
@@ -34,6 +35,10 @@ export function mountChrome({ title }) {
     </div>`;
   const tpl = document.getElementById('theory');
   if (tpl) drawer.append(tpl.content.cloneNode(true));
+  const made = document.createElement('p');
+  made.className = 'lab-made';
+  made.innerHTML = 'Made by <a href="https://github.com/Daniyal857" rel="author noopener">Daniyal Khan</a>, with an AI agent team. Part of <a href="' + import.meta.env.BASE_URL + '">Motionsite Experiments</a>.';
+  drawer.append(made);
   document.body.append(scrim, drawer);
   const closeBtn = drawer.querySelector('.lab-theory-head .lab-btn');
 

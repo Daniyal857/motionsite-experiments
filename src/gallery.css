@@ -29,3 +29,6 @@
 .tags li[data-family='theory'] { color: var(--cool); }
 .card { overflow: hidden; border-radius: var(--r-md); }
 @media (prefers-reduced-motion: reduce) { .card a, .card-thumb { transition: none; } .card a:hover .card-thumb { transform: none; } }
+.gallery-head .byline { margin: -4px 0 16px; color: var(--text-muted); }
+.byline a, .gallery-foot a { color: var(--accent); }
+.gallery-foot { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: var(--fs-small); max-width: 70ch; }
