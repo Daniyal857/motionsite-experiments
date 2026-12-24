@@ -139,3 +139,10 @@ for (const [w, h] of [[390, 664], [360, 640]]) {
     expect(tray.x + tray.width).toBeLessThanOrEqual(w);
   });
 }
+
+test('nothing invisible covers the scene', async ({ page, lab }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await lab.open(URL, F);
+  await rain(page); // the hidden puddle buttons exist now
+  for (const y of [84, 100, 124, 140]) for (const x of [60, 130, 195, 260, 330]) expect(await page.evaluate(([a, b]) => document.elementFromPoint(a, b).tagName, [x, y]), `${x},${y}`).toBe('CANVAS');
+});

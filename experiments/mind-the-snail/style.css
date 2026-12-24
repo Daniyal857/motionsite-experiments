@@ -9,7 +9,7 @@
 .caption .hint { margin-top: 8px; font-size: 14px; opacity: 0; transition: opacity 400ms ease; }
 .caption .hint.show { opacity: 1; }
 /* Keyboard path to the two clicks; visible on focus only. */
-.kbd-actions { position: fixed; z-index: 11; left: 50%; top: 72px; transform: translateX(-50%); display: flex; gap: 8px; }
+.kbd-actions { position: fixed; z-index: 11; left: 50%; top: 72px; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none; } /* an invisible row must not swallow taps */
 .kbd-actions button {
   font: inherit; font-size: var(--fs-small); color: #1E1B18; background: #FFF8EC; border: 1px solid #5A5246;
   border-radius: var(--r-full); padding: 6px 14px; cursor: pointer; opacity: 0; pointer-events: none;
