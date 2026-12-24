@@ -42,3 +42,48 @@ Shots: `tikk-*.webp` in [play-features-signoff/](play-features-signoff/).
 **"right: 76px" means:** on phones (< 640 px), Gus's caption and Dibble's tag must keep **76 px clear on the right**. Their right edge should be at most viewport width − 76 px (16 px margin + 44 px pause + 16 px gap), so the pause button has its own column bottom-right.
 
 If a centred element can't shrink that far, lift the pause instead: `bottom: (element top) + 8px`.
+
+## Gus shell stickers and puddle drums: PR #10 (`claude/gus-play` @ e43ad1e), 2026-12-24
+
+**Verdict: SIGNED OFF, with 4 small nits (G-a to G-d), no re-review.** The toolbar, tray, stickers, admire pose, puddles, rings and dance all work at 1440×900, 390×664 and 844×390. `__lab.errors` was empty.
+
+**How I checked:**
+- 8 stickers placed through the hooks.
+- `__lab.rain()`, then `tapPuddle`.
+- 4 taps 30 frames apart → `dancing: true` in all three viewports.
+- A live (non-freeze) phone and landscape run to see the Sound button and pause.
+
+Shots: `gus-*.webp`.
+
+| Check (§2.4) | Result |
+|---|---|
+| 1 Toolbar | **PASS**: 4 icon chips of 48×48 on phone (x 87–303); pause 44 px beside them at x 330; Sound in the bar; the caption ends at y 592, above the row at y 600. |
+| 2 Stick vs poke | **PASS**: with a sticker held, tapping the shell sticks it, and Gus doesn't hide. |
+| 3 Admire | **PASS**: the stalks fold back over the shell with both eyes on the stickers (`gus-desk-admire-puddles` top left). It reads as "admiring". |
+| 4 8 slots | **PASS, nit G-a**. |
+| 5 Peel | **PASS** (the curl-and-fade deviation is accepted). |
+| 6 Puddles | **PASS**: 5 after rain, each with a 44 px hit area; the rings are visible. |
+| 7 Rhythm | **PASS**: steady taps start the dance. |
+| 8 Reduced motion | not re-run this round. Code paths exist; QA covers it. |
+| 9 Holiday off | **PASS**: no dependency. |
+
+**Your deviations:**
+
+| Change | Verdict |
+|---|---|
+| Always 5 fixed-size puddles in an even row along the front of the leaf | **Accepted.** It reads like a little xylophone of puddles, which teaches "tap me" better than random blobs, and it guarantees 44 px targets. |
+| Gus drinks 2 leftover beads | Accepted. |
+| Sigh at 14 s (not 30 s) | Accepted. It's a better discovery time. |
+| Peel curls and fades (doesn't fly back) | Accepted. |
+| No eye glance at the tray | Accepted. The admire pose carries it. |
+| Phone pause beside the toolbar; caption text hidden while the tray is open | **Accepted.** Clean, and nothing overlaps (`gus-phone-tray-…`, `gus-phone-live-sound-pause`). |
+
+**Looks you asked about:**
+- **Puddles and rings at phone size:** they read as puddles in a row, and the tapped puddle's rings are visible (`gus-phone-ring-crop`). Two refinements in G-c.
+- **Sticker sizes on the shell:** good. Dot, star and leaf read clearly at phone size (`gus-phone-shell-crop`), and the shell still reads as a shell with 8 on it. Only the stripe is a bit small (G-b).
+
+**Nits (no re-review):**
+- **G-a.** One slot sits **on the marigold spiral near the shell centre**: a cream star on marigold has low contrast (`gus-desk-admire-puddles`, star at the spiral's inner turn). Move that slot outward by about 0.12 along the spiral normal, or skip to the next θ step, so no slot overlaps the stripe (spec §2.2).
+- **G-b.** The **stripe sticker** reads as a dash at phone size: 0.18 × 0.05 → **0.21 × 0.065**.
+- **G-c.** **Rings on phones** are thin, about 1 device px: draw them at **2.5 CSS px** below 640 px width (2 px on desktop is fine). Optional: give each puddle a **1 px `#8FC7D0` rim**, so the pale ellipses never read as pebbles on the green leaf.
+- **G-d.** **844×390:** the caption box (x 16–396) overlaps the toolbar's left edge (x 383) by 13 px. The text happens to wrap clear today, but cap the caption at `max-width: calc(toolbar left − 32px)`, i.e. ≈ 350 px, so longer copy or zoomed text can't collide.
