@@ -4,6 +4,7 @@
 // radius R (the curl), then straight down. Arc length is preserved, so the paper never stretches.
 import { Mesh, PlaneGeometry, CanvasTexture, SRGBColorSpace, MeshBasicNodeMaterial, DoubleSide, Vector3 } from 'three/webgpu';
 import { COLORS } from './palette.js';
+import { drawMarks, PRINT_INKS } from './pad.js';
 
 const SEG = 32;
 const WIDTH = 0.8;
@@ -11,7 +12,7 @@ const STRAIGHT = 0.12;
 const R = 0.6;
 const EXIT = 0.45; // radians: the strip leaves the slot already angled down ~26°
 
-function paperTexture(text, length, rand) {
+function paperTexture(text, length, marks) {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = Math.round(256 * (length / WIDTH));
@@ -21,6 +22,9 @@ function paperTexture(text, length, rand) {
   g.fillStyle = COLORS.ink;
   g.font = 'bold 34px ui-monospace, Menlo, monospace';
   g.textBaseline = 'top';
+  // Shrink the type if one word is wider than the strip.
+  const widest = Math.max(...text.split(' ').map((w) => g.measureText(w).width));
+  if (widest > c.width - 40) g.font = `bold ${Math.floor((34 * (c.width - 40)) / widest)}px ui-monospace, Menlo, monospace`;
   // The bend turns the strip ~180° about x, so we see its back: flipY = false makes the
   // canvas top sit at the slot and read top → bottom down the hanging strip.
   const words = text.split(' ');
@@ -40,7 +44,12 @@ function paperTexture(text, length, rand) {
   g.fillRect(20, y, c.width - 40, 6);
   const tear = c.height - 30;
   for (let x = 10; x < c.width - 10; x += 28) g.fillRect(x, tear, 16, 6);
-  void rand;
+  // A drawing sits below the comment, on the part of the strip that hangs flat toward the viewer.
+  if (marks) {
+    const size = c.width - 28;
+    g.translate(14, tear - 14 - size);
+    drawMarks(g, marks, size, PRINT_INKS);
+  }
   const tex = new CanvasTexture(c);
   tex.flipY = false;
   tex.colorSpace = SRGBColorSpace;
@@ -49,7 +58,7 @@ function paperTexture(text, length, rand) {
 }
 
 export class Ticket {
-  constructor({ text, length, slot, rand }) {
+  constructor({ text, length, slot, marks = null }) {
     this.length = length;
     this.slot = slot;
     this.feed = 0; // 0..1 of the length out of the slot
@@ -60,7 +69,7 @@ export class Ticket {
     const geo = new PlaneGeometry(WIDTH, length, 1, SEG);
     this.base = geo.attributes.position.array.slice();
     // Unlit: the paper stays on the two brightest/darkest tones, so the text survives the dither.
-    const mat = new MeshBasicNodeMaterial({ color: '#ffffff', map: paperTexture(text, length, rand), side: DoubleSide });
+    const mat = new MeshBasicNodeMaterial({ color: '#ffffff', map: paperTexture(text, length, marks), side: DoubleSide });
     this.mesh = new Mesh(geo, mat);
     this.mesh.name = 'ticket';
     this.layout();

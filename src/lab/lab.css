@@ -88,7 +88,7 @@ a { color: var(--accent); }
 /* Pause + notes */
 .lab-pause {
   position: fixed; right: 16px; bottom: 16px; z-index: 10;
-  width: 40px; height: 40px; display: grid; place-items: center;
+  width: 44px; height: 44px; display: grid; place-items: center;
   font-size: 14px; color: var(--text); background: rgb(20 23 28 / 0.8);
   border: 1px solid var(--border); border-radius: var(--r-full); cursor: pointer;
 }

@@ -32,5 +32,13 @@ export const voices = {
   },
   blink: (k) => relay(k, 0),
   hover: (k) => k.noise({ f: 1700, q: 3, dur: 0.02, gain: 0.15, attack: 0.001 }),
+  // Drawing pad.
+  tock: (k) => k.tone({ f: 900, to: 700, dur: 0.04, gain: 0.35 }),
+  pick: (k) => relay(k, 0, 0.3),
+  undo: (k) => k.noise({ f: 1800, to: 3600, q: 1.5, dur: 0.12, gain: 0.25, attack: 0.09 }),
+  crumple(k) {
+    for (let i = 0; i < 7; i++) k.noise({ at: i * 0.035, f: 1500 + Math.random() * 2500, q: 1, dur: 0.05, gain: 0.2 + Math.random() * 0.2 });
+  },
+  gulp: (k) => k.tone({ f: 180, to: 95, dur: 0.14, gain: 0.7 }),
 };
 export const guards = { hover: 0.4, blink: 0.12, busy: 0.2 };
