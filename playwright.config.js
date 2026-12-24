@@ -36,7 +36,10 @@ export default defineConfig({
   },
   projects: [
     // WebGL 2 on SwiftShader; headless has no WebGPU adapter, so the default path falls back.
-    { name: 'smoke', testMatch: /(gallery|smoke|fallback)\.spec\.js/, use: desktop, workers: 2 },
+    { name: 'smoke', testMatch: /(gallery|smoke|fallback|canvas-a11y)\.spec\.js/, use: desktop, workers: 2 },
+    // Same URL rendered twice must be pixel-identical; seek(t) must equal a fresh ?t=. Serial:
+    // SwiftShader is slow and parallel pages starve each other.
+    { name: 'determinism', testMatch: /determinism\.spec\.js/, use: desktop, workers: 1, timeout: 180_000 },
     // Real "no WebGL": GPU and the software rasteriser disabled (cross-checks ?nogl).
     {
       name: 'nogl-real',
