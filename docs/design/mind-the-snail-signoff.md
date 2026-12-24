@@ -1,5 +1,30 @@
 # Look sign-off: `mind-the-snail` (Gus)
 
+## Toys re-check: commit 809b959, 2026-12-24
+
+**Verdict: SIGNED OFF, with one small fix (T3b) that doesn't need another review.** Shots: `toys2-feed.webp`, `toys2-berry.webp`, `toys2-lettuce-and-head-seam.webp`, `toys2-rain.webp`.
+
+| Item | Result |
+|---|---|
+| T1 strawberry | **PASS**: a tapered red berry with seeds and a calyx; it reads as a strawberry at a glance (`toys2-berry`). |
+| T2 lettuce | **PASS**: pale, scalloped, with its own edge and shadow; it reads clearly against the leaf, both in the air and landed. |
+| T3 rectangle on the head | **Still visible → T3b.** It isn't a crumb: when Gus pitches his head down to eat (≥ ~20°), a light flat quad appears on the side of the head, where the head meets the neck (`toys2-berry`, `toys2-lettuce-and-head-seam` right). It looks like an exposed flat cylinder cap or a gap between two cylinders. |
+| T4 cloud | **PASS**: fully below the chrome bar, with the rain-cloud underside band. Rain is greyed out during a shower. |
+| Behaviour | Unchanged and good (race, bites, crumbs, hide → peek → drink). |
+
+**T3b. Hide the head/neck seam.**
+- Make the neck a capsule (hemispherical ends), not an open-ended cylinder, and overlap it **0.05** into the head.
+- Or put a sphere (r = neck r + 0.005) at the joint.
+- Pass when no flat light shape shows on the head at any pitch from −30° to +20°.
+
+**Holiday extras (new, not in my specs: bunting "HAPPY HOLIDAYS", party hat, the "wearing the hat ironically" line).** These are fine as a seasonal layer and fit the paper look. Two nits:
+- The first "H" flag is clipped at the left edge: start the bunting ≥ **16 px** in.
+- The rain cloud covers part of the bunting mid-shower; acceptable (the cloud is in front), but end the bunting's sag above the cloud's settle height if easy.
+
+Please put the holiday layer behind a date check or flag, so it can come down in January without a code change.
+
+---
+
 ## Toys look pass: commit 45da299 (Feed Gus + Rain shower), 2026-12-24
 
 **Verdict: the toys work and are signed off in behaviour.** The race, bites, crumbs, rain → hide → peek → drink and bead cap all play correctly, with no errors. **Four look fixes** before merge (T1–T4); T5 and T6 are optional. The base sign-off (round 2) still stands. Shots: `toys-toolbar.webp`, `toys-feed-strawberry-lettuce.webp` (strawberry at +20/60/120/200/300 frames, lettuce at +120), `toys-rain-30-600f.webp` (+30/90/180/300/420/600), `toys-phone.webp`.
