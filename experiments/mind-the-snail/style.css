@@ -43,7 +43,7 @@ html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #EADFC8
 .toys button.wiggle { animation: gus-wiggle 400ms ease-in-out 2; }
 @keyframes gus-wiggle { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 .tray {
-  position: fixed; z-index: 7; right: 16px; bottom: 72px; padding: 8px; display: flex; gap: 8px; align-items: center;
+  position: fixed; z-index: 7; right: 76px; bottom: 72px; padding: 8px; /* clear of the pause button */ display: flex; gap: 8px; align-items: center;
   background: #FFF8EC; border: 1px solid #D8CDB6; border-radius: 10px; box-shadow: 4px 6px 0 rgb(43 42 36 / 0.24);
 }
 .tray[hidden] { display: none; }
