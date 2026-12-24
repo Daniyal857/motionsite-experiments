@@ -25,7 +25,8 @@ Links were checked through web search only. Most of these ideas reuse code alrea
 - **Bundle:** no new dependencies. Every idea is our own code, estimated at **≤ 4 kB gz** per idea (snail has 17.3 kB headroom, pocket 21, Tikk 21.3, sdf 27.5). Two ideas per page fit comfortably; four do not on the snail.
 - **Holiday layer (ends Jan 2):** nothing depends on it. Where a holiday variant is cheap, it is a skin (`flags.holiday`), never a separate mechanic, so the feature behaves identically after Jan 2.
 - **Determinism (shared pattern):**
-  - Every new player action is appended to the page's **input log** as `{t, type, args}` and applied inside the 240 Hz sim step at time `t`. Seeking back replays the log from t = 0, as the snail and pocket already do for pokes, drops, plants and spins.
+  - **What exists today** (checked in `mind-the-snail/main.js`): seeking backwards calls `reset()` and replays the **input-free** sim from t = 0 at 240 Hz. Player inputs (pokes, drops, plants) are applied directly to state and are **not** logged, so they are not replayed after a seek.
+  - **Proposal:** add a tiny shared **input log** (`src/lab/inputlog.js`, ~0.5 kB). Every new player action is recorded as `{t, type, args}` and applied inside the sim step at time `t`. `reset()` keeps the log and replays it, so any session is replayable from t = 0, and tests can inject a log through a hook. Existing inputs can migrate to it as they are touched.
   - Every new random choice draws from a **new `makeRandom(salt)` stream** with a unique salt, recreated on reset. These streams are seeded under `?freeze`.
   - Each feature gets a test hook (`__lab.<verb>()`), so Playwright can trigger it without a pointer.
   - 💾 saved state is **read once at load and only displayed**. It never feeds the sim, so `?freeze&t=` stays pixel-stable. Under `?freeze` storage is not read at all.
@@ -34,7 +35,11 @@ Links were checked through web search only. Most of these ideas reuse code alrea
 
 ## 1. Mind the snail (Gus)
 
-### ⭐ 1.1 Lettuce trail: draw a path, Gus follows it
+_Sections are in the order they were written; the rank is in the summary table (⭐ = §1.3)._
+
+### 1.1 Lettuce trail: draw a path, Gus follows it *(big, so ranked #2; see the constraint)*
+
+> **Constraint found in the code:** Gus currently creeps only along **x**, clamped to ±`CREEP` around his start, and is built and lit as a side-view cutout. A free 2D path needs z movement and turning the cutout toward the camera, which may break the paper look. So this is **L**, not M. A cheaper variant keeps him on his strip: crumbs dropped anywhere slide onto the strip, and he follows them left and right. That variant is S–M.
 
 **Pitch:** drag a finger across the ground to lay a trail of paper lettuce crumbs, and Gus creeps along it, munching crumb by crumb.
 
@@ -43,15 +48,15 @@ Links were checked through web search only. Most of these ideas reuse code alrea
   - *Keyboard:* a "Lettuce trail" button, then arrow keys place the next crumb one step away and Enter finishes.
 - **Happens:**
   - Gus spots the first crumb with his left eye (split attention), then follows the polyline at his creep speed, nibbling each crumb with a mini head-dip and crumb spray.
-  - He leaves a **glossy paper slime trail** behind him that fades over 10 s.
+  - His **existing slime-trail discs** extend into a curve that follows his path.
   - Kids draw loops, zig-zags and spirals and watch him obey. Drawing a circle around him makes him go dizzy (eyes orbit for 1 s).
 - **Why repeat:** a child's drawing becomes the snail's route, so the result is different every time and they are the author.
 - **Tech:**
   - Resample the polyline by arc length, then **pursuit steering**: Gus's heading follows a spring (ζ 0.8) toward a look-ahead point 0.3 units further along the path.
   - Crumbs are a small instanced cut-paper mesh with their own layer ID, so they get cut edges and shadows for free.
-  - The slime trail is a ribbon mesh (≤ 128 segments) with a time-faded alpha, drawn on the ground layer.
+  - The trail reuses the existing trail discs.
   - Draw spirals within one gesture by sampling `pointermove` with coalesced events.
-- **Effort:** M. **60 fps risk:** low (≤ 24 instances plus one ribbon).
+- **Effort:** L for the full 2D version (new z movement and turning); S–M for the strip variant. **60 fps risk:** low (≤ 24 instances).
 - **Reduced motion:** Gus glides along the path at the same speed but without head bob or crumb spray, and the trail doesn't shimmer.
 - **Holiday:** crumbs become tiny paper candy canes. The mechanic is unchanged.
 - **Determinism:** the gesture is logged as a single `trail` event `{t, points[]}`, quantised to 0.01. Following is pure sim.
@@ -74,7 +79,7 @@ Links were checked through web search only. Most of these ideas reuse code alrea
 - **Reduced motion:** ripples are drawn as static rings that fade, with no expansion, and the dance is replaced by one bob.
 - **Determinism:** taps are logged as `{t, puddle}`. Puddles exist only after rain, which is already deterministic.
 
-### 1.3 Shell stickers 💾
+### ⭐ 1.3 Shell stickers 💾 *(top pick: S, and fits the snail's 17 kB headroom)*
 
 **Pitch:** tap Gus's shell while a sticker is chosen to stamp a paper sticker on it (dot, star, stripe, leaf), and Gus twists his stalks round to admire it.
 
@@ -345,9 +350,9 @@ The stickers:
 
 | Game | Rank | Idea | Effort | Phone fps risk |
 |---|---|---|---|---|
-| **Gus** | ⭐1 | Lettuce trail (draw a path, he follows) | M | low |
-| | 2 | Puddle drums after rain | S–M | low |
-| | 3 | Shell stickers 💾 | S | negligible |
+| **Gus** | ⭐1 | Shell stickers 💾 (§1.3) | S | negligible |
+| | 2 | Lettuce trail (§1.1): L for the free 2D path, S–M for the strip variant | L / S–M | low |
+| | 3 | Puddle drums after rain (§1.2) | S–M | low |
 | | 4 | Visiting paper ladybird | S–M | negligible |
 | **Dibble** | ⭐1 | Garden that changes with the sky (species by latitude, night hum) | M | low |
 | | 2 | Blow a gust (wave around the sphere) | S | negligible |
