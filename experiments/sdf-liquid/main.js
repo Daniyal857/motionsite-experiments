@@ -86,10 +86,11 @@ if (created) {
     .to({}, { duration: 2 }, 22); // hold to 24 s
   const LOOP = 24;
   const sound = createSound({ voices, guards, accent: '#7CF2C8' });
-  // Storyboard moments that make a sound: [seconds, voice, options].
+  // Storyboard moments that make a sound: [seconds, voice, options]. Times measured from the SDFs (QA, PR #8):
+  // a neck exists while the gap between two shapes is ≤ k/2.
   const CUES = [
-    [5.6, 'gloop', { wet: 0.2, x: -0.4 }], [6.2, 'gloop', { wet: 0.4, x: 0.4 }], [9.5, 'gloop', { wet: 0.9 }],
-    [15.7, 'drop', { x: 0.5 }], [16.4, 'drop', { x: -0.5 }], [21.2, 'ring', { note: 0, x: -0.5 }],
+    [4.65, 'gloop', { wet: 0.2, x: -0.4 }], [5.45, 'gloop', { wet: 0.4, x: 0.4 }], [9.5, 'gloop', { wet: 0.9 }],
+    [17.05, 'drop', { x: 0.5 }], [20.25, 'drop', { x: -0.5 }], [21.6, 'ring', { note: 0, x: -0.5 }],
   ];
   let lastShown = 0;
 
@@ -132,10 +133,11 @@ if (created) {
     if (e.target.closest?.('input, textarea, select') || document.documentElement.classList.contains('lab-open')) return;
     if (e.key === 'ArrowLeft') gsap.to(keys, { yaw: keys.yaw - 6 * deg, duration: 0.3, ease: 'power2.out' });
     if (e.key === 'ArrowRight') gsap.to(keys, { yaw: keys.yaw + 6 * deg, duration: 0.3, ease: 'power2.out' });
+    const k0 = keys.k;
     if (e.key === 'ArrowUp') keys.k = Math.min(0.6, keys.k + 0.1);
     if (e.key === 'ArrowDown') keys.k = Math.max(-0.6, keys.k - 0.1);
     if (e.key === 'r' || e.key === 'R') (sceneT = 0), (keys.yaw = 0), (keys.k = 0);
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') sound.play('gloop', { wet: Math.min(1, U.k.value) });
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && keys.k !== k0) sound.play('gloop', { wet: Math.min(1, U.k.value) });
   });
 
   // --- scene clock: slows to 0.35× while the Theory drawer is open ------------------
