@@ -98,7 +98,7 @@ if (created) {
 
   const post = createPost(renderer, scene, camera, eyeCam);
   const dpr = renderer.getPixelRatio();
-  post.uCell.value = 3 * dpr;
+  post.uCell.value = 2 * dpr; // owner's pick: finer dots, more detail
   post.uMargin.value = 8 * dpr;
 
   // --- state -------------------------------------------------------------------
