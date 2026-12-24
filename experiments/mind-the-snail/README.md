@@ -30,6 +30,12 @@ Each eye aims from its own position (vergence). With two things of interest, the
 - Drops fall at 9 u/s², bounce with restitution 0.35, then split into 3 beads that slide with friction.
 - The camera follows the pointer on a spring (ζ 1, ω₀ 4), giving paper parallax.
 
+## Feed Gus and make it rain (owner-picked refinements)
+- **Strawberry / Lettuce:** click a button, then click the leaf, and the food falls there and settles. With the keyboard, the button drops it near Gus. His left eye spots it first (split attention), then he "races" over at 0.3 u/s and nibbles it in 5 bites (0.5 s apart): head dips, stalks bob, paper crumbs fly. At most 3 foods at once.
+- **Rain:** a paper cloud drifts in and it rains for 6 s (6 drops/s). Gus hides in his shell for the whole shower, peeks out one eye first, then creeps out to drink from the puddles (up to 14 beads).
+- **Sound:** off by default; the toggle enables a water plink, a papery crunch and rain patter. It never plays under `?freeze`, and it doesn't re-trigger when the clock replays after a seek.
+- Hooks: `__lab.feed('strawberry' | 'lettuce', x)`, `__lab.rain()`.
+
 ## Moods and states
 - **Idle time:** after 8 s he looks around; at 20 s he's drowsy (stalks droop, blinks slow down); at 32 s he's asleep in his shell, with sleep bubbles. Any input wakes him with a grumpy double flinch.
 - **Cursor distance:** near, a curious stretch and creep; very close, wary; hovering over him, one eye retracts.

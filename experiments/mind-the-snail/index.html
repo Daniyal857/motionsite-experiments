@@ -9,6 +9,12 @@
   <body>
     <main class="lab-stage" id="stage"></main>
     <p class="plate-no" aria-hidden="true">Pl. 7</p>
+    <div class="toys" role="group" aria-label="Things to give Gus">
+      <button id="feed-strawberry" type="button" data-food="strawberry" aria-pressed="false">Strawberry</button>
+      <button id="feed-lettuce" type="button" data-food="lettuce" aria-pressed="false">Lettuce</button>
+      <button id="rain" type="button">Rain</button>
+      <button id="sound" type="button" aria-pressed="false">Sound: off</button>
+    </div>
     <div class="kbd-actions">
       <button id="poke" type="button">Poke Gus</button>
       <button id="drop" type="button">Drop a dew drop</button>
@@ -17,7 +23,7 @@
     <section class="caption" id="caption">
       <h2>Mind the snail.</h2>
       <p>Gus is curious about your cursor and frightened of everything else. Poke him, or offer him a drink.</p>
-      <p class="hint" id="hint">(click the leaf for a dew drop)</p>
+      <p class="hint" id="hint">(click the leaf for a dew drop, or feed him)</p>
     </section>
 
     <template id="theory">

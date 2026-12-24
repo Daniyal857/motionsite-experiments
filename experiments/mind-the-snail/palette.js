@@ -9,6 +9,9 @@ export const TONES = {
   farLeafA: ['#93AD7D', '#93AD7D', '#A8BF8E'],
   farLeafB: ['#A8BF8E', '#A8BF8E', '#B8CC9F'],
   drop: ['#8FC7D0', '#BFE3E8', '#FFFFFF'],
+  strawberry: ['#B8323A', '#D9444B', '#F07A7A'],
+  lettuce: ['#6E9A3F', '#94C25E', '#C4E59A'],
+  cloud: ['#E9E0D0', '#FFF8EC', '#FFFFFF'],
 };
 export const COLORS = {
   vein: '#4F7A43',
@@ -57,10 +60,12 @@ export const MOTION = {
   creep: { speed: 0.1, near: 0.15, toDrop: 0.2, range: 1.5 },
   parallax: { zeta: 1, omega: 4, x: 0.25, y: 0.12 },
   mood: { lookAround: 8, drowsy: 20, asleep: 32 },
+  feed: { race: 0.3, bites: 5, biteEvery: 0.5, max: 3 },
+  rain: { duration: 6, rate: 6, maxBeads: 14 },
 };
 
 export const CAPTION = {
   title: 'Mind the snail.',
   line: 'Gus is curious about your cursor and frightened of everything else. Poke him, or offer him a drink.',
-  hint: '(click the leaf for a dew drop)',
+  hint: '(click the leaf for a dew drop, or feed him)',
 };

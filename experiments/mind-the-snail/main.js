@@ -1,5 +1,5 @@
 import {
-  Scene, PerspectiveCamera, Vector2, Vector3, Quaternion, Matrix4, Plane, Raycaster, Mesh, SphereGeometry, CircleGeometry, Color,
+  Scene, PerspectiveCamera, Vector2, Vector3, Quaternion, Matrix4, Plane, Raycaster, Mesh, SphereGeometry, CircleGeometry, Color, Group, ConeGeometry, BoxGeometry,
 } from 'three/webgpu';
 import gsap from 'gsap';
 import { flags, lab, makeRandom, setReady } from '../../src/lab/hooks.js';
@@ -11,6 +11,7 @@ import { buildWorld, paper, deg } from './world.js';
 import { createCutout } from './cutout.js';
 import { MOTION, TONES, COLORS, ID } from './palette.js';
 import posterUrl from './thumb.webp';
+import { createSound } from './sound.js';
 import './style.css';
 
 mountChrome({ title: 'Mind the snail' });
@@ -23,6 +24,7 @@ const reduced = flags.reducedMotion;
 if ('ontouchstart' in window) hint.textContent = '(tap the leaf for a dew drop)';
 if (flags.freeze) hint.style.transition = 'none'; // CSS fades run on real time; keep frozen frames exact
 
+const sound = createSound(() => !flags.freeze);
 const created = await boot(stage, (el) => showNoGL(el, { poster: posterUrl }));
 if (created) {
   const { renderer, backend } = created;
@@ -63,12 +65,57 @@ if (created) {
 
   // --- pools for dynamic paper pieces -----------------------------------------------
   const dropMat = paper(TONES.drop, ID.drop);
-  const drops = Array.from({ length: 16 }, () => { // up to 8 falling + 6 beads
+  const drops = Array.from({ length: 28 }, () => { // rain: falling drops + up to 14 beads
     const m = new Mesh(new SphereGeometry(1, 20, 14), dropMat);
     m.visible = false;
     leaf.add(m);
     return m;
   });
+  // Food: a paper strawberry (cone + leaf cap) and a lettuce leaf (a wavy flattened disc).
+  const makeFood = (kind) => {
+    const g = new Group();
+    if (kind === 'strawberry') {
+      const berry = new Mesh(new ConeGeometry(0.15, 0.26, 18), paper(TONES.strawberry, ID.drop));
+      berry.rotation.z = Math.PI;
+      berry.position.y = 0.13;
+      const cap = new Mesh(new SphereGeometry(0.09, 12, 6), paper(TONES.lettuce, ID.drop + 0.02));
+      cap.scale.set(1, 0.3, 1);
+      cap.position.y = 0.27;
+      g.add(berry, cap);
+    } else {
+      const leafy = new Mesh(new SphereGeometry(1, 20, 10), paper(TONES.lettuce, ID.drop));
+      leafy.scale.set(0.26, 0.05, 0.2);
+      leafy.position.y = 0.05;
+      const curl = new Mesh(new SphereGeometry(1, 16, 8), paper(TONES.lettuce, ID.drop + 0.02));
+      curl.scale.set(0.16, 0.05, 0.13);
+      curl.position.set(0.05, 0.1, 0);
+      curl.rotation.z = 0.4;
+      g.add(leafy, curl);
+    }
+    g.visible = false;
+    leaf.add(g);
+    return g;
+  };
+  const foodMeshes = { strawberry: [0, 1, 2].map(() => makeFood('strawberry')), lettuce: [0, 1, 2].map(() => makeFood('lettuce')) };
+  const crumbMat = paper(TONES.lettuce, ID.drop);
+  const crumbMeshes = Array.from({ length: 30 }, () => {
+    const m = new Mesh(new BoxGeometry(0.03, 0.02, 0.03), crumbMat);
+    m.visible = false;
+    leaf.add(m);
+    return m;
+  });
+  // The rain cloud: a paper cutout of overlapping flattened blobs.
+  const cloud = new Group();
+  const cloudMat = paper(TONES.cloud, ID.bubble);
+  [[0, 0, 0.55], [-0.5, -0.08, 0.4], [0.5, -0.06, 0.42], [-0.2, 0.18, 0.38], [0.25, 0.16, 0.36]].forEach(([x, y, r]) => {
+    const b = new Mesh(new SphereGeometry(r, 18, 10), cloudMat);
+    b.scale.z = 0.35;
+    b.position.set(x, y, 0);
+    cloud.add(b);
+  });
+  cloud.visible = false;
+  leaf.add(cloud);
+
   const bubbleMat = paper('#FFFFFF', ID.bubble);
   const bubbleMeshes = Array.from({ length: 6 }, () => {
     const m = new Mesh(new SphereGeometry(1, 16, 10), bubbleMat);
@@ -120,6 +167,10 @@ if (created) {
       poke: null, // { t0, count, hide }
       pokes: [],
       drops: [], // { x, z, y, vy, vx, r, contacts, bead, born, drinking }
+      foods: [], // { id, kind, x, z, y, vy, born, landed, bites, nextBite, eatenAt }
+      crumbs: [], // { x, y, z, vx, vy, vz, born }
+      rain: null, // { t0, until, nextDrop }
+      foodCount: 0,
       trail: [],
       lastTrailX: START_X,
       bubbles: [],
@@ -204,6 +255,10 @@ if (created) {
       const d = st.drops.find((dd) => dd.id === key);
       if (d) return leaf.localToWorld(out.set(d.x, d.y, d.z));
     }
+    if (key.startsWith('food')) {
+      const f = st.foods.find((ff) => ff.id === key);
+      if (f) return leaf.localToWorld(out.set(f.x, f.y + 0.1, f.z));
+    }
     if (key === 'bubble' && st.bubbles.length) {
       const b = st.bubbles[st.bubbles.length - 1];
       return leaf.localToWorld(out.set(b.x, b.y, b.z));
@@ -249,6 +304,8 @@ if (created) {
     return { ext: head, len: [lenL, lenR], peek: pe > 0.3 && pe < 1.0, pitch };
   }
 
+  const bead = (id, x, z, t) => ({ id, x, z, y: 0.07, vx: 0, vy: 0, r: 0.07, bead: true, born: t, contacts: 2, drinking: null });
+
   // --- one fixed sub-step ----------------------------------------------------------------
   const DT = 1 / 240;
   function sub(t) {
@@ -273,7 +330,9 @@ if (created) {
     // Focus: newest thing of interest. Drops win, then the exit edge, then look-around, then cursor.
     const falling = st.drops.find((d) => !d.bead || t - d.born < 1.2);
     const nearestBead = st.drops.filter((d) => d.bead && !d.drinking).sort((a, b) => Math.abs(a.x - st.x) - Math.abs(b.x - st.x))[0];
+    const food = st.foods.find((f) => !f.eatenAt);
     if (falling) setFocus(falling.id);
+    else if (food && t - food.born < 6) setFocus(food.id);
     else if (st.pointer.has && !st.pointer.inside && t - st.pointer.leftAt < 1.0) setFocus('exit');
     else if (st.lookAround && t - st.lookAround.t0 < 3.3) setFocus('look');
     else if (st.bubbles.length && md === 'asleep') setFocus('bubble');
@@ -321,7 +380,9 @@ if (created) {
     if (!reduced && md === 'awake' && !st.poke && I.ext > 0.99) {
       let tx = null;
       let speed = M.creep.speed;
-      if (nearestBead) (tx = nearestBead.x + 0.9), (speed = M.creep.toDrop); // head sits ~0.9 left of root... aim head at bead
+      // The mouth (head tip) sits 1.6 left of Gus's root, so park the root 1.65 right of the target.
+      if (food && food.landed) (tx = food.x + 1.65), (speed = M.feed.race); // "racing", at snail speed
+      else if (nearestBead) (tx = nearestBead.x + 1.6), (speed = M.creep.toDrop);
       else if (st.pointer.has && st.pointer.inside && st.zone !== 'close') {
         ray.setFromCamera(st.pointer.ndc, camera);
         if (ray.ray.intersectPlane(leafPlane, tmp2)) (tx = tmp2.x + 1.2), (speed = st.zone === 'near' ? M.creep.near : M.creep.speed);
@@ -393,6 +454,7 @@ if (created) {
       }
       len *= 1 - M.blink.depth * (k === 0 ? blinkL : blinkR);
       len *= ps.len[k];
+      if (st.biteAt && t - st.biteAt < 0.25) len *= 0.92; // stalks bob with each bite
       len *= Math.max(0.05, ext);
       ss.len.target = len;
       ss.len.step(DT);
@@ -452,11 +514,12 @@ if (created) {
           dr.y = dr.r;
           dr.contacts++;
           dr.squashAt = t;
+          sound.plink(t);
           st.dip.velocity -= 0.5;
-          if (dr.contacts >= 2) {
+          if (dr.contacts >= (dr.rain ? 1 : 2)) {
             // Split into 3 beads.
             st.drops.splice(i, 1);
-            [-0.4, 0, 0.4].forEach((vx, j) =>
+            (dr.rain ? [0] : [-0.4, 0, 0.4]).forEach((vx, j) =>
               st.drops.push({ id: `${dr.id}.${j}`, x: dr.x, z: dr.z + (j - 1) * 0.08, y: 0.07, vx, vy: 0, r: 0.07, bead: true, born: dr.born, contacts: 2, drinking: null }),
             );
             continue;
@@ -478,7 +541,54 @@ if (created) {
       }
     }
     const beads = st.drops.filter((d) => d.bead);
-    if (beads.length > M.drop.maxBeads) st.drops.splice(st.drops.indexOf(beads[0]), 1);
+    if (beads.length > (st.rain ? M.rain.maxBeads : M.drop.maxBeads)) st.drops.splice(st.drops.indexOf(beads[0]), 1);
+
+    // Rain shower: Gus hides for the whole shower, then peeks out and drinks from the puddles.
+    if (st.rain) {
+      const R = st.rain;
+      if (t < R.until && t >= R.nextDrop) {
+        R.nextDrop = t + 1 / M.rain.rate;
+        if (reduced) {
+          if (st.drops.length < 9) st.drops.push(bead(`rain${Math.round(t * 100)}`, st.x - 1.2 - st.rnd() * 3, (st.rnd() - 0.5) * 1.2, t));
+        } else {
+          st.drops.push({ id: `rain${Math.round(t * 1000)}`, x: R.cx - 0.9 + st.rnd() * 1.8, z: (st.rnd() - 0.5) * 1.2, y: 1.75, vy: -1.2, vx: 0, r: 0.08, bead: false, born: t, contacts: 0, drinking: null, rain: true });
+        }
+      }
+      if (t > R.until + 1.2) st.rain = null;
+    }
+
+    // Food: falls, settles, and gets nibbled in 5 bites once Gus's head reaches it.
+    for (let i = st.foods.length - 1; i >= 0; i--) {
+      const f = st.foods[i];
+      if (!f.landed) {
+        f.vy -= M.drop.gravity * DT;
+        f.y += f.vy * DT;
+        if (f.y <= 0) {
+          f.y = 0;
+          if (Math.abs(f.vy) < 0.6) (f.landed = true), (f.vy = 0);
+          else (f.vy = -f.vy * 0.25), (st.dip.velocity -= 0.4);
+        }
+      } else if (!f.eatenAt) {
+        const near = Math.abs(f.x - headTip.x) < 0.3 && ext > 0.9 && !st.poke;
+        if (near && t >= f.nextBite) {
+          f.bites++;
+          f.nextBite = t + M.feed.biteEvery;
+          st.biteAt = t;
+          sound.crunch(t);
+          if (!reduced) for (let k = 0; k < 3; k++) st.crumbs.push({ x: f.x + 0.05, y: 0.12, z: f.z, vx: (st.rnd() - 0.5) * 0.8, vy: 0.6 + st.rnd() * 0.5, vz: (st.rnd() - 0.5) * 0.6, born: t });
+          if (f.bites >= M.feed.bites) (f.eatenAt = t), (st.wiggleAt = t + 0.1);
+        }
+      } else if (t - f.eatenAt > 0.3) st.foods.splice(i, 1);
+    }
+    for (let i = st.crumbs.length - 1; i >= 0; i--) {
+      const c = st.crumbs[i];
+      c.vy -= M.drop.gravity * DT;
+      c.x += c.vx * DT;
+      c.y = Math.max(0.01, c.y + c.vy * DT);
+      c.z += c.vz * DT;
+      if (c.y <= 0.011) (c.vx *= 0.9), (c.vz *= 0.9);
+      if (t - c.born > 2.5) st.crumbs.splice(i, 1);
+    }
 
     // Sleep bubbles.
     if (md === 'asleep' && !reduced && t >= st.nextBubble) {
@@ -515,7 +625,8 @@ if (created) {
     // The head base rides on the foot's front (one chain, never detached): x = 0.15 − 1.4·fx.
     gus.head.position.set(0.15 - 1.4 * fx, 0.36 + (0.2 - 0.36) * ext, 0);
     gus.head.scale.setScalar(0.25 + 0.75 * ext);
-    gus.head.rotation.set(0, st.head.yaw.value * ext, -st.head.pitch.value * ext - (ps.pitch ?? 0));
+    const bite = st.biteAt && t - st.biteAt < 0.25 ? Math.sin(((t - st.biteAt) / 0.25) * Math.PI) : 0;
+    gus.head.rotation.set(0, st.head.yaw.value * ext, -st.head.pitch.value * ext - (ps.pitch ?? 0) - bite * 12 * deg);
     // Shell: intro drop + squash, breathing, rock, intro wobble, happy wiggle, close-zone lean.
     const breathe = reduced ? 0 : Math.sin((2 * Math.PI * t) / 3.2);
     const wob = I.wob > 0 && I.wob < 1 ? 5 * deg * Math.sin(I.wob * Math.PI * 4) * (1 - I.wob) : 0;
@@ -582,6 +693,33 @@ if (created) {
       m.position.set(d.x, d.y, d.z);
       m.scale.set(d.r * squash[0] * shrink * fade, d.r * squash[1] * shrink * fade, d.r * squash[0] * shrink * fade);
     });
+    // Food, crumbs, cloud.
+    for (const kind of ['strawberry', 'lettuce']) {
+      const list = st.foods.filter((f) => f.kind === kind);
+      foodMeshes[kind].forEach((m, i) => {
+        const f = list[i];
+        m.visible = !!f;
+        if (!f) return;
+        const left = 1 - f.bites / M.feed.bites;
+        const pop = f.eatenAt ? Math.max(0, 1 - (simT - f.eatenAt) / 0.3) : 1;
+        const fade = reduced ? clamp01((simT - f.born) / 0.25) : 1;
+        m.position.set(f.x, f.y, f.z);
+        m.scale.setScalar(1.4 * (0.35 + 0.65 * left) * pop * fade);
+      });
+    }
+    crumbMeshes.forEach((m, i) => {
+      const c = st.crumbs[i];
+      m.visible = !!c;
+      if (c) m.position.set(c.x, c.y, c.z), m.rotation.set(c.vx * 3, c.vz * 3, 0);
+    });
+    if (st.rain) {
+      const e = simT - st.rain.t0;
+      const out = simT - st.rain.until;
+      cloud.visible = true;
+      const y = reduced ? 1.95 : 3.2 - 1.25 * clamp01(e / 0.6) + 1.4 * clamp01(out / 1.0); // settles at 1.95, under the top bar
+      cloud.position.set(st.rain.cx, y, 0.2);
+    } else cloud.visible = false;
+
     bubbleMeshes.forEach((m, i) => {
       const b = st.bubbles[i];
       m.visible = !!b;
@@ -684,8 +822,50 @@ if (created) {
     if (ray.intersectObject(gus.root, true).length) return poke();
     if (ray.ray.intersectPlane(leafPlane, tmp)) {
       leaf.worldToLocal(tmp);
+      if (armed) {
+        feedAt(armed, tmp.x);
+        armed = null;
+        document.querySelectorAll('.toys button[data-food]').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+        canvas.style.cursor = 'default';
+        return;
+      }
       dropAt(Math.max(-5.5, Math.min(5.5, tmp.x)), Math.max(-0.9, Math.min(0.9, tmp.z)));
     }
+  });
+  const feedAt = (kind, x) => {
+    touchInput();
+    if (st.foods.filter((f) => !f.eatenAt).length >= M.feed.max) return say('Gus is full for now.');
+    const id = `food${++st.foodCount}`;
+    const px = reduced ? st.x - 1.65 : Math.max(-5.5, Math.min(5.5, x));
+    st.foods.push({ id, kind, x: px, z: 0.15, y: reduced ? 0 : 1.6, vy: 0, born: simT, landed: reduced, bites: 0, nextBite: 0, eatenAt: 0 });
+    say(kind === 'strawberry' ? 'A strawberry drops onto the leaf.' : 'A lettuce leaf drops onto the leaf.');
+  };
+  const rain = () => {
+    touchInput();
+    if (st.rain) return;
+    st.rain = { t0: simT, until: simT + M.rain.duration, nextDrop: simT + 0.6, cx: st.x - 1.4 };
+    // Gus hides for the whole shower (reuses the poke hide), then peeks out.
+    st.poke = { t0: simT, hide: M.rain.duration + 0.4 };
+    say('It starts to rain. Gus hides in his shell.');
+    sound.rain(M.rain.duration);
+  };
+  let armed = null;
+  for (const kind of ['strawberry', 'lettuce']) {
+    const b = document.getElementById(`feed-${kind}`);
+    b.addEventListener('click', (e) => {
+      // Keyboard (detail 0): place it right away; pointer: arm, then click the leaf to drop it there.
+      if (e.detail === 0) return feedAt(kind, st.x - 2.2);
+      armed = armed === kind ? null : kind;
+      document.querySelectorAll('.toys button[data-food]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.food === armed)));
+      canvas.style.cursor = armed ? 'copy' : 'default';
+    });
+  }
+  document.getElementById('rain').addEventListener('click', rain);
+  const soundBtn = document.getElementById('sound');
+  soundBtn.addEventListener('click', () => {
+    sound.enabled = !sound.enabled;
+    soundBtn.setAttribute('aria-pressed', String(sound.enabled));
+    soundBtn.textContent = sound.enabled ? 'Sound: on' : 'Sound: off';
   });
   pokeBtn.addEventListener('click', poke);
   dropBtn.addEventListener('click', () => dropAt(st.x - 1.6, 0.3));
@@ -704,6 +884,8 @@ if (created) {
 
   lab.poke = poke;
   lab.drop = (x = 0, z = 0.3) => dropAt(x, z);
+  lab.feed = (kind = 'strawberry', x = 0) => feedAt(kind, x);
+  lab.rain = () => rain();
   await startLoop(renderer, frame);
   setReady(backend);
 } else {

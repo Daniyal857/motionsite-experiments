@@ -30,3 +30,17 @@ html[data-lab-ready='fallback'] .lab-nogl.has-poster { background-color: #EADFC8
   .caption h2 { font-size: 18px; line-height: 22px; }
   .caption p { font-size: 13px; line-height: 18px; }
 }
+/* Toys: paper tags bottom-right (strawberry, lettuce, rain, sound). */
+.toys { position: fixed; z-index: 6; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 50vw; }
+.toys button {
+  font: inherit; font-size: 14px; color: #1E1B18; background: #FFF8EC; border: 1px solid #C9BBA8;
+  border-radius: 6px; padding: 6px 12px; cursor: pointer; box-shadow: 2px 3px 0 rgb(43 42 36 / 0.18);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.toys button:hover { transform: translateY(-1px); box-shadow: 3px 4px 0 rgb(43 42 36 / 0.22); }
+.toys button[aria-pressed='true'] { background: #F2C14E; border-color: #D9A23A; }
+.toys button#sound { color: #5A5246; }
+.lab-pause { bottom: 64px; }
+@media (max-width: 640px) { .toys { left: 16px; right: 16px; max-width: none; justify-content: center; } .caption { bottom: 72px; } }
+html[data-lab-ready='fallback'] .toys { display: none; }
+@media (prefers-reduced-motion: reduce) { .toys button { transition: none; } }
