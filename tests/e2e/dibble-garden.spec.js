@@ -130,3 +130,30 @@ test('nothing invisible covers the planet', async ({ page, lab }) => {
   await lab.open(URL, F);
   for (const y of [84, 100, 124, 160]) for (const x of [60, 130, 195, 260, 330]) expect(await page.evaluate(([a, b]) => document.elementFromPoint(a, b).tagName, [x, y]), `${x},${y}`).toBe('CANVAS');
 });
+
+test('left alone he goes to bed: 45 s by day, 20 s at night; a tap wakes him', async ({ page, lab }) => {
+  await lab.open(URL, F);
+  await frame(page, 60 * 70);
+  expect(await page.evaluate(() => __lab.mode())).toBe('sleep');
+  await page.evaluate(() => __lab.tapPlant(__lab.garden()[0].id));
+  await frame(page, 30);
+  expect(await page.evaluate(() => __lab.mode())).not.toBe('sleep');
+  await lab.open(URL, F);
+  await page.evaluate(() => __lab.sky(3));
+  await frame(page, 60 * 35);
+  expect(await page.evaluate(() => __lab.mode())).toBe('sleep');
+});
+
+test('plucking the plant he is walking to calls him off', async ({ page, lab }) => {
+  await lab.open(URL, F);
+  await sprout(page, 10, -30);
+  const { id } = (await garden(page)).at(-1);
+  await page.evaluate((i) => __lab.tapPlant(i), id);
+  await frame(page, 20);
+  expect(await page.evaluate(() => __lab.mode())).toBe('walk');
+  await page.evaluate((i) => __lab.holdPlant(i), id);
+  let poured = false;
+  for (let i = 0; i < 40; i++) (await frame(page, 12), (poured ||= (await page.evaluate(() => __lab.mode())) === 'water'));
+  expect(await page.evaluate(() => __lab.moons())).toBe(1);
+  expect(poured).toBe(false);
+});
