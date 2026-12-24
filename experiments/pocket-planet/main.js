@@ -5,6 +5,8 @@ import { flags, lab, makeRandom, setReady } from '../../src/lab/hooks.js';
 import { boot } from '../../src/lab/renderer.js';
 import { startLoop } from '../../src/lab/clock.js';
 import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
+import { createSound } from '../../src/lab/sound.js';
+import { voices, guards } from './sound.js';
 import { Spring } from '../../src/lab/spring.js';
 import { buildWorld, buildSprout, placeOnPlanet, tangentQuat, R, LIGHT, deg } from './world.js';
 import { PALETTE } from './clay.js';
@@ -87,6 +89,11 @@ if (created) {
     return { root };
   });
 
+  const sound = createSound({ voices, guards, accent: '#E9B44C' });
+  const MODE_SOUND = { burrow: 'dig', emerge: 'pop', poke: 'dibs', pat: 'pats' };
+  // Screen side of a planet-local direction → stereo position.
+  const panOf = (u) => u.clone().applyQuaternion(st.q).x;
+
   // --- simulation state ------------------------------------------------------------------
   function initState() {
     return {
@@ -167,12 +174,14 @@ if (created) {
     if (live >= 7) return false;
     st.sprouts.push({ id: ++st.sproutId, u: u.clone(), born: t, grow: new Spring({ zeta: 0.4, omega: 10, value: instant ? 1 : 0 }), bendF: new Spring({ zeta: 0.5, omega: 12 }), bendR: new Spring({ zeta: 0.5, omega: 12 }) });
     st.sprouts.at(-1).grow.target = 1;
+    if (!instant) sound.play('grow', { t, x: panOf(u) });
     return true;
   }
 
   function setMode(mode) {
     st.dib.mode = mode;
     st.dib.modeT0 = st.t;
+    if (MODE_SOUND[mode]) sound.play(MODE_SOUND[mode], { t: st.t, x: panOf(st.dib.u) });
   }
 
   // Walk along the great circle toward `u`; when within `stop` rad, run `then`.
@@ -264,8 +273,16 @@ if (created) {
         moveAlong(dib, away, (band === 'tumble' ? 0.5 * vL.length() : run) * DT);
         dib.fwd.copy(away);
       }
-      if (!airborne && band === 'delight' && t - dib.lastHop > 0.45) (dib.vh = 0.6), (dib.lastHop = t);
-      if (!airborne && band === 'tumble') (dib.vh = 0.25 * wl), (dib.tumbleStart = t);
+      if (!airborne && band === 'delight' && t - dib.lastHop > 0.45) {
+        dib.vh = 0.6;
+        dib.lastHop = t;
+        sound.play('boing', { t, x: panOf(dib.u) });
+      }
+      if (!airborne && band === 'tumble') {
+        dib.vh = 0.25 * wl;
+        dib.tumbleStart = t;
+        sound.play('whoop', { t, x: panOf(dib.u) });
+      }
       if (dib.mode === 'walk' || dib.mode === 'sit' || dib.mode === 'sleep') setMode('idle');
     } else if (dib.mode === 'walk' && dib.target) {
       const a = angle(dib.u, dib.target);
@@ -320,7 +337,10 @@ if (created) {
       dib.vh -= G * DT;
       dib.h += dib.vh * DT;
       if (dib.h <= 0) {
-        if (dib.vh < -0.2) dib.squash.velocity -= 4 * Math.min(1, -dib.vh);
+        if (dib.vh < -0.2) {
+          dib.squash.velocity -= 4 * Math.min(1, -dib.vh);
+          sound.play('thup', { t, x: panOf(dib.u), gain: Math.min(1, -dib.vh) });
+        }
         dib.h = 0;
         dib.vh = 0;
       }
@@ -383,7 +403,9 @@ if (created) {
         acc.addScaledVector(rh, 2.5 * (rT - r) - 1.2 * vr);
       }
       m.vel.addScaledVector(acc, DT);
+      const x0 = m.pos.x;
       m.pos.addScaledVector(m.vel, DT);
+      if (x0 * m.pos.x < 0 && m.pos.z > 0) sound.play('glint', { t, note: i }); // passing the front
       if (m.escape && r > 6) st.moons.splice(i, 1);
     }
 
@@ -391,6 +413,14 @@ if (created) {
     if (!st.dial.dragging) {
       st.dial.spring.target = st.dial.target;
       st.dial.spring.step(DT);
+    }
+
+    const stop = Math.round(st.dial.spring.value);
+    if (stop !== (st.dialStop ?? stop)) sound.play('click', { t, x: 0.6 });
+    st.dialStop = stop;
+    if (dib.mode === 'sleep' && t >= (st.nextSnore ?? 0)) {
+      st.nextSnore = t + 2.4;
+      sound.play('snore', { t, x: panOf(dib.u) });
     }
 
     // Pose snapshot at 12 fps ("on twos"): taken here, inside the fixed step, so the stepped
@@ -442,6 +472,7 @@ if (created) {
     if (i < 0) return;
     const s = st.sprouts[i];
     st.sprouts.splice(i, 1);
+    sound.play('pluck', { t: st.t, x: panOf(s.u) });
     // Launch from the sprout tip with 1.08 × circular speed along the flick (or a tangent).
     const n = s.u.clone().applyQuaternion(st.q);
     const pos = n.clone().multiplyScalar(R + 0.14);
@@ -580,6 +611,8 @@ if (created) {
       camera.lookAt(LOOK);
     }
 
+    const w = st.omega.length();
+    if (w > 0.3) sound.loop('whoosh', { gain: Math.min(0.4, (w - 0.3) * 0.09), f: 110 + w * 45 });
     renderer.render(scene, camera);
   }
 
@@ -662,7 +695,7 @@ if (created) {
     const sproutHit = sproutPool.findIndex((m) => m.root.visible && ray.intersectObject(m.root, true).length);
     if (sproutHit >= 0 && st.sprouts[sproutHit]) {
       st.press = { id: st.sprouts[sproutHit].id, t0: simT, dir: null };
-      down = { kind: 'press', x: e.clientX, y: e.clientY };
+      down = { kind: 'press', x: e.clientX, y: e.clientY, stretch: sound.play('stretch', { t: simT, x: pointerNdc.x }) };
       return;
     }
     const hit = ray.intersectObject(W.ground, false)[0];
@@ -723,7 +756,12 @@ if (created) {
       st.dial.target = Math.round(st.dial.spring.value);
       syncInput();
     } else if (down.kind === 'press') {
-      if (st.press) (st.press = null), (pressRing.visible = false); // released early: no pluck
+      if (st.press) {
+        // released early: no pluck
+        st.press = null;
+        pressRing.visible = false;
+        down.stretch?.stop();
+      }
     } else if (down.kind === 'planet') {
       if (down.moved) {
         // Angular velocity from the last 80 ms of the drag.

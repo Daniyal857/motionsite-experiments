@@ -124,3 +124,33 @@ html[data-lab-ready='error'] .lab-pause { display: none; }
 
 /* Seasonal layer: see flags.holiday in hooks.js. */
 html:not(.lab-holiday) .holiday-only { display: none !important; }
+
+/* Sound button (src/lab/sound.js): 44 px target, 36 px pill inside. */
+.lab-sound {
+  flex: none; min-width: 44px; height: 44px; padding: 0; margin: 0 -4px; display: grid; place-items: center;
+  font: inherit; font-size: var(--fs-small); color: #9AA3AE; background: none; border: 0; cursor: pointer;
+}
+.lab-sound-pill { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid #6B7480; border-radius: var(--r-full); }
+.lab-sound:hover .lab-sound-pill { border-color: #9AA3AE; }
+.lab-sound:active .lab-sound-pill { transform: translateY(1px); }
+.lab-sound .on, .lab-sound-meter { display: none; }
+.lab-sound[aria-pressed='true'] { color: #0B0D10; }
+.lab-sound[aria-pressed='true'] .lab-sound-pill { background: var(--sound-accent); border-color: var(--sound-accent); }
+.lab-sound[aria-pressed='true'] .on { display: inline; }
+.lab-sound[aria-pressed='true'] .off { display: none; }
+.lab-sound[aria-pressed='true'] .lab-sound-meter { display: flex; align-items: center; gap: 2px; height: 12px; }
+.lab-sound-meter i { width: 2px; height: 12px; background: currentColor; transform: scaleY(0.33); }
+.lab-sound.playing i { animation: lab-meter 300ms ease-in-out infinite alternate; }
+.lab-sound.playing i:nth-child(2) { animation-delay: -150ms; }
+.lab-sound.playing i:nth-child(3) { animation-delay: -220ms; }
+@keyframes lab-meter { to { transform: scaleY(1); } }
+.lab-reduced .lab-sound.playing i { animation: none; transform: none; }
+.lab-title { line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (max-width: 640px) {
+  .lab-bar { gap: 8px; padding: 0 12px; }
+  .lab-back { flex: none; width: 44px; height: 44px; display: grid; place-items: center; font-size: 1.25rem; }
+  .lab-back-text, .lab-sound-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lab-sound-pill { width: 36px; padding: 0; justify-content: center; position: relative; }
+  .lab-sound[aria-pressed='true'] .lab-sound-meter { position: absolute; bottom: -7px; height: 6px; color: var(--sound-accent); }
+  .lab-sound-meter i { height: 6px; }
+}

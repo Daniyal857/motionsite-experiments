@@ -1,77 +1,49 @@
-// Tiny optional sound kit (off by default; never plays under ?freeze).
-// Sounds are output only: the simulation never depends on them. Events carry their
-// sim time so a seek/replay doesn't re-trigger a burst of old sounds.
-export function createSound(allowed) {
-  let ctx = null;
-  const S = {
-    enabled: false,
-    lastT: -1,
-    ensure() {
-      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === 'suspended') ctx.resume();
-      return ctx;
-    },
-    ok(t) {
-      if (!S.enabled || !allowed()) return false;
-      if (t !== undefined) {
-        if (t < S.lastT) return false; // replaying after a seek
-        S.lastT = t;
-      }
-      return true;
-    },
-    // A soft water "plink": a short sine with a quick downward pitch drop.
-    plink(t) {
-      if (!S.ok(t)) return;
-      const c = S.ensure();
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.frequency.setValueAtTime(1300 + Math.random() * 500, c.currentTime);
-      o.frequency.exponentialRampToValueAtTime(420, c.currentTime + 0.09);
-      g.gain.setValueAtTime(0.05, c.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.12);
-      o.connect(g).connect(c.destination);
-      o.start();
-      o.stop(c.currentTime + 0.13);
-    },
-    // A papery crunch: a short burst of band-passed noise.
-    crunch(t) {
-      if (!S.ok(t)) return;
-      const c = S.ensure();
-      const src = c.createBufferSource();
-      const buf = c.createBuffer(1, c.sampleRate * 0.08, c.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-      src.buffer = buf;
-      const f = c.createBiquadFilter();
-      f.type = 'bandpass';
-      f.frequency.value = 2400;
-      const g = c.createGain();
-      g.gain.value = 0.12;
-      src.connect(f).connect(g).connect(c.destination);
-      src.start();
-    },
-    // Rain patter: low-passed noise that swells and fades over the shower.
-    rain(seconds) {
-      if (!S.ok()) return;
-      const c = S.ensure();
-      const len = Math.ceil(c.sampleRate * (seconds + 1.5));
-      const buf = c.createBuffer(1, len, c.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      const src = c.createBufferSource();
-      src.buffer = buf;
-      const f = c.createBiquadFilter();
-      f.type = 'lowpass';
-      f.frequency.value = 1800;
-      const g = c.createGain();
-      const now = c.currentTime;
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(0.06, now + 0.8);
-      g.gain.setValueAtTime(0.06, now + seconds);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + seconds + 1.2);
-      src.connect(f).connect(g).connect(c.destination);
-      src.start();
-    },
-  };
-  return S;
-}
+// Gus: paper foley. Things you could do on a desk with paper, water and a fingertip.
+export const voices = {
+  hello(k) {
+    voices.rustle(k);
+    k.tone({ at: 0.24, f: 1500, to: 420, dur: 0.12, gain: 0.6 });
+  },
+  snap(k) {
+    k.noise({ f: 3000, q: 1.2, dur: 0.06, gain: 1, attack: 0.001 });
+    k.noise({ at: 0.012, f: 2000, q: 1, dur: 0.05, gain: 0.5, attack: 0.001 });
+  },
+  thup(k) {
+    k.tone({ f: 180, to: 110, dur: 0.14, gain: 1 });
+    k.noise({ f: 400, q: 0.8, dur: 0.05, gain: 0.25 });
+  },
+  rustle(k) {
+    for (let i = 0; i < 4; i++) k.noise({ at: i * 0.055, f: 1000 + i * 260, q: 1.4, dur: 0.08, gain: 0.22 + i * 0.03, attack: 0.03 });
+  },
+  plink(k) {
+    k.tone({ f: 1300 + Math.random() * 500, to: 420, dur: 0.12, gain: 0.6 });
+  },
+  drip(k) {
+    k.tone({ f: 1200 + Math.random() * 1000, to: 600, dur: 0.07, gain: 0.25 });
+  },
+  split(k) {
+    [1600, 2000, 2400].forEach((f, i) => k.tone({ at: i * 0.04, f, to: f * 0.7, dur: 0.07, gain: 0.35 }));
+  },
+  sip(k) {
+    k.noise({ f: 800, to: 1400, q: 3, dur: 0.3, gain: 0.4, attack: 0.2 });
+  },
+  crunch(k, { kind }) {
+    const f = kind === 'lettuce' ? 2400 : 1200;
+    for (const at of [0, 0.03]) k.noise({ at, f: at ? f * 1.15 : f, q: 1.1, dur: 0.04, gain: at ? 0.4 : 0.55, attack: 0.002 });
+  },
+  shuffle(k) {
+    k.noise({ f: 700, to: 500, q: 1, dur: 0.08, gain: 0.2, attack: 0.03 });
+  },
+  rain(k, { seconds = 6 }) {
+    // Two overlapping swells of soft patter; single drops add the drips.
+    k.noise({ f: 1800, q: 0.5, dur: seconds * 0.75, gain: 0.32, filter: 'lowpass', attack: 0.9 });
+    k.noise({ at: seconds * 0.4, f: 1500, q: 0.5, dur: seconds * 0.6 + 1.2, gain: 0.32, filter: 'lowpass', attack: 1.2 });
+  },
+  breath(k) {
+    k.noise({ f: 420, to: 260, q: 1.2, dur: 1.2, gain: 0.1, attack: 0.55 });
+  },
+  pip(k) {
+    k.tone({ f: 3000, to: 3400, dur: 0.035, gain: 0.15 });
+  },
+};
+export const guards = { drip: 0.22, plink: 0.08 };

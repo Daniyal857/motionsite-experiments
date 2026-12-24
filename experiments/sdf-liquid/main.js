@@ -5,6 +5,8 @@ import { boot } from '../../src/lab/renderer.js';
 import { startLoop } from '../../src/lab/clock.js';
 import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
 import { Spring } from '../../src/lab/spring.js';
+import { createSound } from '../../src/lab/sound.js';
+import { voices, guards } from './sound.js';
 import { createUniforms, createSdfColor } from './sdf.js';
 import posterUrl from './thumb.webp';
 import './style.css';
@@ -83,6 +85,13 @@ if (created) {
     .to(S, { k: 0.1, duration: 3, ease: 'power2.out' }, 19)
     .to({}, { duration: 2 }, 22); // hold to 24 s
   const LOOP = 24;
+  const sound = createSound({ voices, guards, accent: '#7CF2C8' });
+  // Storyboard moments that make a sound: [seconds, voice, options].
+  const CUES = [
+    [5.6, 'gloop', { wet: 0.2, x: -0.4 }], [6.2, 'gloop', { wet: 0.4, x: 0.4 }], [9.5, 'gloop', { wet: 0.9 }],
+    [15.7, 'drop', { x: 0.5 }], [16.4, 'drop', { x: -0.5 }], [21.2, 'ring', { note: 0, x: -0.5 }],
+  ];
+  let lastShown = 0;
 
   // Intro: opacity 0 → 1 and k 0 → 0.10 over 900 ms, 150 ms after ready.
   const intro = { fade: 0, k: 0 };
@@ -96,6 +105,7 @@ if (created) {
   const keys = { yaw: 0, k: 0 };
   let kOverride = null;
   let pressTimer = 0;
+  let squeezing = null;
 
   addEventListener('pointermove', (e) => {
     px.target = (e.clientX / innerWidth) * 2 - 1;
@@ -104,11 +114,18 @@ if (created) {
   renderer.domElement.addEventListener('pointerdown', () => {
     clearTimeout(pressTimer);
     pressTimer = setTimeout(() => {
-      if (!reduced) gsap.to(squeeze, { v: 1, duration: 0.6, ease: 'power2.out', overwrite: true });
+      if (reduced) return;
+      gsap.to(squeeze, { v: 1, duration: 0.6, ease: 'power2.out', overwrite: true });
+      squeezing = { s: sound.play('squeeze', { x: px.target }) };
     }, 120);
   });
   addEventListener('pointerup', () => {
     clearTimeout(pressTimer);
+    if (squeezing) {
+      squeezing.s?.stop();
+      squeezing = null;
+      sound.play('boing', { x: px.target });
+    }
     gsap.to(squeeze, { v: 0, duration: reduced ? 0.2 : 0.9, ease: reduced ? 'power1.out' : 'elastic.out(1, 0.5)', overwrite: true });
   });
   addEventListener('keydown', (e) => {
@@ -118,6 +135,7 @@ if (created) {
     if (e.key === 'ArrowUp') keys.k = Math.min(0.6, keys.k + 0.1);
     if (e.key === 'ArrowDown') keys.k = Math.max(-0.6, keys.k - 0.1);
     if (e.key === 'r' || e.key === 'R') (sceneT = 0), (keys.yaw = 0), (keys.k = 0);
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') sound.play('gloop', { wet: Math.min(1, U.k.value) });
   });
 
   // --- scene clock: slows to 0.35× while the Theory drawer is open ------------------
@@ -141,6 +159,8 @@ if (created) {
 
     const shown = reduced ? 13.5 : sceneT % LOOP;
     tl.time(shown);
+    if (!reduced && shown > lastShown && shown - lastShown < 0.5) for (const [at, name, o] of CUES) if (at > lastShown && at <= shown) sound.play(name, o);
+    lastShown = shown;
     introTl.time(reduced ? introTl.duration() : Math.min(time, introTl.duration()));
 
     for (let n = 0, sub = Math.max(1, Math.ceil(dt / (1 / 120))); n < sub; n++) {
@@ -204,9 +224,13 @@ if (created) {
   };
 
   // --- Theory drawer controls --------------------------------------------------------
+  let lastNotch = null;
   const $ = (id) => document.getElementById(id);
   $('ctl-k')?.addEventListener('input', (e) => {
     kOverride = Number(e.target.value);
+    const notch = Math.round(kOverride * 10);
+    if (notch !== lastNotch) sound.play('tick', { v: notch / 15 });
+    lastNotch = notch;
     $('ctl-k-v').textContent = kOverride.toFixed(2);
   });
   $('ctl-k-auto')?.addEventListener('click', () => {
