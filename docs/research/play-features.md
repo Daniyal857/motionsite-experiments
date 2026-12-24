@@ -220,6 +220,72 @@ createLabSound({ allowed }) → kit
 - **Holiday:** a `kit.season` flag lets a game swap 1–2 patches (e.g. Tikk's hello chirp → three bell-like notes on the pentatonic, never a known carol). It falls back to normal after Jan 2.
 - **Budget:** ~2.5 kB gz for the kit plus ~1 kB of patches per game. That fits all four pages (snail 282.7 + ~3.5 = 286 kB).
 
+### 0.5 Sounds for this round's picked features
+
+The Lead picked: Gus shell stickers and puddle drums · Dibble's sky garden · Tikk's draw-a-ticket · liquid jelly drum and shape stamps.
+
+All patches below use the §0.4 kit (`define(name, patch, { cooldown, maxVoices, duck })`), the game's pentatonic scale, and the shared rules: jitter from the audio RNG, the replay guard on `t`, and output only.
+
+**Gus: puddle drums.**
+- **Scale:** C major pentatonic (C D E G A) over two octaves, C5–A6. The puddle index maps to the note by size: bigger means lower.
+- **Patch "puddle":** the existing plink plus a short **body**, a sine at the note frequency.
+  - Attack 3 ms, then exponential decay over 0.35 s.
+  - An extra +2 semitone "chirp" at the start (pitch glides down to the note over 40 ms), which sounds like water.
+  - Gain 0.08 · (0.8 + 0.4 · tapStrength).
+- **Ripple sync:** a quiet second tap of the same note at −12 dB, 120 ms later (the ripple reflection). This is skipped when taps are faster than 4/s.
+- **Rhythm dance:** when Gus's 4-tap shell-wiggle triggers, a soft paper flick on the wiggle's downbeat. **No extra melody**: the kid's taps are the music.
+- **Limits:** a per-puddle cooldown of 60 ms, at most 10 notes/s overall, and duck −1.5 dB per repeat within 400 ms.
+
+**Gus: shell stickers.**
+- **Patch "stamp" (sticker lands):** a felt "thup", a 140 Hz sine with a 40 ms pitch drop to 90 Hz, plus a 15 ms band-passed noise tick at 2.5 kHz (the paper edge). Total 120 ms, gain 0.1. The pitch varies by sticker kind (dot, star, stripe, leaf: 0, +2, +4 or +7 semitones), so each kind is recognisable.
+- **Patch "peel" (long-press removal):** a rising noise sweep (band-pass 800 → 3 kHz over 220 ms) with slight 30 Hz amplitude flutter, like tape lifting.
+- **Admire reaction:** a tiny two-note "ooh" (pentatonic E → G sines, 90 ms each, −6 dB), only when the shell gains its 4th and 8th sticker. A milestone, not every time.
+- **Holiday:** the holly sticker uses a bell-like tone (a sine plus an inharmonic partial at 2.76×, 0.4 s decay), falling back to "stamp" after Jan 2.
+
+**Dibble: sky garden (3 species).**
+- **Scale:** F major pentatonic. The species owns a note set: **daisy-cups** high (C6, D6), **puff-balls** mid (F5, A5), **frost-bells** low (C5, D5). The plant id picks within its set, through a hash that is display-only.
+- **Patch "grow" (stage up):** a rising soft whistle, a sine glide from −5 semitones to the species note over 250 ms with a 60 ms attack. One per stage change, cooldown 150 ms.
+- **Patch "water":** 4–6 droplet plinks over 400 ms, a gentle trickle (the existing plink, pitched to the species note ±1 step).
+- **Patch "hum" (night bed):**
+  - Each mature plant is a sustained sine at its note, plus a 3 % detuned twin (slow beating), through a gentle low-pass (1.2 kHz).
+  - It **fades in over 1.5 s** when the dial reaches night (positions 3–4) and fades out over 2 s at dawn.
+  - Each hum is **−32 dB**, and the summed hums are limited to −24 dB, so 12 plants never get loud.
+  - Each plant's level breathes slowly (0.1–0.2 Hz LFO, phase from its id), so the chord shimmers instead of droning.
+  - Panning follows the plant's screen x.
+  - This bed is **off under reduced motion**, as all beds are.
+- **Patch "day-open":** at dawn, each mature plant plays one soft pluck of its note, staggered by 80 ms in planting order, as a gentle "good morning" arpeggio. It is not a tune: the order depends on what the kid planted.
+
+**Tikk: draw-a-ticket.**
+- **Patch "pencil" (while drawing):**
+  - Pre-made noise is band-passed at ~3.5 kHz and **gated by pointer speed**: gain = clamp(speed / 1.5 px/ms, 0, 1) · 0.05, smoothed with `setTargetAtTime` at 20 ms.
+  - Silent when the pointer is still, so a held finger makes no hiss. Keyboard stamping plays a short "tap" (a 30 ms noise tick) per stamp instead.
+- **Patch "print-doodle":**
+  - The existing 8 motor pulses (Direction A).
+  - Each pulse's pitch follows that **ticket row's ink density**: dense rows are 140 Hz, empty rows 95 Hz. The kid *hears* their drawing being printed, darker parts buzzing more.
+  - The pulse gain is −3 dB below the normal print, because a drawing takes all 8 feeds.
+- **Patch "comment":** the comment line prints with a short mechanical chirp, two pentatonic notes picked from the comment's seeded index (display-only).
+- **Limits:** the pencil is a single continuous voice, never stacked; print pulses are scheduled sample-accurately against the feed timeline (`ctx.currentTime` plus offsets).
+
+**Liquid: jelly drum.**
+- **Scale:** D minor pentatonic (D F G A C), for a mellow, "glassy" feel.
+- **Patch "jelly":**
+  - A sine thump at the note for the blob radius (`note = scale[clamp(round(k·(1/r)))]`), with a fast pitch drop from +7 semitones over 30 ms (the "boing").
+  - Plus a **wobble tremolo**: a gain LFO at 6–9 Hz whose depth decays with the visual ripple, so the sound wobbles exactly as long as the jelly does.
+  - Decay 0.5 s, gain 0.1.
+- **Stacking:** up to 4 ripples per blob in the visuals means up to 4 voices per blob, an 8-voice global cap, and a per-blob cooldown of 70 ms.
+- **Reduced motion:** the same note without tremolo, matching the single squash.
+
+**Liquid: shape stamps.**
+- **Patch "morph":**
+  - A 1.2 s glassy rising sweep. Two detuned sines glide from the base note to its fifth, through a resonant band-pass whose centre sweeps 400 → 2 kHz along the morph progress.
+  - It ends with a crisp "set" tick (a 10 ms high sine blip) when the shape locks.
+  - Each shape has its own interval: star +7, heart +4, cube +5, ring +12 semitones.
+- **Patch "melt":** on relaxing back to a blob, the reverse: a soft falling sweep over 0.8 s with a little "bloop" at the end.
+- **Limits:** one morph voice at a time. A new stamp mid-morph cross-fades over 50 ms instead of stacking.
+- **Reduced motion:** the morph is a cut, so play only the "set" tick and a short (200 ms) version of the sweep.
+
+**Every picked feature stays understandable with sound off**: ripples, the sticker squash, glow and stages, the print reveal, the wobble and the morph are all visual. Sound only adds texture.
+
 ---
 
 ## 1. Mind the snail (Gus)
