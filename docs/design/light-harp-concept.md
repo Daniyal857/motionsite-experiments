@@ -248,8 +248,8 @@ Uses the lab's shared Sound button and core (off by default, first-press "hello"
 - **Scale:** **D major pentatonic** (D E F♯ A B). It's warm and open, and no combination clashes.
 - **Note order:** low → high **from left to right**, like a harp seen from the player's side.
   - Desktop, 21 strings: **A2 B2 D3 E3 F♯3 A3 B3 D4 E4 F♯4 A4 (centre) B4 D5 E5 F♯5 A5 B5 D6 E6 F♯6 A6**. The top stays at A6 (≈ 1760 Hz), so a sweep is never shrill. The ×3 low-tone overtone in the lab core keeps A2/B2 audible on phone speakers.
-  - Phones, 13 strings: **D3 to A5**, i.e. D3 E3 F♯3 A3 B3 D4 E4 (centre) F♯4 A4 B4 D5 E5 F♯5. A5 is dropped to keep the count at 13.
-  - Landscape, 17 strings: **A2 to F♯5**.
+  - Phones, 13 strings: **D3 to F♯5**: D3 E3 F♯3 A3 B3 D4 E4 (centre) F♯4 A4 B4 D5 E5 F♯5.
+  - Landscape, 17 strings: **A2 to B5**: A2 B2 D3 E3 F♯3 A3 B3 D4 E4 (centre) F♯4 A4 B4 D5 E5 F♯5 A5 B5.
 - **Voice:** a **plucked string**: a Karplus-Strong-style noise burst through a tuned delay, or 2 sines (fundamental plus an octave at 15 %) with a 4 ms attack and a 1.6 s exponential decay, plus a soft low-pass that falls from 6 kHz to 2 kHz over the decay.
   - Plus a shared **short reverb** (a generated impulse 1.2 s long, wet **16 %**) so the glissando blooms.
   - Pluck strength → gain (0.4–1.0) and filter brightness.
