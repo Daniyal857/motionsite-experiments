@@ -12,10 +12,10 @@ import poster from './thumb.webp';
 import './style.css';
 
 const COLOURS = {
-  cobalt: { bg: '#05060A', deep: '#0A1A8C', body: '#2B4DFF', pale: '#8FABFF', leak: '#FF5A2A' },
-  ember: { bg: '#080605', deep: '#7A1F05', body: '#FF6A1A', pale: '#FFB98A', leak: '#1F6F9E' },
-  violet: { bg: '#07050B', deep: '#3A0A86', body: '#8A35FF', pale: '#CFA0FF', leak: '#FF7A3D' },
-  jade: { bg: '#040807', deep: '#04483F', body: '#0FA982', pale: '#8FE8C8', leak: '#5B4BFF' },
+  cobalt: { bg: '#05060A', deep: '#060F5C', body: '#2446FF', pale: '#86A4FF', leak: '#FF5A2A', hot: '#EEF3FF' },
+  ember: { bg: '#080605', deep: '#7A1F05', body: '#FF6A1A', pale: '#FFB98A', leak: '#1F6F9E', hot: '#FFF3E8' },
+  violet: { bg: '#07050B', deep: '#3A0A86', body: '#8A35FF', pale: '#CFA0FF', leak: '#FF7A3D', hot: '#F6EBFF' },
+  jade: { bg: '#040807', deep: '#04483F', body: '#0FA982', pale: '#8FE8C8', leak: '#5B4BFF', hot: '#ECFFF7' },
 };
 const query = new URLSearchParams(location.search);
 const choice = { colour: COLOURS[query.get('colour')] ? query.get('colour') : 'cobalt', angle: ANGLES[query.get('angle')] ? query.get('angle') : 'lean' };
@@ -41,7 +41,17 @@ else {
   const sound = createSound({ voices, guards, accent: '#8FABFF', maxVoices: 12 });
 
   let strings = [];
+  let simT = 0;
   let chosen = -1; // the string picked with the keyboard
+  // The camera drifts very slowly, eases in at the start, and leans a little toward the hand.
+  const cam = { zoom: 1.16, look: 0 };
+  let view = null;
+  const aim = () => {
+    const t = reduced ? 0 : simT;
+    const turn = reduced ? 0 : 0.022 * Math.sin(t * 0.13) + cam.look * 0.03;
+    const zoom = reduced ? 1 : 1 + (cam.zoom - 1) * Math.exp(-t * 1.5) + 0.018 * Math.sin(t * 0.17);
+    view = layoutStrings(strings, U.aspect.value, ANGLES[choice.angle], { turn, zoom });
+  };
   const layout = () => {
     const h = innerHeight;
     const aspect = innerWidth / h;
@@ -52,10 +62,10 @@ else {
       chosen = Math.min(chosen, n - 1);
       harp.setAttribute('aria-label', `Light harp, ${n} strings. Left and right arrows choose a string, Space plucks it, Shift with an arrow strums.`);
     }
-    const F = layoutStrings(strings, aspect, ANGLES[choice.angle]);
     U.aspect.value = aspect;
     U.count.value = n;
-    U.from.value.set(F.vp[0], F.vp[1], F.first, F.step);
+    aim();
+    U.bar.value = Math.max(0.001, document.querySelector('.lab-bar').offsetHeight / h);
     U.px.value = 1 / (h * renderer.getPixelRatio());
     U.grain.value = Math.max(1, renderer.getPixelRatio());
     // offset* ignores the entrance transform, so the quiet zone never moves.
@@ -65,7 +75,6 @@ else {
   };
 
   // --- Time ---
-  let simT = 0;
   let rnd;
   let auto = []; // plucks still to come: { t, i, p, d }
   let nextHum = 0;
@@ -77,8 +86,8 @@ else {
   const G = { reveal: 0 };
   const intro = gsap.timeline({ paused: true });
   intro
-    .fromTo(G, { reveal: 0 }, { reveal: 1, duration: 0.95, ease: 'power2.out' }, 0.05)
-    .fromTo(words.children, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power3.out', stagger: 0.24 }, 0.7);
+    .fromTo(G, { reveal: 0 }, { reveal: 1, duration: 1.7, ease: 'power2.inOut' }, 0.05)
+    .fromTo(words.children, { autoAlpha: 0, y: 14, filter: 'blur(10px)' }, { autoAlpha: 1, y: 0, filter: 'blur(0px)', duration: 0.9, ease: 'power3.out', stagger: 0.2 }, 0.95);
 
   // The idle demo: a point of light strums across, for people who haven't found out yet.
   const GHOST = { first: matchMedia('(pointer: coarse)').matches ? 4.5 : 6.5, every: 20, times: 3, span: 2.8 };
@@ -98,12 +107,13 @@ else {
     simT = 0;
     rnd = makeRandom(4);
     strings = makeStrings(strings.length);
-    layoutStrings(strings, U.aspect.value, ANGLES[choice.angle]);
+    cam.look = 0;
+    aim();
     auto = [];
     recent = [];
     ghost = null;
     nextHum = 3.2;
-    if (!reduced) strumAll(0.5, 0.6 / strings.length, 0.034);
+    if (!reduced) strumAll(1.05, 0.7 / strings.length, 0.03);
   };
 
   // --- Playing ---
@@ -139,6 +149,8 @@ else {
     intro.time(reduced ? intro.duration() : Math.min(time, intro.duration()));
     while (simT + DT <= time + 1e-9) {
       simT += DT;
+      cam.look += ((hand ? (hand.x / U.aspect.value) * 2 - 1 : 0) - cam.look) * (1 - Math.exp(-1.6 * DT));
+      aim();
       while (auto.length && auto[0].t <= simT) {
         const e = auto.shift();
         ring(strings[e.i], e.p, e.d);
@@ -166,13 +178,16 @@ else {
     const open = reduced ? 1 : G.reveal;
     const now = reduced ? 6 : simT;
     U.time.value = now;
+    U.from.value.set(view.vp[0], view.vp[1], view.first, view.step);
+    const a = U.aspect.value;
+    U.key.value.set(a * (0.66 + 0.07 * Math.sin(now * 0.16)), 0.72 + 0.07 * Math.sin(now * 0.21 + 1), 1.12 + 0.08 * Math.sin(now * 0.33), Math.min(1, open * 1.6));
     const still = reduced ? 0 : 1; // reduced motion: strings light up but don't move
     strings.forEach((s, i) => {
       const x = s.k + 0.5; // blade position, 0 in the middle
       const lift = Math.min(1, Math.max(0, open * 1.9 - 0.9 * Math.min(1, Math.abs(x) / 5))); // opens from the middle out
       U.line.array[i].set(s.from[0], s.from[1], s.dir[0], s.dir[1]);
       U.body.array[i].set(s.len, (s.sway + s.lean) * still, s.shine, Math.hypot(...s.env) * still);
-      const amount = 1.14 * Math.exp(-((x / 1.95) ** 2)) + 0.05 + 0.1 * Math.sin(now * 0.31 + i * 1.7) * Math.exp(-((x / 4) ** 2)) + s.near * 0.12 + (i === chosen ? 0.35 : 0);
+      const amount = 1.14 * Math.exp(-((x / 1.95) ** 2)) + 0.05 + 0.08 * Math.sin(now * 0.31 + i * 1.7) * Math.exp(-((x / 4) ** 2)) + s.near * 0.12 + (i === chosen ? 0.35 : 0);
       U.fill.array[i].set(0.15 * Math.sin(now * 0.21 + i * 0.9) - x * 0.07 - (1 - lift) * 0.7, (0.4 * Math.exp(-((x / 3.4) ** 2)) + 0.17) * (0.4 + 0.6 * lift), amount * lift, i * 2.1);
       U.beat.array[i].set(s.pulse, s.age * 0.95, Math.exp(-s.age * 2.8) * s.spark * still, s.near);
     });

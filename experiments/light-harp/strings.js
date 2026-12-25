@@ -24,23 +24,25 @@ export const countFor = (aspect, A) => {
   return Math.min(MAX, 2 * Math.ceil((reach / widthFor(aspect, A)) * 1.3 + 0.5) + 1);
 };
 
-/** Strings cross the page in a slight fan, from a point far below it. */
-export function layoutStrings(strings, aspect, A) {
+/** Strings cross the page in a slight fan, from a point far below it. turn and zoom: the camera. */
+export function layoutStrings(strings, aspect, A, { turn = 0, zoom = 1 } = {}) {
   const n = strings.length;
   const step = widthFor(aspect, A) / A.far;
   const half = (aspect / 2) * Math.sin(A.tilt) + 0.5 * Math.cos(A.tilt) + 0.22; // past the page at both ends
-  const vp = [aspect / 2 - Math.sin(A.tilt) * A.far, 0.5 - Math.cos(A.tilt) * A.far];
+  const tilt = A.tilt + turn;
+  const far = A.far * zoom;
+  const vp = [aspect / 2 - Math.sin(tilt) * far, 0.5 - Math.cos(tilt) * far];
   strings.forEach((s, i) => {
     const k = i - (n - 1) / 2;
-    const th = A.tilt + k * step;
+    const th = tilt + k * step;
     s.k = k;
     s.u = k / ((n - 1) / 2);
     s.dir = [Math.sin(th), Math.cos(th)];
-    s.from = [vp[0] + s.dir[0] * (A.far - half), vp[1] + s.dir[1] * (A.far - half)];
-    s.len = 2 * half;
+    s.from = [vp[0] + s.dir[0] * (far - half * zoom), vp[1] + s.dir[1] * (far - half * zoom)];
+    s.len = 2 * half * zoom;
     s.bow = 0;
   });
-  return { vp, first: A.tilt - ((n - 1) / 2) * step, step };
+  return { vp, first: tilt - ((n - 1) / 2) * step, step };
 }
 
 /** Where a point sits relative to a string: p along it, d to the side of where it is now. */
@@ -62,9 +64,9 @@ export function pluck(s, p, d, t) {
   }
   // Flash safety: a string that is still glowing stays lit instead of sparking and jumping again.
   const calm = 1 - s.energy;
-  s.vel += d * 34 * (0.12 + 0.88 * calm * calm);
+  s.vel += d * 34 * (0.06 + 0.94 * calm ** 3);
   s.energy = Math.min(1, s.energy + 0.4 + Math.abs(d) * 12);
-  if (calm > 0.55) {
+  if (calm > 0.7) {
     s.pulse = at;
     s.age = 0;
     s.spark = calm;

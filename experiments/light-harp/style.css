@@ -6,7 +6,7 @@
 /* The words let the hand through to the strings; only the button catches it. */
 .hero { position: fixed; inset: 56px 0 0; z-index: 5; display: grid; place-items: center; text-align: center; pointer-events: none; }
 .words { padding: 8px 24px; max-width: 100vw; margin-top: 3vh; }
-.hero h2 { margin: 0 auto 20px; max-width: 14ch; font-size: clamp(2.5rem, 5.6vw, 4.75rem); line-height: 1.03; font-weight: 600; letter-spacing: -0.03em; color: #fff; text-wrap: balance; }
+.hero h2 { margin: 0 auto 20px; max-width: 14ch; font-size: clamp(2.625rem, 6.1vw, 5.75rem); line-height: 1; font-weight: 600; letter-spacing: -0.038em; color: #fff; text-wrap: balance; }
 .hero p { margin: 0 auto 30px; max-width: 36ch; font-size: clamp(1rem, 1.5vw, 1.25rem); line-height: 1.45; color: #fff; text-wrap: balance; }
 .cta { pointer-events: auto; min-height: 48px; padding: 0 28px; font: 600 1rem/1 var(--font); color: #05060A; background: #F2F4FA; border: 1px solid rgb(255 255 255 / 0.65); box-shadow: 0 10px 30px color-mix(in srgb, var(--harp, #2B4DFF) 35%, transparent); border-radius: 999px; cursor: pointer; touch-action: pan-y; }
 .cta:hover { background: #fff; }
@@ -40,3 +40,8 @@
 .choices fieldset { display: grid; grid-template-columns: 1fr 1fr; }
 .lab-scrim { background: none; } /* keep the true colours in view while choosing */
 @media (max-height: 480px) { .no-harp .hero { display: none; } } /* no room beside the notice */
+
+/* The picture runs behind the bar, uncut; the shader keeps it dark there. */
+.lab-bar { background: none; backdrop-filter: none; }
+.lab-back, .lab-credit { color: #C9CEDA; }
+.no-harp .lab-bar { background: var(--surface); }

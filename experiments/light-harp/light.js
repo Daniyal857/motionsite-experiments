@@ -20,6 +20,8 @@ export function createLight(P) {
     quiet: uniform(new Vector4()), // words: centre and half-size
     ghost: uniform(new Vector3()),
     mark: uniform(new Vector3()),
+    key: uniform(new Vector4()), // the key light: x, y, strength; and how far the shot has faded in
+    bar: uniform(0.06), // height of the top bar, in screen heights
     px: uniform(0.001), // one device pixel, in screen heights
   };
   const C = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, uniform(new Color(v))]));
@@ -77,42 +79,62 @@ export function createLight(P) {
     const run = exp(abs(s01.sub(K.x)).sub(K.y).div(0.09).pow(2).negate()).mul(K.z);
     const fill = F.z.mul(swell).mul(flow.mul(0.42).add(1)).add(en.mul(0.36).mul(swell.mul(0.7).add(0.3))).add(run.mul(0.4)).toVar();
 
-    // The dissolve: soft and speckled, softer still while the string shakes.
-    const soft = clamp(fill, 0, 1).mul(0.2).add(0.01).add(B.w.mul(3));
-    const reach = (extra) => smoothstep(soft, soft.negate(), u.sub(fill.add(extra)).add(n.mul(soft).mul(1.5)));
-    const lit = reach(0).toVar();
-    const leak = reach(soft.mul(0.42).add(0.012)).sub(lit).max(0);
+    // Shallow focus: sharp in the middle of the shot, the outer blades fall out of focus.
+    const off = p.sub(vec2(U.aspect.mul(0.52), 0.5));
+    const across = off.x.mul(L.w).sub(off.y.mul(L.z)); // distance from the middle, square to the blades
+    const blur = smoothstep(0.34, 0.95, abs(across)).toVar();
+    // One key light, high and to one side; everything falls away from it.
+    const kd = length(p.sub(U.key.xy).mul(vec2(0.82, 1)));
+    const key = exp(kd.mul(kd).mul(-2.6)).mul(U.key.z).toVar();
 
-    // Slow shade rolling down the blade, also grainy, gives it a curved, satin body.
+    // The dissolve: soft and speckled, softer still while the string shakes or out of focus.
+    const soft = clamp(fill, 0, 1).mul(0.2).add(0.01).add(B.w.mul(3)).add(blur.mul(0.16));
+    const reach = (extra) => smoothstep(soft, soft.negate(), u.sub(fill.add(extra)).add(n.mul(soft).mul(blur.mul(-0.9).add(1.5))));
+    const seam = smoothstep(0, blur.mul(0.3).add(U.px.mul(1.6).div(wide)), u); // the sharp side of the blade
+    const lit = reach(0).mul(seam).toVar();
+    const leak = reach(soft.mul(0.42).add(0.012)).mul(seam).sub(lit).max(0);
+
+    // Satin: a slow shade rolls down the blade, a sheen sits on its curve, and it is darkest where
+    // the next blade lies over it.
     const roll = sin(s.mul(3.1).add(u.mul(1.9)).sub(U.time.mul(0.42)).add(F.w.mul(2.3)));
-    const shade = smoothstep(-0.95, 0.35, roll.add(n2.mul(0.14)).add(en.mul(0.55)).add(K.w.mul(0.2)));
-    const curve = float(1).sub(u.mul(0.42));
-    const heat = clamp(shade.mul(curve).mul(0.92).add(en.mul(0.06)).add(run.mul(0.42)).mul(box.mul(-0.3).add(1)), 0, 1.25);
-    const ramp = mix(mix(C.deep, C.body, smoothstep(0, 0.62, heat)), C.pale, smoothstep(0.66, 1.25, heat.add(u.mul(0.16)).add(s.mul(0.34)).add(n2.mul(0.03))));
-    const col = ramp.mul(lit).mul(heat.mul(0.75).add(0.25)).mul(en.mul(0.25).add(1)).toVar();
+    const shade = smoothstep(-1.05, 0.3, roll.add(n2.mul(0.14)).add(en.mul(0.55)).add(K.w.mul(0.2))).mul(0.8).add(0.2);
+    const under = smoothstep(0, 0.42, u.oneMinus()).mul(0.72).add(0.28);
+    const quietly = box.mul(-0.45).add(1); // less highlight behind the words
+    const sheen = exp(u.sub(0.2).sub(roll.mul(0.05)).div(0.15).pow(2).negate()).mul(shade);
+    const heat = shade.mul(u.mul(-0.4).add(1)).mul(key.mul(0.8).add(0.3)).add(en.mul(0.1)).add(run.mul(0.35)).mul(quietly);
+    const hot = sheen.mul(key).mul(0.75).add(run.mul(0.35)).mul(box.mul(-0.85).add(1));
+    const ramp = mix(mix(C.deep, C.body, smoothstep(0.04, 0.6, heat)), C.pale, smoothstep(0.62, 1.2, heat.add(hot.mul(0.55)).add(n2.mul(0.03))));
+    const col = ramp.mul(lit).mul(heat.mul(0.85).add(0.13)).mul(under).mul(en.mul(0.25).add(1)).toVar();
+    // The hottest light is added on top, so it can only get brighter, never grey.
+    col.addAssign(mix(C.pale, C.hot, 0.5).mul(smoothstep(0.35, 1.2, hot)).mul(lit).mul(under).mul(0.6));
     // The ember gathers low on the left and is gone by the upper right.
     const low = smoothstep(0.95, 0.1, st.x.mul(0.55).add(st.y.mul(0.6)));
-    col.addAssign(C.leak.mul(leak).mul(low).mul(shade.mul(0.5).add(0.5)).mul(en.mul(0.5).add(1)));
+    col.addAssign(C.leak.mul(leak).mul(low).mul(shade.mul(0.5).add(0.5)).mul(en.mul(0.4).add(0.85)).mul(blur.mul(-0.6).add(1)));
 
-    // The string itself: a fine bright line on the seam, only where there is light.
-    col.mulAssign(smoothstep(0, U.px.mul(1.6), d).mul(0.85).add(0.15)); // smooth the seam
-    const line = exp(d.sub(U.px.mul(1.2)).div(float(0.0011).add(en.mul(0.0012))).pow(2).negate());
-    col.addAssign(mix(C.body, C.pale, 0.6).mul(line).mul(clamp(fill.mul(1.3), 0, 1).mul(0.55).add(en.mul(0.9)).add(run).add(0.03)));
-    // A hairline of shadow where one blade tucks under the next.
-    col.mulAssign(smoothstep(0, 0.05, u.oneMinus()).mul(0.5).add(0.5));
+    // The string itself: a fine bright line on the seam, catching the key light.
+    const line = exp(d.sub(U.px.mul(1.2)).div(float(0.0011).add(en.mul(0.0012))).pow(2).negate()).mul(blur.oneMinus());
+    col.addAssign(mix(C.pale, C.hot, key).mul(line).mul(clamp(fill.mul(1.3), 0, 1).mul(key.mul(0.8).add(0.12)).add(en.mul(0.7)).add(run).add(0.02)));
     // Light spilling into the dark around it.
     col.addAssign(C.body.mul(exp(u.mul(-5)).mul(swell).mul(en.mul(0.1).add(0.018))));
 
-    const mapped = col.div(col.mul(0.12).add(1));
-    const vig = smoothstep(0.72, 0.24, length(st.sub(0.5).mul(vec2(1.2, 1))));
+    // Haze in the air around the light.
+    col.addAssign(C.body.mul(exp(kd.mul(-2.4)).mul(U.key.z).mul(0.035)));
+
+    const mapped = col.div(col.mul(0.12).add(1)).mul(U.key.w);
+    const vig = smoothstep(0.8, 0.26, length(st.sub(0.5).mul(vec2(1.15, 1))));
     const g = length(p.sub(U.ghost.xy));
     const spot = vec3(1).mul(exp(g.div(0.006).pow(2).negate()).add(exp(g.div(0.024).negate()).mul(0.3))).mul(U.ghost.z).mul(0.7);
     const marker = smoothstep(0.0085, 0.0065, length(p.sub(U.mark.xy))).mul(U.mark.z);
     const all = C.bg.add(mapped.mul(vig)).add(spot).toVar();
-    // Behind the words the light may never pass 16 % luminance: white text stays above 4.5:1.
+    // Behind the words the light may never pass 16.5 % luminance: white text stays above 4.5:1.
     const lum = dot(all, vec3(0.2126, 0.7152, 0.0722));
-    all.mulAssign(mix(float(1), float(0.16).div(max(lum, 0.16)), box));
-    return vec4(max(all.add(vec3(1).mul(marker)).add(n.mul(0.007)), 0), 1);
+    // What is taken away is given back as the blade's own colour, so nothing turns grey.
+    const keep = float(0.165).div(max(lum, 0.165));
+    const own = C.body.mul(float(0.165).div(dot(C.body, vec3(0.2126, 0.7152, 0.0722))));
+    all.assign(mix(all, mix(own, all.mul(keep), keep), box));
+    // The top of the shot falls into shadow, which also keeps the bar's text readable.
+    all.mulAssign(smoothstep(U.bar.mul(0.45), U.bar.mul(2.6), st.y.oneMinus()).mul(0.93).add(0.07));
+    return vec4(max(all.add(vec3(1).mul(marker)).add(n.mul(0.008)), 0), 1);
   })();
   return { U, C, colorNode };
 }

@@ -159,7 +159,9 @@ test('a string chosen on a wide page still works after shrinking to a phone', as
   await lab.open(URL, HELD);
   await page.locator('#harp').focus();
   await page.keyboard.press('End');
+  const before = await page.evaluate(() => __lab.strings().length);
   await page.setViewportSize({ width: 390, height: 664 });
+  await expect.poll(() => page.evaluate(() => __lab.strings().length)).toBeLessThan(before);
   await page.keyboard.press('Space');
   expect(await rung(page, 5)).toBe(1);
 });
