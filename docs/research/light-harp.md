@@ -149,14 +149,79 @@ A real string vibrates at 100–1000 Hz, which your eye sees as a **blurred lens
 
 ---
 
-## 3. Sound: plucks for 14 strings
+## 3. Sound: a soft harp/kalimba pluck for up to 14 strings in a fast sweep
 
-_To follow._
+**Our kit** (`src/lab/sound.js`, read):
+- games pass `voices` built from `k.tone()` / `k.noise()`, which ramp from and to silence;
+- master 0.6, about −10 dBFS per unit;
+- **at most 6 short voices**, after which the oldest is stopped;
+- session-scoped on/off, never under `?freeze`.
+
+A 14-string glissando at 25 ms per string means about 10–14 overlapping plucks, so **the kit needs a per-game `maxVoices`** (proposal: `createSound({ …, maxVoices: 10 })`). The stolen voice should get a 15–20 ms fade, not a cut.
+
+### Options
+
+| | **A. Additive oscillators** (kit `k.tone` partials) | **B. Karplus–Strong, real-time** (AudioWorklet) | **C. Karplus–Strong, pre-rendered** (AudioBuffers) |
+|---|---|---|---|
+| How | Per pluck: 3–4 sine partials at n·f₀, **with amplitudes from the same pluck formula `sin(nπx₀/L)/n²`** (the sound matches the visual pluck point), each with its own exponential decay σₙ; a 5 ms band-passed noise "pick" transient; and a gentle low-pass. | A delay line of length `fs/f₀` fed with a noise burst, with an averaging low-pass in the loop (Karplus–Strong), plus Jaffe–Smith extensions: a pick-position comb, a brightness filter and a tuning allpass. | The same algorithm, run **once per string in JS** (≈ 1.2 s × 48 kHz ≈ 58k samples, about 1–3 ms each), stored as an `AudioBuffer`, and played through `AudioBufferSourceNode`. |
+| Quality | Clean, bell/kalimba-like, slightly synthetic. The noise transient helps a lot. | The most "string-like" (natural decay and brightness interplay). | Same as B, but fixed per buffer. Vary it with 2 variants per string (soft/bright) plus a per-voice low-pass and gain for dynamics. |
+| CPU on phones | 14 plucks × ~5 nodes is about 70 short-lived nodes in 350 ms. Fine, but node creation spikes on low-end Android. | One worklet that processes all strings. Steady and cheap per sample, but needs a separate module file, more code (~2–3 kB) and worklet support. | **Near zero at play time.** Render lazily when Sound is turned on (14 × 2 buffers ≈ 30–60 ms of JS, spread over idle callbacks). Memory ≈ 14 × 2 × 58k × 4 B ≈ 6.5 MB. |
+| Latency | Next render quantum (128 frames ≈ 2.7 ms) plus `baseLatency`/`outputLatency` (device; Bluetooth adds much more). | Same quantum, plus message-port hops for pluck events. | Same as A, with the fastest start. |
+| Fit with our kit | Native (`k.tone`, `k.noise`). | New infrastructure. | Needs a small `k.buffer({ buf, gain, rate, lp })` block (~0.3 kB). |
+
+**Recommendation: C (pre-rendered extended Karplus–Strong) for the harp, with A as the fallback** (used before the buffers are ready and under reduced-data hints). It is the most convincing pluck at the lowest runtime cost and latency, and it is tiny in code. Pick position: render with x₀ at about 0.2 (bright) and 0.45 (mellow), and choose the nearest variant to the visual pluck point. Pluck strength (from h) sets the gain and a low-pass cutoff (1.5–6 kHz), which is the "dynamic level" filter of the extended algorithm.
+
+### Tuning and phone speakers
+
+- Phone speakers barely reproduce below ~200–300 Hz. Keep the **fundamentals at about 220–1,400 Hz** (e.g. two octaves of a pentatonic scale from A3), and make sure low strings have strong 2nd and 3rd harmonics (Karplus–Strong does this naturally), so they stay audible.
+- **Pentatonic tuning** makes any sweep or random strum consonant, and generative glissandi aren't tunes.
+- **Sweep loudness:** scale each pluck's gain by `1/√(active voices)` so a 14-string sweep doesn't slam the limiter.
+- **Timing:** schedule each crossing at its **event timestamp**, not the frame time. Map `performance.now()` to audio time once per frame using `ctx.getOutputTimestamp()`, then `start(ctx.currentTime + (eventTime − frameTime) + 0.005)`. A fast sweep within one frame then stays evenly spaced instead of firing in clumps.
+- **Rate limits:** ≤ 8 re-plucks per second per string (matching §2.3); otherwise retrigger with a 10 ms fade on the old voice.
+
+**Links:**
+- [Karplus–Strong string synthesis (Wikipedia)](https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis)
+- [Julius O. Smith, *Extended Karplus–Strong Algorithm* (CCRMA)](https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html)
+- [Ben Lynn, *The Karplus–Strong algorithm* (a short, readable intro)](https://crypto.stanford.edu/~blynn/sound/karplusstrong.html)
+- [Jack Schaedler, *karplus-stress-tester* (AudioWorklet strings and per-node overhead)](https://github.com/jackschaedler/karplus-stress-tester)
+- [MDN, *Using AudioWorklet*](https://developer.mozilla.org/docs/Web/API/Web_Audio_API/Using_AudioWorklet)
+- [MDN, `AudioContext.baseLatency`](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/baseLatency)
+
+---
 
 ## 4. Contrast of text over moving light
 
-_To follow._
+**What WCAG asks:**
+- **1.4.3 Contrast (Minimum), AA:** **4.5:1** for normal text and **3:1 for large text** (≥ 24 px regular, or ≥ 18.66 px bold).
+- For text over images or patterns, failure technique **F83** says to check against the **lightest part of the background behind the text** (for light text, the darkest part).
+- For moving backgrounds, check the **worst frame**: the ratio must hold whatever the bars are doing, including mid-pluck and during a sweep.
+- An AAA target (1.4.6) is 7:1 / 4.5:1.
 
-## 6. Existing works in this space
+**Techniques real sites use:**
+1. **A scrim behind the headline:** a soft dark radial or linear gradient (e.g. `rgba(0,0,0,0.55)` fading to 0 over 120–200 px) under the text block, rendered *above* the light but *below* the text. This is the most common and robust fix.
+2. **Keep light out of the text box:** mask the bars' brightness under the headline's bounding box, e.g. multiply the bar glow by `1 − 0.7·textMask`, where `textMask` is a blurred rectangle of the headline area passed as a uniform. The strings look like they pass "behind" the text plate.
+3. **Clamp luminance in the shader:** cap the bars' maximum relative luminance in the region behind text, so that, for white text (L = 1.0), `(1 + 0.05) / (L_bg + 0.05) ≥ 4.5` holds, i.e. **L_bg ≤ 0.183** behind normal text and **L_bg ≤ 0.30** behind large display text. This fits the flash-safety cap in §5, so both rules point the same way: dim bars, with excitement in width and grain.
+4. **A text shadow or glow halo** (`text-shadow: 0 0 24px rgba(0,0,0,.6)`). It helps, but on its own it is not reliable for WCAG.
+5. **Keep the text in the DOM**, not in the canvas, so it stays real, selectable, translatable and screen-reader text, and so contrast tools can test it.
 
-_To follow._
+**For us:** combine **3 (a shader luminance cap behind the headline box)** with **1 (a subtle scrim)**. Verify with a Playwright check that samples background pixels behind the headline during a scripted sweep and asserts the worst-case ratio is ≥ 4.5:1 (body) or ≥ 3:1 (display).
+
+**Links:**
+- [W3C, *Understanding SC 1.4.3: Contrast (Minimum)*](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+- [W3C, failure F83 (text over background images)](https://www.w3.org/WAI/WCAG22/Techniques/failures/F83)
+- [Webflow accessibility checklist, contrast for text over images and videos](https://webflow.com/accessibility/checklist/task/check-the-contrast-for-text-that-overlaps-images-or-videos)
+
+---
+
+## 6. Existing works in this space (to check we're not too close)
+
+| Work | What it is | How ours differs |
+|---|---|---|
+| **raycast.com hero** (the owner's inspiration) | Glowing light bars behind a headline. | Ours: plucked-string physics (modal envelope plus slowed wobble), film-grain dissolve, a playable instrument with catch and release, and its own palette and layout. Avoid matching their bar count, angle, colours or headline placement. |
+| **Laser harp** ([Wikipedia](https://en.wikipedia.org/wiki/Laser_harp)), made famous by Jean-Michel Jarre, after Bernard Szajner's instrument (since ~1981) | Physical beams of light; breaking a beam triggers a synth note. | Ours: on-screen bars that *bend and vibrate* like strings (a laser harp has no string motion), in a web hero. Avoid the green-beam-fan-in-smoke look. |
+| **Sound Curtain** ([Framer component](https://www.framer.com/community/marketplace/components/sound-curtain/)) | Strings that bend and animate as you swipe the cursor across them, triggering notes. | It is the closest web analogue. We differ in **light-bar rendering with grain**, a modal model with an envelope blur, catch and release, and a pentatonic Karplus–Strong voice. Avoid a "curtain of thin lines" look. |
+| **Vibration Playground, string** ([soundscrapers](https://soundscrapers.github.io/VibrationPlayground/string.html)) | A physics-education string simulator with a strum tool that excites strings as you sweep across them. | An educational simulator, not a hero. Our theory drawer could cite it. |
+| **Jack Schaedler's karplus-stress-tester** ([GitHub](https://github.com/jackschaedler/karplus-stress-tester)) | Plucking and strumming virtual strings in the browser (AudioWorklet Karplus–Strong). | Thin line strings and an audio focus. Ours is a visual hero with light and grain. |
+| **JAM with Chrome** ([web.dev case study](https://web.dev/case-studies/jamwithchrome-interaction)) | A Google Chrome experiment: playable virtual instruments, including strummable guitar strings. | Realistic instrument UIs. Ours is abstract light, not an instrument replica. |
+
+**Closest risk:** Sound Curtain (the interaction) and the raycast hero (the look). Our differentiators: **grain-dissolved light bars**, a **visible envelope and slow wobble**, **catch and release**, and our own palette and composition.
