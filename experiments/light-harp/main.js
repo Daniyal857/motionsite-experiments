@@ -87,7 +87,7 @@ else {
   const intro = gsap.timeline({ paused: true });
   intro
     .fromTo(G, { reveal: 0 }, { reveal: 1, duration: 1.7, ease: 'power2.inOut' }, 0.05)
-    .fromTo(words.children, { autoAlpha: 0, y: 14, filter: 'blur(10px)' }, { autoAlpha: 1, y: 0, filter: 'blur(0px)', duration: 0.9, ease: 'power3.out', stagger: 0.2 }, 0.95);
+    .fromTo(words.children, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power3.out', stagger: 0.2 }, 0.9);
 
   // The idle demo: a point of light strums across, for people who haven't found out yet.
   const GHOST = { first: matchMedia('(pointer: coarse)').matches ? 4.5 : 6.5, every: 20, times: 3, span: 2.8 };
@@ -180,7 +180,7 @@ else {
     U.time.value = now;
     U.from.value.set(view.vp[0], view.vp[1], view.first, view.step);
     const a = U.aspect.value;
-    U.key.value.set(a * (0.66 + 0.07 * Math.sin(now * 0.16)), 0.72 + 0.07 * Math.sin(now * 0.21 + 1), 1.12 + 0.08 * Math.sin(now * 0.33), Math.min(1, open * 1.6));
+    U.key.value.set(a * (0.66 + 0.07 * Math.sin(now * 0.16)), 0.66 + 0.07 * Math.sin(now * 0.21 + 1), 1.12 + 0.08 * Math.sin(now * 0.33), Math.min(1, open * 1.6));
     const still = reduced ? 0 : 1; // reduced motion: strings light up but don't move
     strings.forEach((s, i) => {
       const x = s.k + 0.5; // blade position, 0 in the middle

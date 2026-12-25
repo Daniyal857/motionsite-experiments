@@ -107,8 +107,8 @@ export function createLight(P) {
     const col = ramp.mul(lit).mul(heat.mul(0.85).add(0.13)).mul(under).mul(en.mul(0.25).add(1)).toVar();
     // The hottest light is added on top, so it can only get brighter, never grey.
     col.addAssign(mix(C.pale, C.hot, 0.5).mul(smoothstep(0.35, 1.2, hot)).mul(lit).mul(under).mul(0.6));
-    // The ember gathers low on the left and is gone by the upper right.
-    const low = smoothstep(0.95, 0.1, st.x.mul(0.55).add(st.y.mul(0.6)));
+    // One accent, once: the ember belongs to the lower left corner.
+    const low = smoothstep(0.6, 0.28, length(p).div(length(vec2(U.aspect, 1))));
     col.addAssign(C.leak.mul(leak).mul(low).mul(shade.mul(0.5).add(0.5)).mul(en.mul(0.4).add(0.85)).mul(blur.mul(-0.6).add(1)));
 
     // The string itself: a fine bright line on the seam, catching the key light.
