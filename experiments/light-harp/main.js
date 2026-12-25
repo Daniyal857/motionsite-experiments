@@ -11,7 +11,7 @@ import { makeStrings, layoutStrings, locate, countFor, pluck, stepStrings } from
 import poster from './thumb.webp';
 import './style.css';
 
-const PALETTE = { high: '#060913', low: '#0B1024', ground: '#1A1F3D', core: '#FFF0D6', rest: '#FFC978', body: '#FFB547', deep: '#FF8A2B', cool: '#6FE7FF', warm: '#FF6A92' };
+const PALETTE = { bg: '#05060A', deep: '#0A1A8C', body: '#2B4DFF', pale: '#8FABFF', leak: '#FF5A2A' };
 const DT = 1 / 240;
 const RETRIGGER = 0.07; // seconds before the same string can be plucked again
 const LEAN = 0.0036; // strings lean this far toward a nearby hand (screen heights)
@@ -31,13 +31,13 @@ else {
   const scene = new Scene();
   scene.add(new Mesh(new PlaneGeometry(2, 2), new MeshBasicNodeMaterial({ colorNode })));
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const sound = createSound({ voices, guards, accent: '#FFC46B', maxVoices: 12 });
+  const sound = createSound({ voices, guards, accent: '#8FABFF', maxVoices: 12 });
 
   let strings = [];
   const layout = () => {
     const h = innerHeight;
     const aspect = innerWidth / h;
-    const n = countFor(innerWidth, aspect);
+    const n = countFor(aspect);
     if (n !== strings.length) {
       strings = makeStrings(n);
       auto = [];
@@ -46,9 +46,9 @@ else {
     const F = layoutStrings(strings, aspect);
     U.aspect.value = aspect;
     U.count.value = n;
-    U.calm.value = innerWidth < 640 ? 0.78 : 1;
-    U.vp.value = F.vp;
-    U.spread.value = F.max;
+    U.from.value.set(F.vp[0], F.vp[1], F.first, F.step);
+    U.px.value = 1 / (h * renderer.getPixelRatio());
+    U.grain.value = Math.max(1, renderer.getPixelRatio());
     // offset* ignores the entrance transform, so the quiet zone never moves.
     const w = words.offsetWidth;
     const y = words.parentElement.offsetTop + words.offsetTop;
@@ -81,7 +81,7 @@ else {
     const a = U.aspect.value;
     const reach = Math.min(0.62, a * 0.36);
     const e = g * g * (3 - 2 * g);
-    return { x: a / 2 - reach + 2 * reach * e, y: 0.735 + 0.03 * Math.sin(g * 6.3), t: t * 1000, glow: Math.sin(Math.PI * g) ** 0.6 };
+    return { x: a / 2 - reach + 2 * reach * e, y: 0.8 + 0.03 * Math.sin(g * 6.3), t: t * 1000, glow: Math.sin(Math.PI * g) ** 0.6 };
   };
   let ghost = null;
 
@@ -116,7 +116,7 @@ else {
       if (u.d === 0 || Math.sign(u.d) === Math.sign(v.d) || simT - s.last < RETRIGGER) continue;
       const k = u.d / (u.d - v.d);
       const p = u.p + (v.p - u.p) * k;
-      if (p > 1.02) continue; // above the arch there is no string
+      if (p < 0 || p > 1) continue;
       const speed = Math.abs(v.d - u.d) / dt; // screen heights per second
       hits.push({ k, s, p, d: Math.sign(v.d - u.d) * Math.min(0.05, 0.012 + speed * 0.012) });
     }
@@ -137,7 +137,7 @@ else {
       if (!reduced && simT > nextHum) {
         // The harp hums to itself: a faint bead climbs one string.
         const s = strings[Math.floor(rnd() * strings.length)];
-        if (s.energy < 0.1) Object.assign(s, { pulse: 0, age: 0, energy: 0.14 });
+        if (s.energy < 0.1) Object.assign(s, { pulse: 0, age: 0, spark: 0.22 });
         nextHum = simT + 1.6 + rnd() * 1.6;
       }
       const g = ghostAt(simT);
@@ -154,24 +154,28 @@ else {
       stepStrings(strings, DT);
     }
 
-    U.reveal.value = reduced ? 1 : G.reveal;
+    const open = reduced ? 1 : G.reveal;
+    const now = reduced ? 6 : simT;
+    U.time.value = now;
     U.seed.value = reduced ? 0 : Math.floor(simT * 12) % 64;
     const still = reduced ? 0 : 1; // reduced motion: strings light up but don't move
-    let total = 0;
     strings.forEach((s, i) => {
-      total += s.shine / strings.length;
-      const breath = 1 + (reduced ? 0 : 0.12 * Math.sin(simT * 1.5 - i * 0.25)) + s.near * 0.7 + (i === chosen ? 1 : 0);
+      const x = s.k + 0.5; // blade position, 0 in the middle
+      const lift = Math.min(1, Math.max(0, open * 1.9 - 0.9 * Math.min(1, Math.abs(x) / 5))); // opens from the middle out
       U.line.array[i].set(s.from[0], s.from[1], s.dir[0], s.dir[1]);
-      U.body.array[i].set(s.len, s.bow + (s.sway + s.lean) * still, s.shine, breath);
-      U.wave.array[i].set(s.env[0] * still, s.env[1] * still, s.env[2] * still, 0);
-      U.beat.array[i].set(s.pulse, s.age * 1.5, Math.exp(-s.age * 2.6) * Math.min(1, s.energy * 1.4) * still, 0);
+      U.body.array[i].set(s.len, (s.sway + s.lean) * still, s.shine, Math.hypot(...s.env) * still);
+      const amount = 1.12 * Math.exp(-((x / 2.15) ** 2)) + 0.1 + 0.1 * Math.sin(now * 0.31 + i * 1.7) * Math.exp(-((x / 4) ** 2)) + s.near * 0.12 + (i === chosen ? 0.35 : 0);
+      U.fill.array[i].set(0.15 * Math.sin(now * 0.21 + i * 0.9) - x * 0.07 - (1 - lift) * 0.7, (0.4 * Math.exp(-((x / 3.4) ** 2)) + 0.17) * (0.4 + 0.6 * lift), amount * lift, i * 2.1);
+      U.beat.array[i].set(s.pulse, s.age * 0.95, Math.exp(-s.age * 2.8) * s.spark * still, s.near);
     });
-    U.glow.value = total;
     U.ghost.value.set(ghost?.x ?? 0, ghost?.y ?? 0, ghost?.glow ?? 0);
     const c = strings[chosen];
     if (c) {
-      const up = 0.1 / c.dir[1];
-      U.mark.value.set(c.from[0] + c.dir[0] * up, c.from[1] + c.dir[1] * up, 1);
+      const X = (y) => c.from[0] + (c.dir[0] / c.dir[1]) * (y - c.from[1]);
+      const Y = (px) => c.from[1] + (c.dir[1] / c.dir[0]) * (px - c.from[0]);
+      const a = U.aspect.value;
+      const x = Math.min(a - 0.05, Math.max(0.05, X(0.12)));
+      U.mark.value.set(x, x === X(0.12) ? 0.12 : Y(x), 1);
     } else U.mark.value.z = 0;
     renderer.render(scene, camera);
   }
@@ -203,8 +207,8 @@ else {
     const q = at(e);
     play();
     hands.set(e.pointerId, q);
-    const near = strings.map((s) => ({ s, ...locate(s, q.x, q.y) })).sort((m, n) => Math.abs(m.d) - Math.abs(n.d))[0];
-    if (near.p <= 1.1) ring(near.s, near.p, Math.abs(near.d) < 0.03 ? 0.04 : 0.026);
+    const under = strings.map((s) => ({ s, ...locate(s, q.x, q.y) })).filter((m) => m.d >= 0).pop();
+    if (under) ring(under.s, under.p, 0.04);
   });
   const lift = (e) => {
     if (e.pointerType !== 'mouse') hands.delete(e.pointerId);
@@ -256,7 +260,7 @@ else {
 
   lab.strum = (d = 0.034, gap = 0.032) => ((auto = []), strumAll(simT, gap, d));
   lab.pluck = (i, d = 0.04, p = 0.45) => ring(strings[i], p, d);
-  lab.strings = () => strings.map((s) => ({ energy: s.energy, last: s.last, env: s.env[0], sway: s.sway, x: s.from[0] + s.dir[0] * s.len * 0.8, y: s.from[1] + s.dir[1] * s.len * 0.8, top: s.from[1] + s.dir[1] * s.len }));
+  lab.strings = () => strings.map((s) => ({ last: s.last, energy: s.energy, env: s.env[0], x: s.from[0] + (s.dir[0] / s.dir[1]) * (0.5 - s.from[1]) })); // x where it crosses mid-height
   lab.harp = () => ({ chosen, touched, ghost: !!ghost, queued: auto.length });
   await startLoop(renderer, frame);
   setReady(backend);

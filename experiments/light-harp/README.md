@@ -1,11 +1,13 @@
 # Light Harp (`light-harp`)
 
-A website hero you can play: strings of light behind a headline that bend, flare and ring when you move across them. Concept: `docs/design/light-harp-concept.md` (Designer); notes: `docs/research/light-harp.md` (Researcher). The Raycast hero was the spark; arrangement, palette, edges, motion and words are our own.
+A website hero you can play: wide, grainy blades of light behind a headline. The seams between them are strings that bend, flare and ring when you move across them.
+
+The Raycast hero is the reference for mood (bold light, film grain). Ours differs in colour (cobalt with an ember edge), lean and slight fan, words, code, and in being an instrument. An earlier version with thin gold strings in an arch is on branch `claude/light-harp-arch`; `docs/design/light-harp-concept.md` describes that one.
 
 ## How it works
-- **Strings** (`strings.js`): three standing waves each. A pluck at `p` feeds wave `n` with `sin(nπp)/n²`; each decays on its own. The fast swing is drawn as its envelope (a spindle, bright at the edges); one slow sway stays visible. Fixed 240 Hz steps, so `?t=` and seeking are exact.
-- **Light** (`light.js`): one full-screen fragment pass. All strings share a vanishing point below the page, so the pixel's angle gives the nearest strings: six are computed, however many there are.
-- **Readable words**: the page passes the text's box to the shader. Light dims there and its luminance is capped at 12.5 %, so headline and subline stay above 4.5:1 mid-sweep (tested).
+- **Strings** (`strings.js`): three standing waves each. A pluck at `p` feeds wave `n` with `sin(nπp)/n²`; each decays on its own. The strength of the fast swing blurs the light's edge; one slow sway visibly bends the seam. Fixed 240 Hz steps, so `?t=` and seeking are exact.
+- **Light** (`light.js`): one full-screen fragment pass, one blade per pixel (found by angle, corrected for bending). `fill` says how far across the blade the light reaches; the edge dissolves by a grain threshold, with a second colour just ahead of it.
+- **Readable words**: the page passes the text's box to the shader. Light dims there and its luminance is capped at 16 %, so headline and subline stay above 4.5:1 mid-sweep (tested).
 - **No flashing**: energy only adds up under repeated plucks and fades slowly, so fast scrubbing gives a steady glow, not a flicker.
 - **Sound** (`sound.js`): Karplus–Strong plucked strings with a small baked-in room, computed once per note. D major pentatonic, low to high from left to right. Off until the visitor asks: the Sound button, or "Play it" (unless they've switched sound off).
 

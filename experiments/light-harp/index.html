@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Light Harp · Motionsite Experiments</title>
-    <meta name="description" content="A website hero you can play: strings of light that bend, flare and ring like a harp when you move across them." />
+    <meta name="description" content="A website hero you can play: wide blades of light that bend, flare and ring like harp strings when you move across them." />
   </head>
   <body>
     <main class="lab-stage" id="stage"></main>
@@ -26,22 +26,23 @@
         own speed, the busy ones first, so the string always ends in one calm curve.
       </p>
       <svg class="diagram" viewBox="0 0 400 120" role="img" aria-label="A plucked string's pointed shape is the sum of waves with one, two and three humps.">
-        <path d="M20 90 L140 20 L380 90" fill="none" stroke="#FFC46B" stroke-width="3" />
+        <path d="M20 90 L140 20 L380 90" fill="none" stroke="#8FABFF" stroke-width="3" />
         <path d="M20 90 Q200 -10 380 90" fill="none" stroke="#9AA3AE" stroke-width="2" />
-        <path d="M20 90 Q110 50 200 90 T380 90" fill="none" stroke="#6FE7FF" stroke-width="2" />
-        <path d="M20 90 Q80 72 140 90 T260 90 T380 90" fill="none" stroke="#FF6A92" stroke-width="2" />
+        <path d="M20 90 Q110 50 200 90 T380 90" fill="none" stroke="#2B4DFF" stroke-width="2" />
+        <path d="M20 90 Q80 72 140 90 T260 90 T380 90" fill="none" stroke="#FF5A2A" stroke-width="2" />
       </svg>
-      <h2>2. Why it opens into a glowing shape</h2>
+      <h2>2. Strings between blades of light</h2>
       <p>
-        A real string swings hundreds of times a second. Your eye can't follow that: it sees the whole width of the
-        swing at once, brighter at the edges, where the string slows down to turn round. That is the spindle of light
-        you see here. We draw it directly from the strength of the waves, plus one slow sway you can follow.
+        The seams between the blades are the strings. Pluck one and the seam really bends, taking both blades with it,
+        while a pulse of light runs from your finger to each end. The harder you strum, the further the light spreads
+        across its blade.
       </p>
-      <h2>3. One pass, however many strings</h2>
+      <h2>3. Light that melts into grain</h2>
       <p>
-        There are no 3D objects: one shader colours every pixel. The strings all point at one spot below the page, so
-        the pixel's angle from that spot tells us which strings are close, and only six are ever computed. The two edges
-        of each spindle are tinted cyan and rose, like light split by a prism.
+        One shader colours every pixel. It finds which blade the pixel is in, then asks how far across that blade the
+        light reaches; slow waves keep moving that edge. Around the edge, random grain decides pixel by pixel whether
+        there is light or not, like film running out of exposure. Just ahead of the blue, a thin band of ember leaks
+        through, as if the colours of the light bent by different amounts.
       </p>
       <h2>4. The sound</h2>
       <p>
@@ -56,7 +57,7 @@
       </p>
       <h2>Controls</h2>
       <p>
-        Move across the strings to strum, tap one to pluck it. With the keyboard: Tab to the harp, <code>←</code>
+        Move across the strings to strum, tap a blade to pluck it. With the keyboard: Tab to the harp, <code>←</code>
         <code>→</code> choose a string, <code>Space</code> plucks, <code>Shift</code> + arrow strums. <code>P</code>
         pauses, <code>T</code> opens this panel.
       </p>

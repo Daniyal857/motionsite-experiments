@@ -33,25 +33,32 @@ test('moving across the strings rings each one, even over the words', async ({ p
   const s = await page.evaluate(() => __lab.strings());
   expect(s.length % 2).toBe(1);
   expect(await rung(page, 5)).toBe(0);
-  await sweep(page, 380, 340, 940); // straight through the headline
-  expect(await rung(page, 5)).toBeGreaterThan(8);
+  const inside = s.filter((q) => q.x * 720 > 345 && q.x * 720 < 935).length;
+  await sweep(page, 360, 340, 940); // straight through the headline
+  expect(inside).toBeGreaterThan(2);
+  expect(await rung(page, 5)).toBe(inside);
 });
 
-test('the arch stays clear of the top bar at every size', async ({ page, lab }) => {
-  for (const [width, height] of [[1440, 900], [390, 664], [844, 390], [2200, 900]]) {
+test('strings reach past both sides at every size', async ({ page, lab }) => {
+  for (const [width, height] of [[1440, 900], [390, 664], [844, 390], [2560, 1080]]) {
     await page.setViewportSize({ width, height });
     await lab.open(URL, HELD);
-    const top = await page.evaluate(() => Math.max(...__lab.strings().map((s) => s.top)));
-    expect((1 - top) * height, `${width}×${height}`).toBeGreaterThan(58);
+    const x = await page.evaluate(() => __lab.strings().map((s) => s.x));
+    expect(x[0], `${width}×${height} left`).toBeLessThan(0);
+    expect(x.at(-1), `${width}×${height} right`).toBeGreaterThan(width / height);
   }
 });
 
-test('a tap plucks the nearest string', async ({ page, lab }) => {
+test('a tap plays the blade under the finger', async ({ page, lab }) => {
   await lab.open(URL, HELD);
-  const s = await page.evaluate(() => __lab.strings()[15]);
-  await page.mouse.click(s.x * 720 + 6, (1 - s.y) * 720);
+  const { i, x } = await page.evaluate(() => {
+    const s = __lab.strings();
+    const i = (s.length - 1) / 2 - 2;
+    return { i, x: (s[i].x + s[i + 1].x) / 2 };
+  });
+  await page.mouse.click(x * 720, 360);
   const last = await page.evaluate(() => __lab.strings().map((q) => q.last));
-  expect(last[15]).toBeGreaterThanOrEqual(5);
+  expect(last[i]).toBeGreaterThanOrEqual(5);
   expect(last.filter((t) => t >= 5)).toHaveLength(1);
 });
 
@@ -77,8 +84,8 @@ test('the words stay readable during a hard, fast sweep', async ({ page, lab }) 
   await page.addStyleTag({ content: '.words > * { opacity: 0 !important }' });
   for (let k = 0; k < 4; k++) {
     await sweep(page, 330, k % 2 ? 1150 : 130, k % 2 ? 130 : 1150, 8);
-    // Subline #E6E8F0 (luminance 0.80) needs the light behind it at or below 0.139 for 4.5:1.
-    expect(await behindWords(page)).toBeLessThan(0.139);
+    // White needs the light behind it at or below 0.183 for 4.5:1.
+    expect(await behindWords(page)).toBeLessThan(0.183);
   }
 });
 
@@ -89,7 +96,7 @@ test('"Play it" strums every string and turns sound on, but respects a visitor w
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
   await play.click();
   await expect(sound).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => page.evaluate(() => __lab.sound.count), { timeout: 15_000 }).toBeGreaterThan(8);
+  await expect.poll(() => page.evaluate(() => __lab.sound.count), { timeout: 15_000 }).toBeGreaterThan(6);
   await sound.click();
   await play.click();
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
@@ -99,7 +106,7 @@ test('idle demo: a light strums by itself, and never again once someone has play
   await lab.open(URL, 'webgl&freeze&t=6');
   await page.evaluate(() => __lab.frame(120));
   expect((await page.evaluate(() => __lab.harp())).ghost).toBe(true);
-  expect(await rung(page, 6.2)).toBeGreaterThan(2);
+  expect(await rung(page, 6.2)).toBeGreaterThan(1);
   await page.mouse.click(300, 600);
   await page.evaluate(() => __lab.frame(1));
   expect((await page.evaluate(() => __lab.harp())).ghost).toBe(false);
@@ -128,6 +135,6 @@ test('touch: sideways strums; up and down is left to the page', async ({ browser
   await touch('touchStart', 60, 560);
   for (let x = 80; x <= 340; x += 20) await touch('touchMove', x, 560);
   await touch('touchEnd');
-  expect(await rung(page, 3)).toBeGreaterThan(8);
+  expect(await rung(page, 3)).toBeGreaterThan(1);
   await ctx.close();
 });

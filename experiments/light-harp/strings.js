@@ -8,46 +8,36 @@ export const MAX = 25;
 const DECAY = [1.25, 2.1, 3.1];
 
 export function makeStrings(n) {
-  return Array.from({ length: n }, (_, i) => ({ i, env: [0, 0, 0], sway: 0, vel: 0, energy: 0, shine: 0, near: 0, lean: 0, pulse: 0, age: 9, last: -9 }));
+  return Array.from({ length: n }, (_, i) => ({ i, env: [0, 0, 0], sway: 0, vel: 0, energy: 0, shine: 0, spark: 0, near: 0, lean: 0, pulse: 0, age: 9, last: -9 }));
 }
 
-const lerp = (a, b, t) => a + (b - a) * t;
-/** Portrait phone → desktop → landscape phone, by aspect ratio. */
-export function fan(aspect) {
-  const rows = [
-    [0.587, { vp: -0.28, spread: 26, top: 0.84, side: 0.5 }],
-    [1.6, { vp: -0.5, spread: 38, top: 0.87, side: 0.5 }],
-    [2.16, { vp: -0.75, spread: 42, top: 0.83, side: 0.44 }],
-  ];
-  const a = Math.min(rows[2][0], Math.max(rows[0][0], aspect));
-  const k = a <= rows[1][0] ? 0 : 1;
-  const t = (a - rows[k][0]) / (rows[k + 1][0] - rows[k][0]);
-  return Object.fromEntries(Object.keys(rows[0][1]).map((key) => [key, lerp(rows[k][1][key], rows[k + 1][1][key], t)]));
-}
+const TILT = 0.6; // lean of the middle string from vertical, in radians
+const FAR = 2.7; // distance from the middle of the page to the point where all strings would meet
 
-export const countFor = (width, aspect) => {
-  const n = Math.min(MAX, Math.max(aspect > 1.9 ? 17 : 13, Math.round(width / 68)));
-  return n % 2 ? n : n - 1;
-};
+/** Blade width in the middle of the page, in screen heights. */
+const widthFor = (aspect) => Math.min(0.205, 0.105 + aspect * 0.07);
+const reachOf = (aspect) => (aspect / 2) * Math.cos(TILT) + 0.5 * Math.sin(TILT);
 
-/** Straight lines from one vanishing point under the page, cut off by an arch. */
+/** Enough strings to cover the page and one more on each side; always odd, so one is in the middle. */
+export const countFor = (aspect) => Math.min(MAX, 2 * Math.ceil((reachOf(aspect) / widthFor(aspect)) * 1.3 + 0.5) + 1);
+
+/** Strings lean across the page in a very slight fan, from a point far below its left side. */
 export function layoutStrings(strings, aspect) {
-  const F = fan(aspect);
   const n = strings.length;
-  const max = (F.spread * Math.PI) / 180;
+  const step = widthFor(aspect) / FAR;
+  const half = (aspect / 2) * Math.sin(TILT) + 0.5 * Math.cos(TILT) + 0.22;
+  const vp = [aspect / 2 - Math.sin(TILT) * FAR, 0.5 - Math.cos(TILT) * FAR];
   strings.forEach((s, i) => {
-    const u = (i / (n - 1)) * 2 - 1; // −1 … 1
-    const th = u * max;
-    s.u = u;
+    const k = i - (n - 1) / 2;
+    const th = TILT + k * step;
+    s.k = k;
+    s.u = k / ((n - 1) / 2);
     s.dir = [Math.sin(th), Math.cos(th)];
-    const arch = F.side + (F.top - F.side) * Math.sqrt(1 - (u * 0.97) ** 2);
-    const start = (-0.04 - F.vp) / s.dir[1];
-    const end = (arch - F.vp) / s.dir[1];
-    s.from = [aspect / 2 + s.dir[0] * start, F.vp + s.dir[1] * start];
-    s.len = end - start;
-    s.bow = 0.006 * s.len * Math.sign(u);
+    s.from = [vp[0] + s.dir[0] * (FAR - half), vp[1] + s.dir[1] * (FAR - half)];
+    s.len = 2 * half;
+    s.bow = 0;
   });
-  return { ...F, max };
+  return { vp, first: TILT - ((n - 1) / 2) * step, step };
 }
 
 /** Where a point sits relative to a string: p along it, d to the side of where it is now. */
@@ -67,10 +57,15 @@ export function pluck(s, p, d, t) {
     const a = Math.abs((2 * d * Math.sin(m * Math.PI * at)) / (m * m * Math.PI ** 2 * at * (1 - at)));
     s.env[k] = Math.min(0.05 / m, Math.hypot(s.env[k], a));
   }
-  s.vel += d * 14;
+  // Flash safety: a string that is still glowing stays lit instead of sparking and jumping again.
+  const calm = 1 - s.energy;
+  s.vel += d * 34 * (0.12 + 0.88 * calm * calm);
   s.energy = Math.min(1, s.energy + 0.4 + Math.abs(d) * 12);
-  s.pulse = at;
-  s.age = 0;
+  if (calm > 0.55) {
+    s.pulse = at;
+    s.age = 0;
+    s.spark = calm;
+  }
   s.last = t;
 }
 
@@ -79,7 +74,7 @@ export function stepStrings(strings, dt) {
   for (const s of strings) {
     for (let k = 0; k < MODES; k++) s.env[k] *= Math.exp(-DECAY[k] * dt);
     s.vel += (-W * W * s.sway - 2 * 1.9 * s.vel) * dt;
-    s.sway += s.vel * dt;
+    s.sway = Math.max(-0.07, Math.min(0.07, s.sway + s.vel * dt));
     s.energy *= Math.exp(-1.05 * dt);
     s.shine += (s.energy - s.shine) * (1 - Math.exp(-28 * dt)); // the light swells, it never snaps
     s.age += dt;
