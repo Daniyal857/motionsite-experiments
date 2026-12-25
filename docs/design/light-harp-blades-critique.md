@@ -57,3 +57,35 @@ None of them raises the light behind the text (≤ 0.183 luminance) or adds flas
 ## Phone note
 
 At 390×664 the blades cover the whole screen (`blades-phone`), which is the busiest view. With suggestions 1 and 4 (4 blades, vignette), the phone becomes the calmest view instead.
+
+---
+
+## Final look: cinematic pass (`claude/light-harp` @ 5a8ad96), 2026-12-25
+
+**Context:** the owner chose "Leaning + Cobalt, more cinematic", which settles the angle. This is a premium check only.
+
+**Verdict: it reads premium. Publish after H1 (one change); everything else is a follow-up.**
+
+Shots: `cinematic-open-0.6-1.1-1.7`, `cinematic-rest-5-14-31-strum`, `cinematic-phone`.
+
+**What lifted it:**
+- The **fade up from black** with the threads appearing first.
+- The **key light falloff**: blades glow brightest near the top and sink into darkness lower down.
+- **Shallow focus**: soft blades behind, crisp seams.
+- **Far more negative space**: the corners and lower right are near-black now.
+- The **transparent bar**, which lets the scene breathe up to the top edge.
+- Grain is now fine and even, and no longer looks like speckle on the bodies.
+- At t = 5, 14 and 31 the frame looks like a lit studio shot, not a shader demo.
+- The strum (+12 frames) adds light without flashing.
+- The phone holds up: the headline reads cleanly over the darker band.
+
+**Hold for (max 3, only 1 needed):**
+- **H1. Confine the ember.** Red/ember dissolve still runs along the lower half of **most** blades across about 70 % of the width (`cinematic-rest-…`). It should live **only low-left**, as agreed:
+  - multiply ember by `1 − smoothstep(0.28, 0.58, d)`, where d = distance from the bottom-left corner (0 %, 100 %) divided by the viewport diagonal;
+  - keep its peak opacity as is.
+  - This is the single biggest "premium" gain (one accent, used once). It's also what separates the frame most from the reference's red-rimmed bars.
+
+**Follow-ups (not blocking):**
+- **F1. Headline focus-pull:** at t ≈ 1.1 s the headline is still blurred and translucent, and on phones it sits over a bright blade at low contrast for a few frames (`cinematic-open`, middle; `cinematic-phone`, first). It's cinematic, but in a paused X frame it can look like a glitch. Consider racking focus on the background only, and fading the text in sharp (opacity 0 → 1 over 600 ms from 0.9 s).
+- **F2. Key-light hotspots near the bar:** the brightest blade tops sit right under the transparent bar (desktop around x 500–560, y 40–90). Lower the key-light centre by **6 % of the viewport height**, so the hottest point lands at about y 120 px and the bar stays calm.
+- **F3. CTA:** add the soft blue shadow from suggestion 5 above (`0 10px 30px rgba(43,77,255,.35)`), so the white pill sits *in* the light.
