@@ -41,6 +41,7 @@ else {
   const sound = createSound({ voices, guards, accent: '#8FABFF', maxVoices: 12 });
 
   let strings = [];
+  let chosen = -1; // the string picked with the keyboard
   const layout = () => {
     const h = innerHeight;
     const aspect = innerWidth / h;
@@ -48,6 +49,7 @@ else {
     if (n !== strings.length) {
       strings = makeStrings(n);
       auto = [];
+      chosen = Math.min(chosen, n - 1);
       harp.setAttribute('aria-label', `Light harp, ${n} strings. Left and right arrows choose a string, Space plucks it, Shift with an arrow strums.`);
     }
     const F = layoutStrings(strings, aspect, ANGLES[choice.angle]);
@@ -189,7 +191,6 @@ else {
   // --- Hands ---
   const at = (e) => ({ x: e.clientX / innerHeight, y: 1 - e.clientY / innerHeight, t: e.timeStamp });
   const hands = new Map();
-  let chosen = -1; // the string picked with the keyboard
   const play = () => {
     touched = true;
     chosen = -1;
@@ -243,7 +244,7 @@ else {
       if (e.shiftKey) {
         const list = [];
         for (let i = from, k = 0; i >= 0 && i < n; i += dir, k++) list.push({ t: simT + k * 0.032, i, p: 0.45, d: 0.034 * dir });
-        queue(list);
+        auto = list; // a new strum replaces the one still playing
         chosen = dir < 0 ? 0 : n - 1;
       } else chosen = chosen < 0 ? from : Math.min(n - 1, Math.max(0, chosen + dir));
     } else if (e.key === 'Home' || e.key === 'End') chosen = e.key === 'Home' ? 0 : n - 1;

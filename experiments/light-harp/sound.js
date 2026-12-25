@@ -57,7 +57,7 @@ export function stringNote(f) {
 export const voices = {
   hello: (k) => [220, 293.665, 369.994].forEach((f, i) => voices.pluck(k, { f, at: i * 0.09, hard: 0.5 })),
   pluck(k, { f = 440, hard = 0.6, at = 0 }) {
-    k.sample({ at, data: stringNote(f), gain: 0.38 + 0.3 * hard, f: Math.max(1800, f * 2) + 5200 * hard, to: Math.max(1400, f * 1.5) });
+    k.sample({ at, data: stringNote(f), gain: 0.2 + 0.15 * hard, f: Math.max(1800, f * 2) + 5200 * hard, to: Math.max(1400, f * 1.5) });
   },
 };
 export const guards = { pluck: 0 };

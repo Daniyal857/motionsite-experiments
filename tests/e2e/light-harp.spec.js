@@ -153,3 +153,31 @@ test('the Theory panel changes the colours and the angle; the words stay readabl
     expect(await behindWords(page), colour).toBeLessThan(0.183);
   }
 });
+
+test('a string chosen on a wide page still works after shrinking to a phone', async ({ page, lab }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await lab.open(URL, HELD);
+  await page.locator('#harp').focus();
+  await page.keyboard.press('End');
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.keyboard.press('Space');
+  expect(await rung(page, 5)).toBe(1);
+});
+
+test('a new keyboard strum replaces the one still playing', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  await page.locator('#harp').focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.press(i % 2 ? 'Shift+ArrowLeft' : 'Shift+ArrowRight');
+  const { queued, n } = await page.evaluate(() => ({ queued: __lab.harp().queued, n: __lab.strings().length }));
+  expect(queued).toBeLessThanOrEqual(n);
+});
+
+test('no WebGL on a small sideways phone: the headline never covers the notice', async ({ page, lab }) => {
+  for (const [width, height] of [[667, 375], [1280, 720], [390, 664]]) {
+    await page.setViewportSize({ width, height });
+    await lab.open(URL, 'nogl', { ready: ['fallback'] });
+    const head = await page.locator('.hero h2').boundingBox();
+    const card = await page.locator('.lab-nogl-banner').boundingBox();
+    if (head) expect(head.y + head.height, `${width}×${height}`).toBeLessThanOrEqual(card.y);
+  }
+});

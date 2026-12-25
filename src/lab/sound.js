@@ -46,9 +46,11 @@ function noiseBuffer(ctx) {
   return noiseCache;
 }
 
-// The two building blocks. Both ramp from and to silence, so they can't click.
+const buffers = new WeakMap(); // sample data → AudioBuffer, so repeated notes share one copy
+
+// The building blocks. All ramp from and to silence, so they can't click.
 function builder(ctx, out, t0, pitch) {
-  const k = { end: 0 };
+  const k = { end: 0, sources: [] };
   const env = (at, dur, gain, attack) => {
     const g = ctx.createGain();
     const s = t0 + at;
@@ -104,8 +106,12 @@ function builder(ctx, out, t0, pitch) {
     const s = t0 + at;
     const dur = data.length / rate;
     const src = ctx.createBufferSource();
-    src.buffer = ctx.createBuffer(1, data.length, rate);
-    src.buffer.getChannelData(0).set(data);
+    if (!buffers.has(data)) {
+      const buf = ctx.createBuffer(1, data.length, rate);
+      buf.getChannelData(0).set(data);
+      buffers.set(data, buf);
+    }
+    src.buffer = buffers.get(data);
     const g = ctx.createGain();
     g.gain.setValueAtTime(gain * UNIT, s);
     g.gain.setValueAtTime(gain * UNIT, s + dur - 0.06);
@@ -119,6 +125,7 @@ function builder(ctx, out, t0, pitch) {
       src.connect(b).connect(g);
     } else src.connect(g);
     src.start(s);
+    k.sources.push(src);
     k.end = Math.max(k.end, at + dur + 0.01);
   };
   return k;
@@ -225,6 +232,7 @@ export function createSound({ voices, accent, guards = {}, maxVoices = MAX_VOICE
       long: k.end > 2,
       stop() {
         bus.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+        for (const s of k.sources) s.stop(ctx.currentTime + 0.15); // faded out: free it now
         live = live.filter((o) => o !== v);
       },
     };
