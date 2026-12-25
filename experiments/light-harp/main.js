@@ -1,0 +1,262 @@
+import { Scene, OrthographicCamera, Mesh, PlaneGeometry, MeshBasicNodeMaterial } from 'three/webgpu';
+import gsap from 'gsap';
+import { flags, lab, makeRandom, setReady } from '../../src/lab/hooks.js';
+import { boot } from '../../src/lab/renderer.js';
+import { startLoop } from '../../src/lab/clock.js';
+import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
+import { createSound } from '../../src/lab/sound.js';
+import { voices, guards, noteHz } from './sound.js';
+import { createLight } from './light.js';
+import { makeStrings, layoutStrings, locate, countFor, pluck, stepStrings } from './strings.js';
+import poster from './thumb.webp';
+import './style.css';
+
+const PALETTE = { high: '#060913', low: '#0B1024', ground: '#1A1F3D', core: '#FFF0D6', body: '#FFB547', deep: '#FF8A2B', cool: '#6FE7FF', warm: '#FF6A92' };
+const DT = 1 / 240;
+const RETRIGGER = 0.07; // seconds before the same string can be plucked again
+const LEAN = 0.0036; // strings lean this far toward a nearby hand (screen heights)
+
+mountChrome({ title: 'Light Harp' });
+const stage = document.getElementById('stage');
+const harp = document.getElementById('harp');
+const words = document.getElementById('words');
+const cta = document.getElementById('play');
+const reduced = flags.reducedMotion;
+
+const created = await boot(stage, (el) => showNoGL(el, { poster }));
+if (!created) document.documentElement.classList.add('no-harp');
+else {
+  const { renderer, backend } = created;
+  const { U, colorNode } = createLight(PALETTE);
+  const scene = new Scene();
+  scene.add(new Mesh(new PlaneGeometry(2, 2), new MeshBasicNodeMaterial({ colorNode })));
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const sound = createSound({ voices, guards, accent: '#FFC46B', maxVoices: 12 });
+
+  let strings = [];
+  const layout = () => {
+    const h = innerHeight;
+    const aspect = innerWidth / h;
+    const n = countFor(innerWidth);
+    if (n !== strings.length) {
+      strings = makeStrings(n);
+      auto = [];
+      harp.setAttribute('aria-label', `Light harp, ${n} strings. Left and right arrows choose a string, Space plucks it, Shift with an arrow strums.`);
+    }
+    const F = layoutStrings(strings, aspect);
+    U.aspect.value = aspect;
+    U.count.value = n;
+    U.vp.value = F.vp;
+    U.spread.value = F.max;
+    // offset* ignores the entrance transform, so the quiet zone never moves.
+    const w = words.offsetWidth;
+    const y = words.parentElement.offsetTop + words.offsetTop;
+    U.quiet.value.set((words.offsetLeft + w / 2) / h, 1 - (y + words.offsetHeight / 2) / h, w / 2 / h, words.offsetHeight / 2 / h);
+  };
+
+  // --- Time ---
+  let simT = 0;
+  let rnd;
+  let auto = []; // plucks still to come: { t, i, p, d }
+  let nextHum = 0;
+  let recent = [];
+  const queue = (list) => (auto = [...auto, ...list].sort((a, b) => a.t - b.t));
+  const mid = () => (strings.length - 1) / 2;
+  const strumAll = (t, gap = 0.032, d = 0.03) => queue(strings.map((_, i) => ({ t: t + i * gap, i, p: 0.45, d })));
+
+  const G = { reveal: 0 };
+  const intro = gsap.timeline({ paused: true });
+  intro
+    .fromTo(G, { reveal: 0 }, { reveal: 1, duration: 0.95, ease: 'power2.out' }, 0.05)
+    .fromTo(words.children, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power3.out', stagger: 0.2 }, 0.7);
+
+  // The idle demo: a point of light strums across, for people who haven't found out yet.
+  const GHOST = { first: matchMedia('(pointer: coarse)').matches ? 4.5 : 6.5, every: 20, times: 3, span: 2.8 };
+  let touched = false;
+  const ghostAt = (t) => {
+    const k = Math.floor((t - GHOST.first) / GHOST.every);
+    const g = (t - GHOST.first - k * GHOST.every) / GHOST.span;
+    if (reduced || touched || t < GHOST.first || k >= GHOST.times || g > 1) return null;
+    const a = U.aspect.value;
+    const reach = Math.min(0.62, a * 0.36);
+    const e = g * g * (3 - 2 * g);
+    return { x: a / 2 - reach + 2 * reach * e, y: 0.735 + 0.03 * Math.sin(g * 6.3), t: t * 1000, glow: Math.sin(Math.PI * g) ** 0.6 };
+  };
+  let ghost = null;
+
+  const reset = () => {
+    simT = 0;
+    rnd = makeRandom(4);
+    strings = makeStrings(strings.length);
+    layoutStrings(strings, U.aspect.value);
+    auto = [];
+    recent = [];
+    ghost = null;
+    nextHum = 3.2;
+    if (!reduced) strumAll(0.5, 0.6 / strings.length, 0.034);
+  };
+
+  // --- Playing ---
+  // A pluck also wakes its neighbours and the same note an octave away, softly.
+  const ring = (s, p, d) => {
+    pluck(s, p, d, simT);
+    for (const [k, share] of [[1, 0.1], [2, 0.05], [5, 0.12]]) for (const m of [strings[s.i - k], strings[s.i + k]]) if (m) m.energy = Math.min(1, m.energy + share);
+    recent = recent.filter((t) => simT - t < 0.35);
+    recent.push(simT);
+    sound.play('pluck', { t: simT, f: noteHz(s.i, strings.length), hard: Math.min(1, Math.abs(d) * 22), x: s.u, tuned: true, gain: 1 / Math.sqrt(1 + 0.45 * (recent.length - 1)) });
+  };
+  // Whenever a hand's path crosses a string, it rings: faster = harder.
+  const strum = (a, b) => {
+    const dt = Math.max(0.004, (b.t - a.t) / 1000);
+    const hits = [];
+    for (const s of strings) {
+      const u = locate(s, a.x, a.y);
+      const v = locate(s, b.x, b.y);
+      if (u.d === 0 || Math.sign(u.d) === Math.sign(v.d) || simT - s.last < RETRIGGER) continue;
+      const k = u.d / (u.d - v.d);
+      const p = u.p + (v.p - u.p) * k;
+      if (p > 1.02) continue; // above the arch there is no string
+      const speed = Math.abs(v.d - u.d) / dt; // screen heights per second
+      hits.push({ k, s, p, d: Math.sign(v.d - u.d) * Math.min(0.05, 0.012 + speed * 0.012) });
+    }
+    hits.sort((m, n) => m.k - n.k).forEach((h) => ring(h.s, h.p, h.d));
+  };
+
+  // --- Frame ---
+  let hand = null; // a hovering mouse: strings lean toward it
+  function frame(time) {
+    if (time < simT - 1e-6) reset();
+    intro.time(reduced ? intro.duration() : Math.min(time, intro.duration()));
+    while (simT + DT <= time + 1e-9) {
+      simT += DT;
+      while (auto.length && auto[0].t <= simT) {
+        const e = auto.shift();
+        ring(strings[e.i], e.p, e.d);
+      }
+      if (!reduced && simT > nextHum) {
+        // The harp hums to itself: a faint bead climbs one string.
+        const s = strings[Math.floor(rnd() * strings.length)];
+        if (s.energy < 0.1) Object.assign(s, { pulse: 0, age: 0, energy: 0.14 });
+        nextHum = simT + 1.6 + rnd() * 1.6;
+      }
+      const g = ghostAt(simT);
+      if (g && ghost) strum(ghost, g);
+      ghost = g;
+      const near = g ?? hand;
+      const k = 1 - Math.exp(-10 * DT);
+      for (const s of strings) {
+        const q = near ? locate(s, near.x, near.y) : null;
+        const reach = q && q.p < 1.05 ? Math.max(0, 1 - Math.abs(q.d) / 0.1) : 0;
+        s.near += (reach - s.near) * k;
+        s.lean += (Math.sign(q?.d ?? 0) * reach * (1 - reach) * 4 * LEAN - s.lean) * k;
+      }
+      stepStrings(strings, DT);
+    }
+
+    U.reveal.value = reduced ? 1 : G.reveal;
+    U.seed.value = reduced ? 0 : Math.floor(simT * 12) % 64;
+    const still = reduced ? 0 : 1; // reduced motion: strings light up but don't move
+    let total = 0;
+    strings.forEach((s, i) => {
+      total += s.shine / strings.length;
+      const breath = 1 + (reduced ? 0 : 0.12 * Math.sin(simT * 1.5 - i * 0.25)) + s.near * 0.7 + (i === chosen ? 1 : 0);
+      U.line.array[i].set(s.from[0], s.from[1], s.dir[0], s.dir[1]);
+      U.body.array[i].set(s.len, s.bow + (s.sway + s.lean) * still, s.shine, breath);
+      U.wave.array[i].set(s.env[0] * still, s.env[1] * still, s.env[2] * still, 0);
+      U.beat.array[i].set(s.pulse, s.age * 1.5, Math.exp(-s.age * 2.6) * Math.min(1, s.energy * 1.4) * still, 0);
+    });
+    U.glow.value = total;
+    U.ghost.value.set(ghost?.x ?? 0, ghost?.y ?? 0, ghost?.glow ?? 0);
+    const c = strings[chosen];
+    if (c) {
+      const up = 0.1 / c.dir[1];
+      U.mark.value.set(c.from[0] + c.dir[0] * up, c.from[1] + c.dir[1] * up, 1);
+    } else U.mark.value.z = 0;
+    renderer.render(scene, camera);
+  }
+
+  // --- Hands ---
+  const at = (e) => ({ x: e.clientX / innerHeight, y: 1 - e.clientY / innerHeight, t: e.timeStamp });
+  const hands = new Map();
+  let chosen = -1; // the string picked with the keyboard
+  const play = () => {
+    touched = true;
+    chosen = -1;
+  };
+  // On window, so strumming works right across the words and the button.
+  addEventListener('pointermove', (e) => {
+    if (lab.paused) return;
+    const q = at(e);
+    const last = hands.get(e.pointerId);
+    if (last && last.x === q.x && last.y === q.y) return; // browsers send one empty move after loading
+    const busy = document.documentElement.classList.contains('lab-open') || e.target.closest?.('.lab-bar');
+    if (last && !busy) {
+      if (Math.hypot(q.x - last.x, q.y - last.y) > 0.002) touched = true;
+      strum(last, q);
+      if (e.pointerType === 'mouse') hand = q;
+    }
+    hands.set(e.pointerId, q);
+  });
+  harp.addEventListener('pointerdown', (e) => {
+    if (lab.paused || e.button > 0) return;
+    const q = at(e);
+    play();
+    hands.set(e.pointerId, q);
+    const near = strings.map((s) => ({ s, ...locate(s, q.x, q.y) })).sort((m, n) => Math.abs(m.d) - Math.abs(n.d))[0];
+    if (near.p <= 1.1) ring(near.s, near.p, Math.abs(near.d) < 0.03 ? 0.04 : 0.026);
+  });
+  const lift = (e) => {
+    if (e.pointerType !== 'mouse') hands.delete(e.pointerId);
+  };
+  addEventListener('pointerup', lift);
+  addEventListener('pointercancel', lift);
+  document.documentElement.addEventListener('pointerleave', () => {
+    hands.clear();
+    hand = null;
+  });
+
+  cta.addEventListener('click', () => {
+    if (lab.paused) document.querySelector('.lab-pause')?.click();
+    const fresh = sound.offer(); // the click is the permission browsers want
+    play();
+    auto = [];
+    strumAll(simT + (fresh ? 0.15 : 0.02), 0.042, 0.036);
+  });
+  harp.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || lab.paused) return;
+    const n = strings.length;
+    const from = chosen < 0 ? mid() : chosen;
+    const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (dir) {
+      touched = true;
+      if (e.shiftKey) {
+        const list = [];
+        for (let i = from, k = 0; i >= 0 && i < n; i += dir, k++) list.push({ t: simT + k * 0.032, i, p: 0.45, d: 0.034 * dir });
+        queue(list);
+        chosen = dir < 0 ? 0 : n - 1;
+      } else chosen = chosen < 0 ? from : Math.min(n - 1, Math.max(0, chosen + dir));
+    } else if (e.key === 'Home' || e.key === 'End') chosen = e.key === 'Home' ? 0 : n - 1;
+    else if (e.key === ' ' || e.key === 'Enter') {
+      touched = true;
+      chosen = from;
+      if (!e.repeat) ring(strings[from], 0.45, 0.04);
+    } else return;
+    e.preventDefault();
+  });
+  harp.addEventListener('focus', () => {
+    if (harp.matches(':focus-visible') && chosen < 0) chosen = mid();
+  });
+  harp.addEventListener('blur', () => (chosen = -1));
+
+  layout();
+  reset();
+  addEventListener('resize', layout);
+  document.fonts.ready.then(layout);
+
+  lab.strum = (d = 0.034, gap = 0.032) => ((auto = []), strumAll(simT, gap, d));
+  lab.pluck = (i, d = 0.04, p = 0.45) => ring(strings[i], p, d);
+  lab.strings = () => strings.map((s) => ({ energy: s.energy, last: s.last, env: s.env[0], sway: s.sway, x: s.from[0] + s.dir[0] * s.len * 0.8, y: s.from[1] + s.dir[1] * s.len * 0.8, top: s.from[1] + s.dir[1] * s.len }));
+  lab.harp = () => ({ chosen, touched, ghost: !!ghost, queued: auto.length });
+  await startLoop(renderer, frame);
+  setReady(backend);
+}

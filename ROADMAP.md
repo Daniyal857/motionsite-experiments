@@ -25,10 +25,10 @@ Our version must be original: no copied layout, headline, colours or code. Propo
 
 | Item | Owner | Status |
 |------|-------|--------|
-| Teardown: grain dissolve, colour fringe, bar motion, contrast behind text | Researcher | ⬜ |
-| Original concept: arrangement, palette, headline, storyboard, phone layout | Designer | ⬜ |
-| Build: one TSL fragment shader plus DOM text; reuses `src/lab/sound.js` | Lead | ⬜ |
-| Checks: text contrast over moving light, reduced motion, phone frame rate | QA | ⬜ |
+| Teardown: grain dissolve, colour fringe, bar motion, contrast behind text | Researcher | ✅ |
+| Original concept: arrangement, palette, headline, storyboard, phone layout | Designer | ✅ |
+| Build: one TSL fragment shader plus DOM text; reuses `src/lab/sound.js` | Lead | ✅ |
+| Checks: text contrast over moving light, reduced motion, phone frame rate | QA | 🔄 |
 
 ## Live: https://daniyal857.github.io/motionsite-experiments/
 Published 2026-12-24, reviewed by QA and the Designer.

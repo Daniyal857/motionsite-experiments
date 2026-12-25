@@ -1,0 +1,133 @@
+// Light Harp: strumming, tapping, keyboard, the Play button, readable words, calm version.
+import { test, expect } from './support/lab.js';
+
+const URL = '/experiments/light-harp/';
+const HELD = 'webgl&freeze&t=5';
+const rung = (page, since) => page.evaluate((t) => __lab.strings().filter((s) => s.last >= t).length, since);
+/** Light behind the words, as the brightest 1 % of relative luminance. */
+const behindWords = async (page) => {
+  const png = (await page.screenshot({ clip: await page.locator('#words').boundingBox() })).toString('base64');
+  return page.evaluate(async (data) => {
+    const im = new Image();
+    im.src = `data:image/png;base64,${data}`;
+    await im.decode();
+    const g = new OffscreenCanvas(im.width, im.height).getContext('2d');
+    g.drawImage(im, 0, 0);
+    const px = g.getImageData(0, 0, im.width, im.height).data;
+    const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const lum = [];
+    for (let i = 0; i < px.length; i += 20) lum.push(0.2126 * lin(px[i]) + 0.7152 * lin(px[i + 1]) + 0.0722 * lin(px[i + 2]));
+    return lum.sort((a, b) => a - b)[Math.floor(lum.length * 0.99)];
+  }, png);
+};
+const sweep = async (page, y, from, to, steps = 12) => {
+  await page.mouse.move(from, y);
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(from + ((to - from) * i) / steps, y);
+    await page.evaluate(() => __lab.frame(1));
+  }
+};
+
+test('moving across the strings rings each one, even over the words', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  const s = await page.evaluate(() => __lab.strings());
+  expect(s.length % 2).toBe(1);
+  expect(await rung(page, 5)).toBe(0);
+  await sweep(page, 380, 340, 940); // straight through the headline
+  expect(await rung(page, 5)).toBeGreaterThan(8);
+});
+
+test('the arch stays clear of the top bar at every size', async ({ page, lab }) => {
+  for (const [width, height] of [[1440, 900], [390, 664], [844, 390], [2200, 900]]) {
+    await page.setViewportSize({ width, height });
+    await lab.open(URL, HELD);
+    const top = await page.evaluate(() => Math.max(...__lab.strings().map((s) => s.top)));
+    expect((1 - top) * height, `${width}×${height}`).toBeGreaterThan(58);
+  }
+});
+
+test('a tap plucks the nearest string', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  const s = await page.evaluate(() => __lab.strings()[15]);
+  await page.mouse.click(s.x * 720 + 6, (1 - s.y) * 720);
+  const last = await page.evaluate(() => __lab.strings().map((q) => q.last));
+  expect(last[15]).toBeGreaterThanOrEqual(5);
+  expect(last.filter((t) => t >= 5)).toHaveLength(1);
+});
+
+test('keyboard: choose, pluck and strum', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  await page.getByRole('button', { name: 'Play it' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('group', { name: /Light harp, \d+ strings/ })).toBeFocused();
+  const mid = (await page.evaluate(() => __lab.harp())).chosen;
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  expect(await page.evaluate((i) => __lab.strings()[i].last, mid + 1)).toBeGreaterThanOrEqual(5);
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.evaluate(() => __lab.frame(60));
+  const n = await page.evaluate(() => __lab.strings().length);
+  expect(await rung(page, 5)).toBe(n - mid - 1);
+  await page.keyboard.press('Home');
+  expect((await page.evaluate(() => __lab.harp())).chosen).toBe(0);
+});
+
+test('the words stay readable during a hard, fast sweep', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  await page.addStyleTag({ content: '.words > * { opacity: 0 !important }' });
+  for (let k = 0; k < 4; k++) {
+    await sweep(page, 330, k % 2 ? 1150 : 130, k % 2 ? 130 : 1150, 8);
+    // Subline #E6E8F0 (luminance 0.80) needs the light behind it at or below 0.139 for 4.5:1.
+    expect(await behindWords(page)).toBeLessThan(0.139);
+  }
+});
+
+test('"Play it" strums every string and turns sound on, but respects a visitor who turned it off', async ({ page, lab }) => {
+  await lab.open(URL, 'webgl&motion=full');
+  const play = page.getByRole('button', { name: 'Play it' });
+  const sound = page.getByRole('button', { name: 'Sound', exact: true });
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await play.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.evaluate(() => __lab.sound.count), { timeout: 15_000 }).toBeGreaterThan(8);
+  await sound.click();
+  await play.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('idle demo: a light strums by itself, and never again once someone has played', async ({ page, lab }) => {
+  await lab.open(URL, 'webgl&freeze&t=6');
+  await page.evaluate(() => __lab.frame(120));
+  expect((await page.evaluate(() => __lab.harp())).ghost).toBe(true);
+  expect(await rung(page, 6.2)).toBeGreaterThan(2);
+  await page.mouse.click(300, 600);
+  await page.evaluate(() => __lab.frame(1));
+  expect((await page.evaluate(() => __lab.harp())).ghost).toBe(false);
+  await page.evaluate(() => __lab.frame(60 * 21));
+  expect((await page.evaluate(() => __lab.harp())).ghost).toBe(false);
+});
+
+test('reduced motion: nothing moves until it is played, then strings only light up', async ({ page, lab }) => {
+  const canvas = page.locator('canvas[data-lab-canvas]');
+  await lab.open(URL, 'webgl&freeze&t=1&motion=reduce');
+  const a = await canvas.screenshot();
+  await page.evaluate(() => __lab.seek(8));
+  expect((await canvas.screenshot()).equals(a)).toBe(true);
+  await page.evaluate(() => (__lab.pluck(3, 0.05), __lab.frame(8)));
+  expect((await canvas.screenshot()).equals(a)).toBe(false);
+});
+
+test('touch: sideways strums; up and down is left to the page', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(`${URL}?webgl&freeze&t=3`);
+  await page.waitForSelector('html[data-lab-ready="1"]', { state: 'attached' });
+  await expect(page.locator('#harp')).toHaveCSS('touch-action', 'pan-y');
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await touch('touchStart', 60, 560);
+  for (let x = 80; x <= 340; x += 20) await touch('touchMove', x, 560);
+  await touch('touchEnd');
+  expect(await rung(page, 3)).toBeGreaterThan(8);
+  await ctx.close();
+});

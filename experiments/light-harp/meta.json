@@ -1,0 +1,19 @@
+{
+  "slug": "light-harp",
+  "title": "Light Harp",
+  "summary": "A hero section you can play: strings of light that bend, flare and ring.",
+  "tags": [
+    "tsl",
+    "shader",
+    "physics",
+    "sound"
+  ],
+  "date": "2026-12-25",
+  "status": "wip",
+  "qa": {
+    "times": [
+      0.8,
+      3
+    ]
+  }
+}

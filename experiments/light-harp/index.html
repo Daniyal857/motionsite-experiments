@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Light Harp · Motionsite Experiments</title>
+    <meta name="description" content="A website hero you can play: strings of light that bend, flare and ring like a harp when you move across them." />
+  </head>
+  <body>
+    <main class="lab-stage" id="stage"></main>
+    <section class="hero" aria-label="Hero">
+      <div class="words" id="words">
+        <h2>Interfaces that answer&nbsp;back.</h2>
+        <p>A hero section you can play.<br />Move across the light.</p>
+        <div><button class="cta" id="play" type="button">Play it</button></div>
+      </div>
+    </section>
+    <div class="harp" id="harp" role="group" tabindex="0" aria-label="Light harp"></div>
+
+    <template id="theory">
+      <h2>1. A string is a few waves at once</h2>
+      <p>
+        A pulled string is a bent line with a corner at your finger. Let go, and that shape turns out to be a sum of
+        smooth waves: one hump, two humps, three humps. Wave <code>n</code> starts with strength
+        <code>sin(nπp) / n²</code>, where <code>p</code> is how far along the string you plucked. Each one fades at its
+        own speed, the busy ones first, so the string always ends in one calm curve.
+      </p>
+      <svg class="diagram" viewBox="0 0 400 120" role="img" aria-label="A plucked string's pointed shape is the sum of waves with one, two and three humps.">
+        <path d="M20 90 L140 20 L380 90" fill="none" stroke="#FFC46B" stroke-width="3" />
+        <path d="M20 90 Q200 -10 380 90" fill="none" stroke="#9AA3AE" stroke-width="2" />
+        <path d="M20 90 Q110 50 200 90 T380 90" fill="none" stroke="#6FE7FF" stroke-width="2" />
+        <path d="M20 90 Q80 72 140 90 T260 90 T380 90" fill="none" stroke="#FF6A92" stroke-width="2" />
+      </svg>
+      <h2>2. Why it opens into a glowing shape</h2>
+      <p>
+        A real string swings hundreds of times a second. Your eye can't follow that: it sees the whole width of the
+        swing at once, brighter at the edges, where the string slows down to turn round. That is the spindle of light
+        you see here. We draw it directly from the strength of the waves, plus one slow sway you can follow.
+      </p>
+      <h2>3. One pass, however many strings</h2>
+      <p>
+        There are no 3D objects: one shader colours every pixel. The strings all point at one spot below the page, so
+        the pixel's angle from that spot tells us which strings are close, and only six are ever computed. The two edges
+        of each spindle are tinted cyan and rose, like light split by a prism.
+      </p>
+      <h2>4. The sound</h2>
+      <p>
+        Nothing is recorded. A short burst of noise travels round a loop exactly as long as one swing of the note, and
+        gets slightly duller on each lap (the Karplus–Strong method). The notes come from a five-note scale, D major
+        pentatonic, so there are no wrong ones.
+      </p>
+      <h2>5. Words you can always read</h2>
+      <p>
+        The page tells the shader where the text sits. Light dims there, and its brightness is capped, so the headline
+        keeps its contrast even in the middle of a full sweep. The light swells and fades slowly rather than flashing.
+      </p>
+      <h2>Controls</h2>
+      <p>
+        Move across the strings to strum, tap one to pluck it. With the keyboard: Tab to the harp, <code>←</code>
+        <code>→</code> choose a string, <code>Space</code> plucks, <code>Shift</code> + arrow strums. <code>P</code>
+        pauses, <code>T</code> opens this panel.
+      </p>
+    </template>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
