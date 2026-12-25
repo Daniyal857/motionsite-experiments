@@ -22,6 +22,7 @@ export function createLight(P) {
     hush: uniform(0.84),
     ghost: uniform(new Vector3()), // the idle demo's point of light: x, y, strength
     mark: uniform(new Vector3()), // keyboard marker: x, y, on
+    calm: uniform(1), // light per string on small screens, where they sit close together
     glow: uniform(0), // total energy, lights the ground
   };
   const C = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, col(v)]));
@@ -55,7 +56,7 @@ export function createLight(P) {
         // Light fades toward the top; the last string neighbour fades out before the loop ends.
         const near = smoothstep(2.9, 1.7, abs(slot.sub(float(j))));
         const cut = smoothstep(U.reveal.mul(1.02), U.reveal.mul(1.02).sub(0.035), s);
-        const rise = smoothstep(-0.12, 0.42, s).mul(0.55).add(0.45).mul(mix(float(1), float(0.62), clamp(s, 0, 1)));
+        const rise = smoothstep(-0.08, 0.42, s).mul(float(0.6).add(U.calm.oneMinus())).add(float(0.4).sub(U.calm.oneMinus())).mul(mix(float(1), float(0.62), clamp(s, 0, 1)));
         const on = near.mul(cut).mul(rise);
 
         // The wire: a hair of light, with a cool ghost on the inside and a warm one outside.
@@ -63,9 +64,9 @@ export function createLight(P) {
         const hair = (x, w) => exp(x.div(w).pow(2).negate());
         const w = float(0.00105).add(en.mul(0.0007));
         const rest = B.w;
-        const core = hair(d, w).mul(rest.mul(0.62).add(en.mul(1.1)));
-        const cool = hair(inward.sub(split).sub(env), w.mul(1.4)).mul(rest.mul(0.16).add(en.mul(0.42)));
-        const warm = hair(inward.add(split).add(env), w.mul(1.4)).mul(rest.mul(0.14).add(en.mul(0.42)));
+        const core = hair(d, w).mul(rest.mul(0.6).add(en.mul(1.1)));
+        const cool = hair(inward.sub(split).sub(env), w.mul(1.4)).mul(rest.mul(0.05).add(en.mul(0.36)));
+        const warm = hair(inward.add(split).add(env), w.mul(1.4)).mul(rest.mul(0.05).add(en.mul(0.29)));
         const edge = hair(abs(d).sub(env), w.mul(1.15)).mul(en).mul(smoothstep(0.0004, 0.003, env));
 
         // The spindle: a sheet between the two edges, brighter at them, as a fast swing looks.
@@ -75,13 +76,13 @@ export function createLight(P) {
         const prism = mix(mix(C.warm, C.body, smoothstep(0, 0.3, across)), C.cool, smoothstep(0.8, 1.05, across));
 
         // Halo, and the pulse that runs from the finger to both ends.
-        const halo = exp(abs(d).div(float(0.006).add(en.mul(0.018))).negate()).mul(rest.mul(0.09).add(en.mul(0.3)).mul(smoothstep(1.02, 0.55, s)));
+        const halo = exp(abs(d).div(float(0.006).add(en.mul(0.018).mul(U.calm))).negate()).mul(rest.mul(0.15).add(en.mul(0.3).mul(U.calm)).mul(smoothstep(1.02, 0.55, s)));
         const run = exp(abs(s.sub(K.x)).sub(K.y).div(0.06).pow(2).negate()).mul(K.z);
         const spark = exp(abs(d).div(0.006).negate()).mul(run).mul(1.6).add(hair(abs(d).sub(env), w.mul(2)).mul(run));
         // A bead of light where the string meets the arch.
         const tip = exp(length(vec2(d, s.sub(1).mul(B.x))).div(0.0032).pow(2).negate()).mul(rest.mul(0.8).add(en)).mul(smoothstep(0.97, 1, U.reveal)).mul(near);
 
-        const sum = C.core.mul(core.add(spark)).add(mix(C.body, C.core, 0.45).mul(edge.mul(0.8))).add(C.cool.mul(cool)).add(C.warm.mul(warm)).add(prism.mul(sheet)).add(mix(C.body, C.deep, clamp(abs(d).mul(30), 0, 1)).mul(halo));
+        const sum = mix(C.rest, C.core, smoothstep(0.05, 0.5, en)).mul(core).add(C.core.mul(spark)).add(mix(C.body, C.core, 0.45).mul(edge.mul(0.8))).add(C.cool.mul(cool)).add(C.warm.mul(warm)).add(prism.mul(sheet)).add(mix(C.body, C.deep, clamp(abs(d).mul(30), 0, 1)).mul(halo));
         light.addAssign(sum.mul(on).add(C.core.mul(tip)));
       });
     });

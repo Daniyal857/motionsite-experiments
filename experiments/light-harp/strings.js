@@ -25,8 +25,8 @@ export function fan(aspect) {
   return Object.fromEntries(Object.keys(rows[0][1]).map((key) => [key, lerp(rows[k][1][key], rows[k + 1][1][key], t)]));
 }
 
-export const countFor = (width) => {
-  const n = Math.min(MAX, Math.max(13, Math.round(width / 68)));
+export const countFor = (width, aspect) => {
+  const n = Math.min(MAX, Math.max(aspect > 1.9 ? 17 : 13, Math.round(width / 68)));
   return n % 2 ? n : n - 1;
 };
 

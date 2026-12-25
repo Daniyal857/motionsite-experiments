@@ -11,7 +11,7 @@ import { makeStrings, layoutStrings, locate, countFor, pluck, stepStrings } from
 import poster from './thumb.webp';
 import './style.css';
 
-const PALETTE = { high: '#060913', low: '#0B1024', ground: '#1A1F3D', core: '#FFF0D6', body: '#FFB547', deep: '#FF8A2B', cool: '#6FE7FF', warm: '#FF6A92' };
+const PALETTE = { high: '#060913', low: '#0B1024', ground: '#1A1F3D', core: '#FFF0D6', rest: '#FFC978', body: '#FFB547', deep: '#FF8A2B', cool: '#6FE7FF', warm: '#FF6A92' };
 const DT = 1 / 240;
 const RETRIGGER = 0.07; // seconds before the same string can be plucked again
 const LEAN = 0.0036; // strings lean this far toward a nearby hand (screen heights)
@@ -37,7 +37,7 @@ else {
   const layout = () => {
     const h = innerHeight;
     const aspect = innerWidth / h;
-    const n = countFor(innerWidth);
+    const n = countFor(innerWidth, aspect);
     if (n !== strings.length) {
       strings = makeStrings(n);
       auto = [];
@@ -46,6 +46,7 @@ else {
     const F = layoutStrings(strings, aspect);
     U.aspect.value = aspect;
     U.count.value = n;
+    U.calm.value = innerWidth < 640 ? 0.78 : 1;
     U.vp.value = F.vp;
     U.spread.value = F.max;
     // offset* ignores the entrance transform, so the quiet zone never moves.
@@ -68,7 +69,7 @@ else {
   const intro = gsap.timeline({ paused: true });
   intro
     .fromTo(G, { reveal: 0 }, { reveal: 1, duration: 0.95, ease: 'power2.out' }, 0.05)
-    .fromTo(words.children, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power3.out', stagger: 0.2 }, 0.7);
+    .fromTo(words.children, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power3.out', stagger: 0.24 }, 0.7);
 
   // The idle demo: a point of light strums across, for people who haven't found out yet.
   const GHOST = { first: matchMedia('(pointer: coarse)').matches ? 4.5 : 6.5, every: 20, times: 3, span: 2.8 };
