@@ -18,18 +18,6 @@ Status: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked
 | Vercel project linked to the repo, preview per branch | Lead (owner approved) | ✅ |
 | Preview-check tool (`npm run preview:check`) + Protection Bypass for Automation (owner approved) | Lead | ✅ |
 
-## Next up (owner request, 2026-12-24): a hero section of light, `light-harp` (working title)
-Reference: the raycast.com hero, for inspiration only. What it does: large diagonal bars of light swell and slide behind a centred headline; their edges dissolve into film grain with a thin blue fringe, on near-black.
-
-Our version must be original: no copied layout, headline, colours or code. Proposed idea: the bars become the strings of a harp of light. Moving across them bends and strums them, each one flares and rings (with sound on), and the headline stays readable on top.
-
-| Item | Owner | Status |
-|------|-------|--------|
-| Teardown: grain dissolve, colour fringe, bar motion, contrast behind text | Researcher | ⬜ |
-| Original concept: arrangement, palette, headline, storyboard, phone layout | Designer | ⬜ |
-| Build: one TSL fragment shader plus DOM text; reuses `src/lab/sound.js` | Lead | ⬜ |
-| Checks: text contrast over moving light, reduced motion, phone frame rate | QA | ⬜ |
-
 ## Live: https://daniyal857.github.io/motionsite-experiments/
 Published 2026-12-24, reviewed by QA and the Designer.
 
@@ -41,6 +29,7 @@ Published 2026-12-24, reviewed by QA and the Designer.
 | Gus: shell stickers and puddle drums | ✅ PR #10 |
 | Dibble: sky garden | ✅ PR #11 |
 | Liquid: jelly drum, shape stamps, phone framing | ✅ PR #12 |
+| Light Harp: a playable hero of light, cobalt, leaning blades | ✅ PR #18 |
 
 Follow-ups: Dibble's sign touches the pause button on phones; Dibble wakes without climbing out of the burrow; a slow double-tap on Tikk's pencil (over 0.5 s) leaves a dot; lighter lip on the frost-bells; liquid frame rate not yet measured on a real phone.
 

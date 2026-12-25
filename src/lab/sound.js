@@ -22,6 +22,13 @@ const read = () => {
     return false;
   }
 };
+const chosen = () => {
+  try {
+    return sessionStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+};
 const write = (on) => {
   try {
     sessionStorage.setItem(KEY, on ? 'on' : 'off');
@@ -39,9 +46,11 @@ function noiseBuffer(ctx) {
   return noiseCache;
 }
 
-// The two building blocks. Both ramp from and to silence, so they can't click.
+const buffers = new WeakMap(); // sample data → AudioBuffer, so repeated notes share one copy
+
+// The building blocks. All ramp from and to silence, so they can't click.
 function builder(ctx, out, t0, pitch) {
-  const k = { end: 0 };
+  const k = { end: 0, sources: [] };
   const env = (at, dur, gain, attack) => {
     const g = ctx.createGain();
     const s = t0 + at;
@@ -92,10 +101,37 @@ function builder(ctx, out, t0, pitch) {
     src.start(s, Math.random() * 1.5);
     src.stop(s + dur + 0.02);
   };
+  // A ready-made mono sample (Float32Array at `rate`), optionally through a falling low-pass.
+  k.sample = ({ at = 0, data, rate = 44100, gain = 1, f = 0, to }) => {
+    const s = t0 + at;
+    const dur = data.length / rate;
+    const src = ctx.createBufferSource();
+    if (!buffers.has(data)) {
+      const buf = ctx.createBuffer(1, data.length, rate);
+      buf.getChannelData(0).set(data);
+      buffers.set(data, buf);
+    }
+    src.buffer = buffers.get(data);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain * UNIT, s);
+    g.gain.setValueAtTime(gain * UNIT, s + dur - 0.06);
+    g.gain.linearRampToValueAtTime(0, s + dur);
+    g.connect(out);
+    if (f) {
+      const b = ctx.createBiquadFilter();
+      b.type = 'lowpass';
+      b.Q.value = 0.3;
+      glide(b.frequency, f, to, s, dur);
+      src.connect(b).connect(g);
+    } else src.connect(g);
+    src.start(s);
+    k.sources.push(src);
+    k.end = Math.max(k.end, at + dur + 0.01);
+  };
   return k;
 }
 
-export function createSound({ voices, accent, guards = {} }) {
+export function createSound({ voices, accent, guards = {}, maxVoices = MAX_VOICES }) {
   let ctx = null;
   let master = null;
   let live = []; // one-shots now playing: { bus, until, long }
@@ -164,12 +200,12 @@ export function createSound({ voices, accent, guards = {} }) {
 
   /**
    * Play a voice. opts: t (sim time; events older than the last one are dropped, so replays
-   * after a seek stay silent), x (−1…1 pan), gain, plus anything the voice itself reads.
+   * after a seek stay silent), x (−1…1 pan), gain, tuned (no random pitch: for melodies), plus anything the voice itself reads.
    * Returns { stop } or null.
    */
   S.play = (name, opts = {}) => {
     if (!usable()) return null;
-    const { t, x = 0, gain = 1 } = opts;
+    const { t, x = 0, gain = 1, tuned = false } = opts;
     if (t !== undefined) {
       if (t < lastT) return null;
       lastT = t;
@@ -180,7 +216,7 @@ export function createSound({ voices, accent, guards = {} }) {
 
     live = live.filter((v) => v.until > now);
     const shorts = live.filter((v) => !v.long);
-    if (shorts.length >= MAX_VOICES) shorts[0].stop();
+    if (shorts.length >= maxVoices) shorts[0].stop();
 
     const bus = ctx.createGain();
     bus.gain.value = gain * (0.85 + Math.random() * 0.3); // ±1.5 dB
@@ -189,13 +225,14 @@ export function createSound({ voices, accent, guards = {} }) {
       pan.pan.value = Math.max(-0.5, Math.min(0.5, x * 0.5));
       bus.connect(pan).connect(master);
     } else bus.connect(master);
-    const k = builder(ctx, bus, now + 0.005, 0.97 + Math.random() * 0.06);
+    const k = builder(ctx, bus, now + 0.005, tuned ? 1 : 0.97 + Math.random() * 0.06);
     voices[name](k, opts);
     const v = {
       until: now + k.end,
       long: k.end > 2,
       stop() {
         bus.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+        for (const s of k.sources) s.stop(ctx.currentTime + 0.15); // faded out: free it now
         live = live.filter((o) => o !== v);
       },
     };
@@ -269,6 +306,13 @@ export function createSound({ voices, accent, guards = {} }) {
       level();
       setTimeout(() => !S.enabled && ctx.suspend(), 250);
     }
+  };
+  /** For a "play" button on the page: turns sound on, unless the visitor has already chosen. True if it did. */
+  S.offer = () => {
+    if (silent || S.enabled || chosen()) return false;
+    set(true, false);
+    write(true);
+    return true;
   };
   btn.addEventListener('click', () => {
     set(!S.enabled, true);
