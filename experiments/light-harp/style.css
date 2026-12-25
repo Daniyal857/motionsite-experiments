@@ -24,4 +24,5 @@
   .cta { min-height: 44px; }
 }
 /* No graphics: the words stay, over the poster. */
-.no-harp .harp, .no-harp .cta { display: none; }
+.no-harp .harp, .no-harp .cta, .no-harp .hero p { display: none; }
+.no-harp .lab-nogl.has-poster { background-size: cover; }
