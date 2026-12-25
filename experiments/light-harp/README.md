@@ -16,8 +16,11 @@ Move across to strum (faster = harder), tap to pluck, several fingers at once. V
 
 Reduced motion: strings are at rest and light up when played, without bending; no opening strum or idle demo. No WebGL: the poster and the write-up.
 
+## Choices
+The Theory panel switches the colour (cobalt, ember, violet, jade) and the blades (leaning, upright). Links can carry them: `?colour=violet&angle=upright`.
+
 ## Hooks
 `__lab.strum(d, gap)`, `__lab.pluck(i, d, p)`, `__lab.strings()`, `__lab.harp()`.
 
 ## Using it on a real page
-Replace the words in `index.html`; the quiet zone follows whatever box `#words` has. Colours are the `PALETTE` in `main.js`.
+Replace the words in `index.html`; the quiet zone follows whatever box `#words` has. Colours are `COLOURS` in `main.js`.

@@ -138,3 +138,18 @@ test('touch: sideways strums; up and down is left to the page', async ({ browser
   expect(await rung(page, 3)).toBeGreaterThan(1);
   await ctx.close();
 });
+
+test('the Theory panel changes the colours and the angle; the words stay readable in every one', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  await page.keyboard.press('t');
+  await expect(page.getByRole('radio', { name: 'Cobalt' })).toBeChecked();
+  for (const angle of ['Upright', 'Leaning']) await page.getByRole('radio', { name: angle }).check();
+  await page.getByRole('radio', { name: 'Upright' }).check();
+  expect(await page.evaluate(() => __lab.harp().angle)).toBe('upright');
+  await page.addStyleTag({ content: '.words > *, .lab-scrim, .lab-theory { opacity: 0 !important }' });
+  for (const colour of ['Ember', 'Violet', 'Jade']) {
+    await page.getByRole('radio', { name: colour }).check({ force: true });
+    await page.evaluate(() => (__lab.strum(0.05, 0.02), __lab.frame(20)));
+    expect(await behindWords(page), colour).toBeLessThan(0.183);
+  }
+});

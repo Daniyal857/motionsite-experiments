@@ -16,7 +16,6 @@ export function createLight(P) {
     fill: v4(), // middle of the light along the blade, half-length, amount, phase
     beat: v4(), // pulse start, pulse travel, pulse strength, hand nearby
     time: uniform(0),
-    seed: uniform(0),
     grain: uniform(1), // grain size in device pixels
     quiet: uniform(new Vector4()), // words: centre and half-size
     ghost: uniform(new Vector3()),
@@ -67,7 +66,7 @@ export function createLight(P) {
     const box = smoothstep(0.26, 0, length(max(abs(p.sub(U.quiet.xy)).sub(U.quiet.zw), 0)));
 
     // Film grain on CSS-sized cells, so it survives dense phone screens.
-    const cell = floor(screenCoordinate.xy.div(U.grain)).add(U.seed.mul(17));
+    const cell = floor(screenCoordinate.xy.div(U.grain));
     const n = hash(cell).sub(0.5).toVar();
     const n2 = hash(cell.add(411)).sub(0.5).toVar();
 
@@ -79,19 +78,21 @@ export function createLight(P) {
     const fill = F.z.mul(swell).mul(flow.mul(0.42).add(1)).add(en.mul(0.36).mul(swell.mul(0.7).add(0.3))).add(run.mul(0.4)).toVar();
 
     // The dissolve: soft and speckled, softer still while the string shakes.
-    const soft = clamp(fill, 0, 1).mul(0.26).add(0.012).add(B.w.mul(3));
+    const soft = clamp(fill, 0, 1).mul(0.2).add(0.01).add(B.w.mul(3));
     const reach = (extra) => smoothstep(soft, soft.negate(), u.sub(fill.add(extra)).add(n.mul(soft).mul(1.5)));
     const lit = reach(0).toVar();
     const leak = reach(soft.mul(0.42).add(0.012)).sub(lit).max(0);
 
     // Slow shade rolling down the blade, also grainy, gives it a curved, satin body.
     const roll = sin(s.mul(3.1).add(u.mul(1.9)).sub(U.time.mul(0.42)).add(F.w.mul(2.3)));
-    const shade = smoothstep(-0.95, 0.35, roll.add(n2.mul(0.5)).add(en.mul(0.55)).add(K.w.mul(0.2)));
+    const shade = smoothstep(-0.95, 0.35, roll.add(n2.mul(0.14)).add(en.mul(0.55)).add(K.w.mul(0.2)));
     const curve = float(1).sub(u.mul(0.42));
     const heat = clamp(shade.mul(curve).mul(0.92).add(en.mul(0.06)).add(run.mul(0.42)).mul(box.mul(-0.3).add(1)), 0, 1.25);
-    const ramp = mix(mix(C.deep, C.body, smoothstep(0, 0.62, heat)), C.pale, smoothstep(0.66, 1.25, heat.add(u.mul(0.16)).add(n2.mul(0.1))));
+    const ramp = mix(mix(C.deep, C.body, smoothstep(0, 0.62, heat)), C.pale, smoothstep(0.66, 1.25, heat.add(u.mul(0.16)).add(s.mul(0.34)).add(n2.mul(0.03))));
     const col = ramp.mul(lit).mul(heat.mul(0.75).add(0.25)).mul(en.mul(0.25).add(1)).toVar();
-    col.addAssign(C.leak.mul(leak).mul(shade.mul(0.5).add(0.5)).mul(en.mul(0.5).add(1)));
+    // The ember gathers low on the left and is gone by the upper right.
+    const low = smoothstep(0.95, 0.1, st.x.mul(0.55).add(st.y.mul(0.6)));
+    col.addAssign(C.leak.mul(leak).mul(low).mul(shade.mul(0.5).add(0.5)).mul(en.mul(0.5).add(1)));
 
     // The string itself: a fine bright line on the seam, only where there is light.
     col.mulAssign(smoothstep(0, U.px.mul(1.6), d).mul(0.85).add(0.15)); // smooth the seam
@@ -103,7 +104,7 @@ export function createLight(P) {
     col.addAssign(C.body.mul(exp(u.mul(-5)).mul(swell).mul(en.mul(0.1).add(0.018))));
 
     const mapped = col.div(col.mul(0.12).add(1));
-    const vig = smoothstep(0.86, 0.3, length(st.sub(0.5).mul(vec2(1.2, 1.05))));
+    const vig = smoothstep(0.72, 0.24, length(st.sub(0.5).mul(vec2(1.2, 1))));
     const g = length(p.sub(U.ghost.xy));
     const spot = vec3(1).mul(exp(g.div(0.006).pow(2).negate()).add(exp(g.div(0.024).negate()).mul(0.3))).mul(U.ghost.z).mul(0.7);
     const marker = smoothstep(0.0085, 0.0065, length(p.sub(U.mark.xy))).mul(U.mark.z);
@@ -113,5 +114,5 @@ export function createLight(P) {
     all.mulAssign(mix(float(1), float(0.16).div(max(lum, 0.16)), box));
     return vec4(max(all.add(vec3(1).mul(marker)).add(n.mul(0.007)), 0), 1);
   })();
-  return { U, colorNode };
+  return { U, C, colorNode };
 }

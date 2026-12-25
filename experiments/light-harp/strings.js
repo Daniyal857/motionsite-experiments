@@ -11,33 +11,36 @@ export function makeStrings(n) {
   return Array.from({ length: n }, (_, i) => ({ i, env: [0, 0, 0], sway: 0, vel: 0, energy: 0, shine: 0, spark: 0, near: 0, lean: 0, pulse: 0, age: 9, last: -9 }));
 }
 
-const TILT = 0.6; // lean of the middle string from vertical, in radians
-const FAR = 2.7; // distance from the middle of the page to the point where all strings would meet
+// Two arrangements. tilt: lean of the middle string from vertical, in radians. far: distance from
+// the middle of the page to the point where all strings would meet. wide: blade width factor.
+export const ANGLES = { lean: { tilt: 0.6, far: 2.7, wide: 1 }, upright: { tilt: 0, far: 1.25, wide: 0.95 } };
 
 /** Blade width in the middle of the page, in screen heights. */
-const widthFor = (aspect) => Math.min(0.205, 0.105 + aspect * 0.07);
-const reachOf = (aspect) => (aspect / 2) * Math.cos(TILT) + 0.5 * Math.sin(TILT);
+const widthFor = (aspect, A) => Math.min(0.205, 0.105 + aspect * 0.07) * A.wide;
 
 /** Enough strings to cover the page and one more on each side; always odd, so one is in the middle. */
-export const countFor = (aspect) => Math.min(MAX, 2 * Math.ceil((reachOf(aspect) / widthFor(aspect)) * 1.3 + 0.5) + 1);
+export const countFor = (aspect, A) => {
+  const reach = (aspect / 2) * Math.cos(A.tilt) + 0.5 * Math.sin(A.tilt);
+  return Math.min(MAX, 2 * Math.ceil((reach / widthFor(aspect, A)) * 1.3 + 0.5) + 1);
+};
 
-/** Strings lean across the page in a very slight fan, from a point far below its left side. */
-export function layoutStrings(strings, aspect) {
+/** Strings cross the page in a slight fan, from a point far below it. */
+export function layoutStrings(strings, aspect, A) {
   const n = strings.length;
-  const step = widthFor(aspect) / FAR;
-  const half = (aspect / 2) * Math.sin(TILT) + 0.5 * Math.cos(TILT) + 0.22;
-  const vp = [aspect / 2 - Math.sin(TILT) * FAR, 0.5 - Math.cos(TILT) * FAR];
+  const step = widthFor(aspect, A) / A.far;
+  const half = (aspect / 2) * Math.sin(A.tilt) + 0.5 * Math.cos(A.tilt) + 0.22; // past the page at both ends
+  const vp = [aspect / 2 - Math.sin(A.tilt) * A.far, 0.5 - Math.cos(A.tilt) * A.far];
   strings.forEach((s, i) => {
     const k = i - (n - 1) / 2;
-    const th = TILT + k * step;
+    const th = A.tilt + k * step;
     s.k = k;
     s.u = k / ((n - 1) / 2);
     s.dir = [Math.sin(th), Math.cos(th)];
-    s.from = [vp[0] + s.dir[0] * (FAR - half), vp[1] + s.dir[1] * (FAR - half)];
+    s.from = [vp[0] + s.dir[0] * (A.far - half), vp[1] + s.dir[1] * (A.far - half)];
     s.len = 2 * half;
     s.bow = 0;
   });
-  return { vp, first: TILT - ((n - 1) / 2) * step, step };
+  return { vp, first: A.tilt - ((n - 1) / 2) * step, step };
 }
 
 /** Where a point sits relative to a string: p along it, d to the side of where it is now. */

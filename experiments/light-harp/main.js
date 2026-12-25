@@ -1,4 +1,4 @@
-import { Scene, OrthographicCamera, Mesh, PlaneGeometry, MeshBasicNodeMaterial } from 'three/webgpu';
+import { Color, Scene, OrthographicCamera, Mesh, PlaneGeometry, MeshBasicNodeMaterial } from 'three/webgpu';
 import gsap from 'gsap';
 import { flags, lab, makeRandom, setReady } from '../../src/lab/hooks.js';
 import { boot } from '../../src/lab/renderer.js';
@@ -7,11 +7,18 @@ import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
 import { createSound } from '../../src/lab/sound.js';
 import { voices, guards, noteHz } from './sound.js';
 import { createLight } from './light.js';
-import { makeStrings, layoutStrings, locate, countFor, pluck, stepStrings } from './strings.js';
+import { ANGLES, makeStrings, layoutStrings, locate, countFor, pluck, stepStrings } from './strings.js';
 import poster from './thumb.webp';
 import './style.css';
 
-const PALETTE = { bg: '#05060A', deep: '#0A1A8C', body: '#2B4DFF', pale: '#8FABFF', leak: '#FF5A2A' };
+const COLOURS = {
+  cobalt: { bg: '#05060A', deep: '#0A1A8C', body: '#2B4DFF', pale: '#8FABFF', leak: '#FF5A2A' },
+  ember: { bg: '#080605', deep: '#7A1F05', body: '#FF6A1A', pale: '#FFB98A', leak: '#1F6F9E' },
+  violet: { bg: '#07050B', deep: '#3A0A86', body: '#8A35FF', pale: '#CFA0FF', leak: '#FF7A3D' },
+  jade: { bg: '#040807', deep: '#04483F', body: '#0FA982', pale: '#8FE8C8', leak: '#5B4BFF' },
+};
+const query = new URLSearchParams(location.search);
+const choice = { colour: COLOURS[query.get('colour')] ? query.get('colour') : 'cobalt', angle: ANGLES[query.get('angle')] ? query.get('angle') : 'lean' };
 const DT = 1 / 240;
 const RETRIGGER = 0.07; // seconds before the same string can be plucked again
 const LEAN = 0.0036; // strings lean this far toward a nearby hand (screen heights)
@@ -27,7 +34,7 @@ const created = await boot(stage, (el) => showNoGL(el, { poster }));
 if (!created) document.documentElement.classList.add('no-harp');
 else {
   const { renderer, backend } = created;
-  const { U, colorNode } = createLight(PALETTE);
+  const { U, C, colorNode } = createLight(COLOURS[choice.colour]);
   const scene = new Scene();
   scene.add(new Mesh(new PlaneGeometry(2, 2), new MeshBasicNodeMaterial({ colorNode })));
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -37,13 +44,13 @@ else {
   const layout = () => {
     const h = innerHeight;
     const aspect = innerWidth / h;
-    const n = countFor(aspect);
+    const n = countFor(aspect, ANGLES[choice.angle]);
     if (n !== strings.length) {
       strings = makeStrings(n);
       auto = [];
       harp.setAttribute('aria-label', `Light harp, ${n} strings. Left and right arrows choose a string, Space plucks it, Shift with an arrow strums.`);
     }
-    const F = layoutStrings(strings, aspect);
+    const F = layoutStrings(strings, aspect, ANGLES[choice.angle]);
     U.aspect.value = aspect;
     U.count.value = n;
     U.from.value.set(F.vp[0], F.vp[1], F.first, F.step);
@@ -89,7 +96,7 @@ else {
     simT = 0;
     rnd = makeRandom(4);
     strings = makeStrings(strings.length);
-    layoutStrings(strings, U.aspect.value);
+    layoutStrings(strings, U.aspect.value, ANGLES[choice.angle]);
     auto = [];
     recent = [];
     ghost = null;
@@ -157,14 +164,13 @@ else {
     const open = reduced ? 1 : G.reveal;
     const now = reduced ? 6 : simT;
     U.time.value = now;
-    U.seed.value = reduced ? 0 : Math.floor(simT * 12) % 64;
     const still = reduced ? 0 : 1; // reduced motion: strings light up but don't move
     strings.forEach((s, i) => {
       const x = s.k + 0.5; // blade position, 0 in the middle
       const lift = Math.min(1, Math.max(0, open * 1.9 - 0.9 * Math.min(1, Math.abs(x) / 5))); // opens from the middle out
       U.line.array[i].set(s.from[0], s.from[1], s.dir[0], s.dir[1]);
       U.body.array[i].set(s.len, (s.sway + s.lean) * still, s.shine, Math.hypot(...s.env) * still);
-      const amount = 1.12 * Math.exp(-((x / 2.15) ** 2)) + 0.1 + 0.1 * Math.sin(now * 0.31 + i * 1.7) * Math.exp(-((x / 4) ** 2)) + s.near * 0.12 + (i === chosen ? 0.35 : 0);
+      const amount = 1.14 * Math.exp(-((x / 1.95) ** 2)) + 0.05 + 0.1 * Math.sin(now * 0.31 + i * 1.7) * Math.exp(-((x / 4) ** 2)) + s.near * 0.12 + (i === chosen ? 0.35 : 0);
       U.fill.array[i].set(0.15 * Math.sin(now * 0.21 + i * 0.9) - x * 0.07 - (1 - lift) * 0.7, (0.4 * Math.exp(-((x / 3.4) ** 2)) + 0.17) * (0.4 + 0.6 * lift), amount * lift, i * 2.1);
       U.beat.array[i].set(s.pulse, s.age * 0.95, Math.exp(-s.age * 2.8) * s.spark * still, s.near);
     });
@@ -253,6 +259,27 @@ else {
   });
   harp.addEventListener('blur', () => (chosen = -1));
 
+  // --- Choices in the Theory panel ---
+  const paint = (now) => {
+    const P = COLOURS[choice.colour];
+    for (const [name, hex] of Object.entries(P)) {
+      const to = new Color(hex);
+      if (now) C[name].value.copy(to);
+      else gsap.to(C[name].value, { r: to.r, g: to.g, b: to.b, duration: 0.6, ease: 'power2.inOut', overwrite: true });
+    }
+    document.documentElement.style.setProperty('--harp', P.body);
+    document.documentElement.style.setProperty('--harp-ring', P.leak);
+  };
+  for (const input of document.querySelectorAll('#lab-theory .choices input')) {
+    input.checked = choice[input.name] === input.value;
+    input.addEventListener('change', () => {
+      choice[input.name] = input.value;
+      if (input.name === 'colour') paint(reduced || flags.freeze);
+      else layout();
+    });
+  }
+  paint(true);
+
   layout();
   reset();
   addEventListener('resize', layout);
@@ -261,7 +288,7 @@ else {
   lab.strum = (d = 0.034, gap = 0.032) => ((auto = []), strumAll(simT, gap, d));
   lab.pluck = (i, d = 0.04, p = 0.45) => ring(strings[i], p, d);
   lab.strings = () => strings.map((s) => ({ last: s.last, energy: s.energy, env: s.env[0], x: s.from[0] + (s.dir[0] / s.dir[1]) * (0.5 - s.from[1]) })); // x where it crosses mid-height
-  lab.harp = () => ({ chosen, touched, ghost: !!ghost, queued: auto.length });
+  lab.harp = () => ({ ...choice, chosen, touched, ghost: !!ghost, queued: auto.length });
   await startLoop(renderer, frame);
   setReady(backend);
 }

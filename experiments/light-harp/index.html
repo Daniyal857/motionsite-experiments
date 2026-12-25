@@ -18,6 +18,20 @@
     <div class="harp" id="harp" role="group" tabindex="0" aria-label="Light harp"></div>
 
     <template id="theory">
+      <form class="choices">
+        <fieldset>
+          <legend>Colour</legend>
+          <label><input type="radio" name="colour" value="cobalt" checked /><i style="--a: #2B4DFF; --b: #FF5A2A"></i>Cobalt</label>
+          <label><input type="radio" name="colour" value="ember" /><i style="--a: #FF6A1A; --b: #1F6F9E"></i>Ember</label>
+          <label><input type="radio" name="colour" value="violet" /><i style="--a: #8A35FF; --b: #FF7A3D"></i>Violet</label>
+          <label><input type="radio" name="colour" value="jade" /><i style="--a: #0FA982; --b: #5B4BFF"></i>Jade</label>
+        </fieldset>
+        <fieldset>
+          <legend>Blades</legend>
+          <label><input type="radio" name="angle" value="lean" checked />Leaning</label>
+          <label><input type="radio" name="angle" value="upright" />Upright</label>
+        </fieldset>
+      </form>
       <h2>1. A string is a few waves at once</h2>
       <p>
         A pulled string is a bent line with a corner at your finger. Let go, and that shape turns out to be a sum of
