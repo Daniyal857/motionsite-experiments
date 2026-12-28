@@ -1,0 +1,9 @@
+{
+  "slug": "break-the-ice",
+  "title": "Break the Ice",
+  "summary": "A hero behind a frosted window: melt it with your hand, and it grows back.",
+  "tags": ["tsl", "shader", "simulation", "sound"],
+  "date": "2026-12-28",
+  "status": "wip",
+  "qa": { "times": [1, 5] }
+}
