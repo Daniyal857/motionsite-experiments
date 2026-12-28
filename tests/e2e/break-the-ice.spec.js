@@ -1,5 +1,6 @@
 // Break the Ice: melting, freezing again, breath, keyboard, touch, readable words, calm version.
 import { test, expect } from './support/lab.js';
+import { createGlass } from '../../experiments/break-the-ice/glass.js';
 
 const URL = '/experiments/break-the-ice/';
 const HELD = 'webgl&freeze&t=5';
@@ -228,4 +229,25 @@ test('water: beads form where ice melts, grow, and some let go and run', async (
   expect(seen.running).toBeGreaterThan(0);
   expect(seen.running).toBeLessThan(drops / 2); // most of them hold on
   expect(seen.largest).toBeLessThan(0.025);
+});
+
+test('a breath costs about as much as a quiet moment, so the frame rate holds', () => {
+  const glass = createGlass();
+  glass.resize(2.1, [{ x: 1.05, y: 0.55, w: 0.4, h: 0.05 }]);
+  glass.reset();
+  const time = (act) => {
+    const each = [];
+    for (let i = 0; i < 80; i++) {
+      const t = performance.now();
+      act();
+      glass.step(1 / 60, 0.085, 1, Math.random, false);
+      each.push(performance.now() - t);
+    }
+    return each.sort((a, b) => a - b)[40];
+  };
+  time(() => {}); // warm up
+  const quiet = time(() => {});
+  const mist = time(() => glass.mist({ x: 1.05, y: 0.5 }, 0.95, 0.03));
+  const thaw = time(() => glass.thaw({ x: 1.05, y: 0.5 }, 0.65, 0.95));
+  expect(Math.max(mist, thaw) / quiet).toBeLessThan(6); // was 13 when the fog's edge was worked out every time
 });

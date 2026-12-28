@@ -9,16 +9,23 @@ const spike = (x, y) => {
   return s - Math.floor(s);
 };
 const hills = (x, y) => {
-  const [i, j] = [Math.floor(x), Math.floor(y)];
-  const [u, v] = [x - i, y - j].map((f) => f * f * (3 - 2 * f));
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  let u = x - i;
+  let v = y - j;
+  u *= u * (3 - 2 * u);
+  v *= v * (3 - 2 * v);
   const a = spike(i, j) + (spike(i + 1, j) - spike(i, j)) * u;
   const b = spike(i, j + 1) + (spike(i + 1, j + 1) - spike(i, j + 1)) * u;
   return (a + (b - a) * v) * 2 - 1;
 };
 
+const ragged = (px, py) => hills(px * 5.5 + 3, py * 5.5) * 0.55 + hills(px * 15, py * 15 + 8) * 0.3 + hills(px * 38, py * 38) * 0.15;
+const smooth = (x) => x * x * (3 - 2 * x);
+
 export function createGlass() {
   const G = { cols: 0, rows: ROWS, data: null, drops: [] };
-  let ice, next, wet, heat, cap, words, fog;
+  let ice, next, wet, heat, cap, words, fog, torn, warmth;
   let boxes = [];
 
   /** boxes: the lines of text, as centre and half size in screen heights. */
@@ -26,7 +33,7 @@ export function createGlass() {
     G.aspect = aspect;
     G.cols = Math.round(ROWS * aspect);
     const n = G.cols * ROWS;
-    [ice, next, wet, heat, cap, words, fog] = Array.from({ length: 7 }, () => new Float32Array(n));
+    [ice, next, wet, heat, cap, words, fog, torn, warmth] = Array.from({ length: 9 }, () => new Float32Array(n));
     G.data = new Uint8Array(n * 4);
     boxes = textBoxes;
     for (let y = 0; y < ROWS; y++) {
@@ -37,17 +44,18 @@ export function createGlass() {
         cap[y * G.cols + x] = 0.8 + 0.28 * Math.exp(-edge * 4.2);
         let near = 9;
         for (const b of boxes) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(px - b.x) - b.w * 0.94) * 0.85, Math.max(0, Math.abs(py - b.y) - b.h * 0.8)));
+        torn[y * G.cols + x] = ragged(px, py);
         // 0 on the words, 1 away from them, with a wandering edge.
         const wander = Math.sin(px * 13 + 1.3) * Math.sin(py * 17) * 0.03 + Math.sin(px * 31) * Math.sin(py * 27 + 2) * 0.018 + Math.sin(px * 71 + py * 40) * Math.sin(py * 83) * 0.01;
         words[y * G.cols + x] = Math.min(1, Math.max(0, near + wander * Math.min(1, near * 14) - 0.002) / 0.12);
+        warmth[y * G.cols + x] = smooth(words[y * G.cols + x]);
       }
     }
   };
 
   G.fill = () => {
-    for (let i = 0; i < ice.length; i++) ice[i] = cap[i] * smooth(words[i]);
+    for (let i = 0; i < ice.length; i++) ice[i] = cap[i] * warmth[i];
   };
-  const smooth = (x) => x * x * (3 - 2 * x);
 
   /** Warmth along a path from a to b. */
   G.warm = (a, b, radius, power) => {
@@ -64,7 +72,7 @@ export function createGlass() {
         const px = (x + 0.5) / ROWS - a.x;
         const py = (y + 0.5) / ROWS - a.y;
         const s = Math.min(1, Math.max(0, (px * dx + py * dy) / len));
-        const d = Math.hypot(px - dx * s, py - dy * s) / radius;
+        const d = Math.sqrt((px - dx * s) ** 2 + (py - dy * s) ** 2) / radius;
         if (d < 1) {
           const i = y * cols + x;
           heat[i] = Math.min(1.6, Math.max(heat[i], power * (1 - d) * (1 + d * 0.6)));
@@ -79,16 +87,15 @@ export function createGlass() {
       for (let x = Math.max(0, Math.floor((p.x - r) * ROWS)); x <= Math.min(cols - 1, Math.ceil((p.x + r) * ROWS)); x++) {
         const px = (x + 0.5) / ROWS;
         const py = (y + 0.5) / ROWS;
-        const d = Math.hypot(px - p.x, py - p.y) / r;
+        const d = Math.sqrt((px - p.x) ** 2 + (py - p.y) ** 2) / r;
         if (d < 1) fn(y * cols + x, d, px, py);
       }
     }
   };
-  const ragged = (px, py) => hills(px * 5.5 + 3, py * 5.5) * 0.55 + hills(px * 15, py * 15 + 8) * 0.3 + hills(px * 38, py * 38) * 0.15;
   /** Breath settles as fog, thinner toward a wandering edge; never on the warm words themselves. */
-  G.mist = (p, r, amount) => around(p, r, (i, d, px, py) => (fog[i] = Math.min(1, fog[i] + amount * Math.max(0, Math.min(1, (1 - d + ragged(px, py) * 0.34) * 2.2)) * (0.22 + 0.78 * words[i]))));
+  G.mist = (p, r, amount) => around(p, r, (i, d) => (fog[i] = Math.min(1, fog[i] + amount * Math.max(0, Math.min(1, (1 - d + torn[i] * 0.34) * 2.2)) * (0.22 + 0.78 * words[i]))));
   /** Warm breath: the ice gives way in a wandering patch, not a circle. */
-  G.thaw = (p, r, power) => around(p, r * 1.3, (i, d, px, py) => (heat[i] = Math.max(heat[i], power * Math.max(0, Math.min(1, (1 - d * 1.3 + ragged(px, py) * 0.42) * 2.4)))));
+  G.thaw = (p, r, power) => around(p, r * 1.3, (i, d) => (heat[i] = Math.max(heat[i], power * Math.max(0, Math.min(1, (1 - d * 1.3 + torn[i] * 0.42) * 2.4)))));
   /** A fingertip wipes a thin clear line through fog. */
   G.rub = (a, b, r) => {
     const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (r * 0.5)));
@@ -208,7 +215,7 @@ export function createGlass() {
       for (let x = 0; x < cols; x++, i++) {
         const v = ice[i];
         const near = ((x ? ice[i - 1] : 1) + (x < cols - 1 ? ice[i + 1] : 1) + (y ? ice[i - cols] : 1) + (y < ROWS - 1 ? ice[i + cols] : 1)) / 4;
-        const limit = cap[i] * (1 - clear * (1 - smooth(words[i])));
+        const limit = cap[i] * (1 - clear * (1 - warmth[i]));
         const h = heat[i];
         let w = v;
         if (h > 0.05) {
