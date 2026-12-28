@@ -28,7 +28,7 @@ export function createGarden({ shape, life, blades, flowers }) {
     fade: uniform(1),
   };
   const c = (h) => uniform(new Color(h));
-  const C = { wall: c('#F3F1E8'), shade: c('#A9AFBA'), sun: c('#FFF1D8'), dark: c('#1B3A12'), leaf: c('#5E9A2A'), fresh: c('#CDE86A'), daisy: c('#FFFDF4'), poppy: c('#FF9277'), corn: c('#93A8F5'), yolk: c('#FFB81F') };
+  const C = { wall: c('#F3F1E8'), shade: c('#A9AFBA'), sun: c('#FFF1D8'), dark: c('#1B3A12'), leaf: c('#5E9A2A'), fresh: c('#CDE86A'), daisy: c('#FFFDF4'), poppy: c('#FF8E78'), deep: c('#D9503F'), eye: c('#7A2420'), corn: c('#93A8F5'), yolk: c('#FFB81F') };
   const sun = vec3(SUN.x, SUN.y, SUN.z);
   const uvOf = (p) => vec2(p.x.div(U.view.x).add(0.5), p.y.div(U.view.y).add(0.5));
   const far = (p) => texture(shape, uvOf(p)).level(0).r.sub(128 / 255).mul((255 / 127) * 0.08);
@@ -119,7 +119,7 @@ export function createGarden({ shape, life, blades, flowers }) {
     const bend = t.mul(t);
     const long = trait.y.mul(g);
     const out = dir.mul(trait.w.mul(t).add(bend.mul(trait.w).mul(0.7))).add(vec2(0.35, 0.12).mul(breeze(spot.xy)).mul(bend).mul(0.5)).add(push(spot.xy).mul(bend).mul(1.5));
-    const q = spot.xy.add(out.mul(long)).add(across.mul(positionGeometry.x).mul(0.0046).mul(g.mul(0.5).add(0.5)).mul(smoothstep(0, 0.05, g)));
+    const q = spot.xy.add(out.mul(long)).add(across.mul(positionGeometry.x).mul(trait.y.mul(0.13).add(0.0014)).mul(g.mul(0.5).add(0.5)).mul(smoothstep(0, 0.05, g)));
     return vec3(q, spot.z.sub(0.002).add(long.mul(t).mul(bend.mul(-0.35).add(1))));
   })();
   grass.colorNode = Fn(() => {
@@ -158,13 +158,15 @@ export function createGarden({ shape, life, blades, flowers }) {
     const b = positionGeometry.y;
     const button = smoothstep(8.5, 8.6, positionGeometry.z);
     const R = trait.y.mul(g);
-    const turn = trait.x.add(positionGeometry.z.mul(Math.PI / 4));
-    const wide = sin(a.pow(mix(float(0.9), float(1.5), corn)).mul(2.75)).add(0.06).mul(mix(mix(float(0.27), float(0.62), poppy), float(0.33), corn));
+    const turn = trait.x.add(positionGeometry.z.mul(mix(float(Math.PI / 4), float((Math.PI * 2) / 5), poppy))); // coral has five petals, the others eight
+    const wide = sin(a.pow(mix(float(0.9), float(1.5), corn)).mul(2.75)).add(0.06).mul(mix(mix(float(0.27), float(0.56), poppy), float(0.33), corn));
     const cup = a.mul(a).mul(mix(mix(float(0.16), float(0.72), poppy), float(0.42), corn)).add(g.oneMinus().mul(a).mul(1.2)); // petals open as it grows
-    const flat = vec2(cos(turn), sin(turn)).mul(a).add(vec2(sin(turn).negate(), cos(turn)).mul(b).mul(wide));
-    const petal = vec3(flat.mul(g.mul(0.45).add(0.55)), cup.sub(b.mul(b).mul(0.08)).add(mix(float(0), positionGeometry.z.mod(2).mul(0.06), poppy)));
+    const spare = mix(float(1), smoothstep(4.6, 4.4, positionGeometry.z), poppy);
+    const notch = poppy.mul(smoothstep(0.7, 1, a)).mul(b.abs().oneMinus()).mul(0.24).oneMinus();
+    const flat = vec2(cos(turn), sin(turn)).mul(a).mul(notch).add(vec2(sin(turn).negate(), cos(turn)).mul(b).mul(wide));
+    const petal = vec3(flat.mul(spare).mul(g.mul(0.45).add(0.55)), cup.sub(b.mul(b).mul(0.08)).add(mix(float(0), positionGeometry.z.mod(2).mul(0.06), poppy)));
     const ring = a.mul(6.2832);
-    const dome = vec3(vec2(cos(ring), sin(ring)).mul(b).mul(mix(mix(float(0.27), float(0.2), poppy), float(0.24), corn)), mix(float(0.24), float(0.06), b));
+    const dome = vec3(vec2(cos(ring), sin(ring)).mul(b).mul(mix(mix(float(0.27), float(0.23), poppy), float(0.24), corn)), mix(float(0.24), float(0.06), b));
     const h = mix(petal, dome, button);
     // The head looks toward the light and nods in the breeze.
     const nod = breeze(spot.xy).mul(0.006).mul(g);
@@ -181,10 +183,10 @@ export function createGarden({ shape, life, blades, flowers }) {
     const p = varying(spot.xy);
     const poppy = smoothstep(0.5, 0.6, kind).mul(smoothstep(1.6, 1.5, kind));
     const corn = smoothstep(1.5, 1.6, kind);
-    const hue = mix(mix(C.daisy, C.poppy, poppy), C.corn, corn);
+    const hue = mix(mix(C.daisy, mix(C.deep, C.poppy, smoothstep(0.2, 0.9, a)), poppy), C.corn, corn);
     const vein = abs(sin(b.mul(9))).mul(0.08);
     const petal = hue.mul(smoothstep(0, 0.75, a).mul(0.42).add(0.6)).mul(vein.oneMinus());
-    const heart = mix(mix(C.yolk, C.poppy.mul(vec3(0.62, 0.3, 0.3)), poppy), C.yolk.mul(1.02), corn).mul(b.mul(-0.35).add(1.05));
+    const heart = mix(mix(C.yolk, C.eye, poppy), C.yolk.mul(1.02), corn).mul(b.mul(-0.35).add(1.05));
     const light = lightOn(p);
     return vec4(mix(petal, heart, button).mul(C.shade.mul(0.72).add(C.sun.mul(light).mul(0.86))).mul(U.fade), 1);
   })();
@@ -231,11 +233,12 @@ export function createGarden({ shape, life, blades, flowers }) {
       S.needsUpdate = T.needsUpdate = true;
       return k;
     };
-    const scale = Math.min(1, 0.45 + carved.size * 1.6); // smaller words get finer plants
-    scatter(grassMesh, blades, 0.008, (d) => [0.04 + random() * 0.5, random() * 6.283, (0.009 + random() ** 2.2 * 0.021) * scale, random(), 0.3 + random() * 0.8 + (d < 0.008 ? 0.25 : 0)]);
-    const n = scatter(flowerMesh, flowers, 0.004, () => {
+    const scale = Math.min(1, Math.max(0.3, carved.size * 2.05)); // smaller words get finer plants, so letters stay open
+    scatter(grassMesh, blades, -0.0016 * scale, // a hair of bare edge keeps the outline
+      (d) => [0.04 + random() * 0.5, random() * 6.283, (0.009 + random() ** 2.2 * 0.021) * scale, random(), (0.3 + random() * 0.8) * Math.min(1, 0.35 + d / (0.016 * scale))]);
+    const n = scatter(flowerMesh, flowers, -0.005 * scale, () => {
       const kind = random() < 0.5 ? 0 : random() < 0.42 ? 1 : 2;
-      return [0.5 + random() * 0.27, random() * 6.283, (kind === 1 ? 0.0205 : kind === 2 ? 0.0135 : 0.0185) * (0.62 + random() * 0.7) * scale, kind, (0.012 + random() * 0.014) * scale];
+      return [0.5 + random() * 0.27, random() * 6.283, (kind === 1 ? 0.0178 : kind === 2 ? 0.0135 : 0.0185) * (0.62 + random() * 0.7) * scale, kind, (0.012 + random() * 0.014) * scale];
     }, 0.86);
     const S = flowerMesh.geometry.getAttribute('spot');
     return Array.from({ length: n }, (_, i) => ({ x: S.getX(i), y: S.getY(i), at: S.getW(i) + 0.1, open: false }));

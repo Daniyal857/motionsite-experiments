@@ -2,7 +2,6 @@
 // distance field (how far each point is from the nearest edge), which gives height, bevel and shape.
 export const DEEP = 0.075; // how far the letters stand out, in screen heights
 export const BEVEL = 0.016;
-const COLS = 760;
 
 // Exact distance transform in one dimension (Felzenszwalb and Huttenlocher).
 function pass(f, n, d, v, z) {
@@ -45,8 +44,8 @@ function transform(grid, w, h) {
 
 /** view: { wide, tall } of the ground in screen heights; place: { y, width, height } for the word. */
 export function carve(word, view, place) {
-  const w = COLS;
-  const h = Math.round((COLS * view.tall) / view.wide);
+  const w = view.wide < 1 ? 560 : 1050; // fine enough for smooth edges, quick enough to follow typing
+  const h = Math.round((w * view.tall) / view.wide);
   const unit = w / view.wide; // cells per screen height
   const c = document.createElement('canvas');
   c.width = w;

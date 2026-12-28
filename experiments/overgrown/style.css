@@ -6,11 +6,14 @@
 .foot { position: fixed; left: 0; right: 0; bottom: 9vh; z-index: 5; display: grid; justify-items: center; gap: 18px; padding: 0 20px; text-align: center; pointer-events: none; }
 .foot p { margin: 0; max-width: 40ch; padding: 8px 18px; font-size: clamp(1.0625rem, 1.6vw, 1.375rem); line-height: 1.35; font-weight: 500; color: #1D2A14; background: rgb(250 250 243 / 0.88); border-radius: 14px; }
 .tools { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 6px; background: #FFFCF5; border-radius: 999px; box-shadow: 0 14px 40px rgb(44 56 32 / 0.24); }
-.tools input { width: 11ch; min-height: 48px; padding: 0 8px 0 20px; font: 600 1.125rem/1 var(--font); color: #1D2A14; background: none; border: 0; border-radius: 999px; }
+.tools label { display: grid; place-items: center; width: 40px; height: 48px; margin: 0 -10px 0 8px; color: #4E5A47; cursor: text; }
+.tools input { width: 11ch; min-height: 40px; margin: 0 10px 0 4px; padding: 0 4px; caret-color: #2F4A24; font: 600 1.125rem/1 var(--font); color: #1D2A14; background: none; border: 0; border-bottom: 2px solid #A89F8E; border-radius: 0; outline: none; }
 .tools input::placeholder { color: #6A7060; }
 .tools button { min-height: 48px; padding: 0 24px; font: 600 1rem/1 var(--font); color: #fff; background: #2C5A17; border: 0; border-radius: 999px; cursor: pointer; }
 .tools button:hover { background: #38701E; }
-.tools :focus-visible { outline: 2px solid #1D3312; outline-offset: 2px; }
+.tools input:focus { border-bottom-color: #2C5A17; }
+.tools:has(input:focus) { box-shadow: 0 0 0 2px #2F4A24, 0 14px 40px rgb(44 56 32 / 0.24); }
+.tools button:focus-visible { outline: 2px solid #1D3312; outline-offset: 2px; }
 .lab-bar { background: rgb(28 34 24 / 0.86); }
 @media (max-height: 480px) { .foot { bottom: 12px; gap: 8px; } .foot p { display: none; } }
 .no-garden .plot, .no-garden .foot { display: none; }
