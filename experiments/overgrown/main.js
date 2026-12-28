@@ -5,6 +5,7 @@ import { startLoop } from '../../src/lab/clock.js';
 import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
 import { createSound } from '../../src/lab/sound.js';
 import { createCursor } from '../../src/lab/cursor.js';
+import { createPace } from '../../src/lab/pace.js';
 import { carve } from './letters.js';
 import { createLife } from './life.js';
 import { createGarden, IVY, TILT } from './garden.js';
@@ -272,7 +273,9 @@ else {
     plantWord();
     spot.on = 0;
   };
+  const pace = createPace(renderer);
   function frame(time) {
+    pace();
     if (time < simT - 1e-6) reset();
     while (simT + DT <= time + 1e-9) step();
     U.time.value = reduced ? 3 : simT;
