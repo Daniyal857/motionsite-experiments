@@ -120,7 +120,7 @@ export function createLight({ outside, ferns, glass }) {
     const bq = fract(cellp).sub(vec2(hash(cell), hash(cell.add(9))).mul(0.62).add(0.19)).div(br).toVar();
     const bd = length(bq);
     const there = smoothstep(0.16, 0.3, wet.sub(hash(cell.add(13)).mul(0.5))).mul(smoothstep(0.14, 0.04, L)).mul(smoothstep(0.5, 0.56, hash(cell.add(21))));
-    const bead = street(st.sub(vec2(bq.x.div(U.aspect), bq.y).mul(0.05)), float(1.5)).mul(1.35).add(C.ice.mul(smoothstep(0.5, 0.15, length(bq.sub(vec2(-0.35, 0.4)))).mul(0.55))).add(C.ice.mul(smoothstep(0.55, 1, bd).mul(max(bq.y.sub(bq.x), 0)).mul(0.1)));
+    const bead = street(st.sub(vec2(bq.x.div(U.aspect), bq.y).mul(0.05)), float(1.5)).mul(1.35).add(C.ice.mul(0.13)).add(C.ice.mul(smoothstep(0.5, 0.15, length(bq.sub(vec2(-0.35, 0.4)))).mul(0.55))).add(C.ice.mul(smoothstep(0.55, 1, bd).mul(max(bq.y.sub(bq.x), 0)).mul(0.4)));
     col.assign(mix(col, bead, smoothstep(1, 0.86, bd).mul(there)));
 
     // Breath lands as fog first, then the warmth clears it.
