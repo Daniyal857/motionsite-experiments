@@ -7,6 +7,7 @@ const GAMES = {
   'pocket-planet': () => __lab.spin(0, 2, 0),
   'googly-machine': () => __lab.print(),
   'light-harp': () => __lab.pluck(6),
+  'break-the-ice': () => __lab.breathe(),
   'sdf-liquid': () => dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' })),
 };
 const url = (slug) => `/experiments/${slug}/`;

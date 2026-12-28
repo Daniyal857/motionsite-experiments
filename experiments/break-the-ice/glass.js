@@ -91,7 +91,7 @@ export function createGlass() {
     // Meltwater gathers into drops that run down, clearing a thin path.
     if (!still && melted > 0.35 && G.drops.length < 26 && random() < Math.min(0.5, melted * 0.05)) {
       const j = () => random() - 0.5;
-      G.drops.push({ x: (mx / melted + 0.5) / ROWS + j() * 0.09, y: (my / melted + 0.5) / ROWS - 0.03 + j() * 0.05, r: 0.005 + random() * 0.0065, v: 0, hold: random() * 0.5, sway: random() * 6 });
+      G.drops.push({ x: (mx / melted + 0.5) / ROWS + j() * 0.16, y: (my / melted + 0.5) / ROWS - 0.03 + j() * 0.07, r: 0.005 + random() * 0.0065, v: 0, hold: random() * 0.5, sway: random() * 6 });
     }
     for (const d of G.drops) {
       d.hold -= dt;

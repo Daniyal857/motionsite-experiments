@@ -3,7 +3,7 @@
 import { Color, Vector3, Vector4 } from 'three/webgpu';
 import { Fn, uniform, uniformArray, texture, uv, vec2, vec3, vec4, float, floor, fract, sin, abs, max, min, clamp, mix, dot, exp, normalize, smoothstep, length, Loop, screenCoordinate, If, int } from 'three/tsl';
 
-export const LAMPS = 34;
+export const LAMPS = 46;
 export const DROPS = 26;
 
 const hash = (p) => {
@@ -25,7 +25,7 @@ export function createLight({ outside, ferns, glass }) {
     time: uniform(0),
     look: uniform(0), // parallax, −1 … 1
     lamps: v4(LAMPS), // x, y, radius, brightness
-    tones: v4(LAMPS), // colour
+    tones: v4(LAMPS), // colour, softness
     drops: v4(DROPS), // x, y, radius, speed
     count: uniform(0, 'int'),
     grain: uniform(1),
@@ -35,7 +35,7 @@ export function createLight({ outside, ferns, glass }) {
     fade: uniform(1),
     hand: uniform(new Vector3()), // x, y, warmth
   };
-  const C = Object.fromEntries(Object.entries({ night: '#02050D', dusk: '#0A1A3A', glow: '#7A3D0C', ice: '#D3E6FF', cold: '#4F86D0', warm: '#FFB066' }).map(([k, v]) => [k, uniform(new Color(v))]));
+  const C = Object.fromEntries(Object.entries({ night: '#02050D', dusk: '#0A1A3A', glow: '#7A4A12', ice: '#D3E6FF', cold: '#4F86D0', warm: '#FFB066' }).map(([k, v]) => [k, uniform(new Color(v))]));
 
   const outsideNode = Fn(() => {
     const st = uv();
@@ -43,13 +43,15 @@ export function createLight({ outside, ferns, glass }) {
     const col = mix(C.dusk, C.night, smoothstep(0.1, 0.95, st.y)).toVar();
     // The street's glow, low and to the right.
     const g = length(p.sub(vec2(U.aspect.mul(0.64), 0.16)).mul(vec2(0.62, 1.15)));
-    col.addAssign(C.glow.mul(exp(g.mul(g).mul(-9))).mul(0.42));
+    col.addAssign(C.glow.mul(exp(g.mul(g).mul(-9))).mul(0.3));
     Loop({ start: int(0), end: int(LAMPS), type: 'int' }, ({ i }) => {
       const L = U.lamps.element(i);
       const d = length(p.sub(L.xy)).div(L.z);
       // Out-of-focus lights are flat discs, a little brighter at the rim.
       const disc = smoothstep(1.05, 0.86, d).mul(d.mul(d).mul(0.35).add(0.65));
-      col.addAssign(U.tones.element(i).xyz.mul(disc.add(exp(d.mul(-0.75)).mul(0.1))).mul(L.w));
+      const T = U.tones.element(i);
+      const soft = exp(d.mul(d).mul(-1.1)).mul(0.62); // behind the words: a glow instead of a disc
+      col.addAssign(T.xyz.mul(mix(disc, soft, T.w).add(exp(d.mul(-0.75)).mul(0.1))).mul(L.w));
     });
     // Snow in three depths.
     for (const [scale, speed, size, bright, k] of [[5, 0.09, 0.055, 0.16, 1], [9, 0.075, 0.05, 0.2, 2], [16, 0.055, 0.05, 0.22, 3]]) {
@@ -87,9 +89,13 @@ export function createLight({ outside, ferns, glass }) {
 
     // Clear glass. Meltwater bends the view a little.
     const w = vec2(noise(p.mul(vec2(60, 24))).sub(0.5), noise(p.mul(vec2(50, 20)).add(5)).sub(0.5));
+    const box = smoothstep(0.2, 0, length(max(abs(p.sub(U.quiet.xy)).sub(U.quiet.zw), 0))).toVar(); // 1 behind the words
     const clear = street(st.add(w.mul(wet).mul(0.022)), wet.mul(1.6)).toVar();
     // Ice scatters whatever light is behind it, and catches the cold sky on its slopes.
-    const behind = street(st.add(n.xy.mul(0.05)), float(4.6));
+    // Four taps with a little jitter hide the square texels of a blurred picture.
+    const turn = hash(floor(screenCoordinate.xy.div(U.grain)).add(3)).sub(0.5).mul(0.02);
+    const tap = (x, y) => street(st.add(n.xy.mul(0.05)).add(vec2(float(x).add(turn).div(U.aspect), float(y).sub(turn))), float(4));
+    const behind = tap(0.014, 0.006).add(tap(-0.006, 0.014)).add(tap(-0.014, -0.006)).add(tap(0.006, -0.014)).mul(0.25);
     const wide = street(st, float(6));
     const sky = clamp(dot(n, normalize(vec3(-0.55, 0.75, 0.42))), 0, 1);
     const ice = behind.mul(1.35).add(wide.mul(0.8)).add(C.cold.mul(0.13)).add(C.ice.mul(sky.mul(sky).mul(sky).mul(st.y.mul(0.3).add(0.5)))).toVar();
@@ -124,10 +130,9 @@ export function createLight({ outside, ferns, glass }) {
     const vig = smoothstep(1.02, 0.3, length(st.sub(0.5).mul(vec2(1.1, 1))));
     const all = col.mul(vig.mul(0.72).add(0.28)).toVar();
     all.assign(all.div(all.mul(0.22).add(1)));
-    // The words: light behind them stays under 15 % luminance, so white text keeps its contrast.
-    const near = smoothstep(0.12, 0, length(max(abs(p.sub(U.quiet.xy)).sub(U.quiet.zw), 0)));
+    // The words: lamps melt into a glow there, and stay under 15 % luminance for contrast.
     const lum = dot(all, vec3(0.2126, 0.7152, 0.0722));
-    all.mulAssign(mix(float(1), float(0.15).div(max(lum, 0.15)), near));
+    all.mulAssign(mix(float(1), float(0.15).div(max(lum, 0.15)), smoothstep(0.5, 0.97, box)));
     all.mulAssign(smoothstep(U.bar.mul(0.3), U.bar.mul(2.2), st.y.oneMinus()).mul(0.82).add(0.18));
     all.mulAssign(U.fade);
     const dither = hash(floor(screenCoordinate.xy.div(U.grain))).sub(0.5);

@@ -56,9 +56,10 @@ else {
     };
     const parts = [...words.children].map(box);
     glass.resize(aspect, parts.map((b) => ({ ...b, h: b.h * 0.8 })));
-    const top = Math.max(...parts.map((b) => b.y + b.h));
-    const low = Math.min(...parts.map((b) => b.y - b.h));
-    U.quiet.value.set(aspect / 2, (top + low) / 2, Math.max(...parts.map((b) => b.w)) + 0.02, (top - low) / 2 + 0.02);
+    const text = parts.slice(0, 2); // the button brings its own background
+    const top = Math.max(...text.map((b) => b.y + b.h));
+    const low = Math.min(...text.map((b) => b.y - b.h));
+    U.quiet.value.set(aspect / 2, (top + low) / 2, Math.max(...text.map((b) => b.w)) + 0.02, (top - low) / 2 + 0.02);
 
     const rnd = makeRandom(11);
     fernMap.dispose();
@@ -69,12 +70,25 @@ else {
     outside.setSize(Math.round(600 * Math.min(2, aspect)), 600);
     // Lamps line a street that runs away to the right: small and high far off, big and low close by.
     const pick = makeRandom(23);
+    const STREET = 28;
     lamps = Array.from({ length: LAMPS }, (_, i) => {
-      const near = (i / LAMPS) ** 1.6;
+      if (i >= STREET) {
+        // Windows of tall buildings, climbing into the dark.
+        const tall = pick();
+        return { x: aspect * (0.03 + 0.94 * pick()), y: 0.56 + 0.4 * tall, r: 0.007 + 0.02 * pick() ** 2, b: 0.55 + 0.75 * pick(), near: 0, tone: TONES[Math.floor(pick() * 5)], beat: pick() * 6.3 };
+      }
+      const near = (i / STREET) ** 1.6;
       const tone = TONES[Math.floor(pick() * TONES.length)];
       return { x: aspect * (0.04 + 0.92 * pick()), y: 0.5 - 0.22 * near + (pick() - 0.5) * (0.14 + near * 0.62), r: 0.008 + near * 0.075 * (0.5 + pick() * 0.7), b: (1.7 - near * 1.35) * (0.45 + pick() * 0.7), near, tone, beat: pick() * 6.3 };
     });
-    lamps.forEach((l, i) => U.tones.array[i].set(...l.tone, 0));
+    const Q = U.quiet.value;
+    lamps.forEach((l, i) => {
+      const off = Math.hypot(Math.max(0, Math.abs(l.x - Q.x) - Q.z), Math.max(0, Math.abs(l.y - Q.y) - Q.w));
+      const soft = Math.max(0, 1 - off / 0.14);
+      U.tones.array[i].set(...l.tone, soft);
+      l.r *= 1 + soft * 0.5;
+      l.b *= 1 - soft * 0.78; // dim at the source, so the brightness cap never flattens them
+    });
     U.aspect.value = aspect;
     U.px.value = 1 / (h * renderer.getPixelRatio());
     U.grain.value = Math.max(1, renderer.getPixelRatio());
