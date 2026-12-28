@@ -282,7 +282,7 @@ else {
     const pan = (x / aspect) * 2 - 1;
     // Melting is a warm hush, like a slow breath: louder and a little brighter the more gives way.
     thaw += (Math.min(1, melted / 9) - thaw) * (1 - Math.exp(-(melted > 0.3 ? 5 : 2.2) * DT));
-    if (thaw > 0.03 && simT > 2) sound.loop('melt', { gain: 0.17 * thaw, f: 480 + 420 * thaw, q: 0.45 });
+    if (thaw > 0.03 && simT > 2) sound.loop('melt', { gain: 0.085 * thaw, f: 320 + 220 * thaw, q: 0.45 });
     if (glass.drops.some((d) => d.v > 0.2) && rnd() < DT * 0.55) sound.play('drip', { t: simT, x: pan, gain: 0.55 });
   }
 
