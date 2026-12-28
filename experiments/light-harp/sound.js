@@ -7,20 +7,23 @@ const cache = new Map();
 export function stringNote(f) {
   if (cache.has(f)) return cache.get(f);
   const out = new Float32Array(Math.round(RATE * 1.9));
-  const soft = Math.min(0.5, 70 / f); // share of the neighbouring sample: more = duller
-  const loss = 10 ** (-3 / (f * (f > 900 ? 1.7 : 2.6)));
+  const soft = Math.min(0.5, 110 / f); // share of the neighbouring sample: more = duller
+  const loss = 10 ** (-3 / (f * (f > 900 ? 2.2 : 3.2))); // rings on, like a long string
   const lap = RATE / f - soft; // the filter itself delays by `soft` samples
   const n = Math.floor(lap - 0.2);
   const frac = lap - n;
   const c = (1 - frac) / (1 + frac); // all-pass: the fraction of a sample that keeps it in tune
   let seed = 7;
   let low = 0;
+  let lower = 0;
+  const flesh = Math.min(0.5, 0.05 + f / 2600); // a soft fingertip, not a pick: little treble in the pluck
   const burst = Float32Array.from({ length: n }, () => {
     seed = (seed * 16807) % 2147483647;
-    low += 0.45 * ((seed / 2147483647) * 2 - 1 - low);
-    return low;
+    low += flesh * ((seed / 2147483647) * 2 - 1 - low);
+    lower += flesh * (low - lower);
+    return lower;
   });
-  const at = Math.round(n * 0.28); // plucked just over a quarter of the way along
+  const at = Math.round(n * 0.44); // plucked near the middle, where harpists play: rounder
   let x1 = 0;
   let y1 = 0;
   for (let i = 0; i < out.length; i++) {
@@ -48,8 +51,9 @@ export function stringNote(f) {
     out[i] += wet[i];
     peak = Math.max(peak, Math.abs(out[i]));
   }
-  const rise = RATE * 0.002;
-  for (let i = 0; i < out.length; i++) out[i] *= Math.min(1, i / rise) / peak;
+  const rise = RATE * 0.006;
+  const fall = RATE * 0.55;
+  for (let i = 0; i < out.length; i++) out[i] *= (Math.min(1, i / rise) * Math.min(1, (out.length - i) / fall)) / peak;
   cache.set(f, out);
   return out;
 }
@@ -57,7 +61,7 @@ export function stringNote(f) {
 export const voices = {
   hello: (k) => [220, 293.665, 369.994].forEach((f, i) => voices.pluck(k, { f, at: i * 0.09, hard: 0.5 })),
   pluck(k, { f = 440, hard = 0.6, at = 0 }) {
-    k.sample({ at, data: stringNote(f), gain: 0.2 + 0.15 * hard, f: Math.max(1800, f * 2) + 5200 * hard, to: Math.max(1400, f * 1.5) });
+    k.sample({ at, data: stringNote(f), gain: 0.135 + 0.105 * hard, f: Math.max(1000, f * 1.8) + 2400 * hard, to: Math.max(700, f * 1.3) });
   },
 };
 export const guards = { pluck: 0 };
