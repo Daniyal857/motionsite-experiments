@@ -1,0 +1,9 @@
+{
+  "slug": "overgrown",
+  "title": "Overgrown",
+  "summary": "Type a word, touch it, and moss and flowers grow over the letters.",
+  "tags": ["tsl", "instancing", "simulation", "sound"],
+  "date": "2026-12-28",
+  "status": "wip",
+  "qa": { "times": [1, 5] }
+}
