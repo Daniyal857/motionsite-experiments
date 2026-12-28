@@ -161,3 +161,14 @@ html:not(.lab-holiday) .holiday-only { display: none !important; }
 .lab-cursor.on { opacity: 1; }
 .lab-cursor > * { position: absolute; left: 0; top: 0; }
 .lab-own-cursor { cursor: none !important; }
+
+/* Frame-rate chip and graph: see src/lab/meter.js. */
+.lab-fps { flex: none; min-width: 66px; height: 28px; padding: 0 10px; font: 600 0.75rem/1 var(--mono); color: #0B0D10; background: #7CF2C8; border: 0; border-radius: var(--r-full); cursor: pointer; }
+.lab-fps[data-pace='fair'] { background: #FFC23D; }
+.lab-fps[data-pace='poor'] { background: #FF8A7E; }
+.lab-meter { position: fixed; right: 16px; top: 68px; z-index: 12; width: 272px; padding: 14px 16px 16px; color: #E8EAED; background: rgb(14 16 20 / 0.92); border: 1px solid var(--border-strong); border-radius: 14px; }
+.lab-meter-now { font: 600 1.375rem/1.2 var(--font); }
+.lab-meter canvas { display: block; width: 100%; height: 75px; margin: 8px 0; background: rgb(255 255 255 / 0.05); border-radius: 6px; }
+.lab-meter-text { margin: 0 0 10px; font-size: 0.75rem; line-height: 1.45; color: #B9BFC9; }
+.lab-meter button { min-height: 34px; padding: 0 14px; font: 600 0.8125rem/1 var(--font); color: #0B0D10; background: #E8EAED; border: 0; border-radius: var(--r-full); cursor: pointer; }
+@media (max-width: 640px) { .lab-fps { display: none; } }

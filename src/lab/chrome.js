@@ -1,5 +1,6 @@
 import './lab.css';
 import { flags, lab, FULL_MOTION_KEY } from './hooks.js';
+import { mountMeter } from './meter.js';
 
 /**
  * Standard experiment chrome (docs/design/lab-visual-language.md §5):
@@ -18,6 +19,7 @@ export function mountChrome({ title }) {
     <button class="lab-btn" type="button" aria-haspopup="dialog" aria-controls="lab-theory">Theory</button>`;
   bar.querySelector('.lab-title').textContent = title;
   document.body.prepend(bar);
+  mountMeter();
   const openBtn = bar.querySelector('.lab-btn');
 
   const scrim = document.createElement('div');

@@ -211,3 +211,21 @@ test('holding still breathes on that spot', async ({ page, lab }) => {
   await page.mouse.up();
   expect(await page.evaluate(() => __lab.fog())).toBeGreaterThan(0.02);
 });
+
+test('water: beads form where ice melts, grow, and some let go and run', async ({ page, lab }) => {
+  await lab.open('/experiments/break-the-ice/', 'webgl&freeze&t=5');
+  const seen = { running: 0, largest: 0 };
+  for (let i = 0; i < 24; i++) {
+    await page.mouse.move(900 + i * 12, 220 + Math.sin(i / 4) * 60);
+    await page.evaluate(() => __lab.frame(4));
+    const w = await page.evaluate(() => __lab.window());
+    seen.running = Math.max(seen.running, w.running);
+    seen.largest = Math.max(seen.largest, w.largest);
+  }
+  const { drops } = await page.evaluate(() => __lab.window());
+  expect(drops).toBeGreaterThan(25);
+  expect(drops).toBeLessThanOrEqual(220);
+  expect(seen.running).toBeGreaterThan(0);
+  expect(seen.running).toBeLessThan(drops / 2); // most of them hold on
+  expect(seen.largest).toBeLessThan(0.025);
+});

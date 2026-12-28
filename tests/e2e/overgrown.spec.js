@@ -206,3 +206,13 @@ test('the top bar stays readable over the bright wall', async ({ page, lab }) =>
     expect(ratio, sel).toBeGreaterThan(4.5);
   }
 });
+
+test('rain wets the wall, which then dries again', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  expect((await garden(page)).soak).toBe(0);
+  await page.evaluate(() => __lab.rain());
+  await page.evaluate(() => __lab.frame(80));
+  expect((await garden(page)).soak).toBeGreaterThan(0.2);
+  await page.evaluate(() => __lab.frame(400));
+  expect((await garden(page)).soak).toBe(0);
+});

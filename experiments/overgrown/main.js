@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, OrthographicCamera, RGBAFormat, Scene, UnsignedByteType } from 'three/webgpu';
+import { DataTexture, HalfFloatType, LinearFilter, OrthographicCamera, RenderTarget, RGBAFormat, Scene, UnsignedByteType } from 'three/webgpu';
 import { flags, lab, makeRandom, setReady } from '../../src/lab/hooks.js';
 import { boot } from '../../src/lab/renderer.js';
 import { startLoop } from '../../src/lab/clock.js';
@@ -44,18 +44,32 @@ else {
   };
   const shapeMap = map();
   const lifeMap = map();
+  const picture = () => new RenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  const relief = picture();
+  const light = picture();
   const small = Math.min(innerWidth, innerHeight) < 500;
-  const garden = createGarden({ shape: shapeMap, life: lifeMap, blades: small ? 15000 : 32000, flowers: small ? 180 : 320 });
+  const garden = createGarden({ shape: shapeMap, life: lifeMap, relief: relief.texture, lightMap: light.texture, blades: small ? 15000 : 32000, flowers: small ? 180 : 320, drops: small ? 150 : 340 });
+  // Sharp enough for leaves this small; more pixels would only cost frames.
+  if (!flags.freeze && renderer.getPixelRatio() > 1.5) {
+    renderer.setPixelRatio(1.5);
+    renderer.setSize(innerWidth, innerHeight);
+  }
   const { U } = garden;
   const life = createLife();
   const scene = new Scene();
-  scene.add(garden.plane, garden.mossMesh, garden.flowerMesh, garden.butterfly, garden.front);
+  scene.add(garden.plane, garden.mossMesh, garden.flowerMesh, garden.butterfly, garden.front, ...garden.shower);
+  const passes = [[relief, garden.reliefPass], [light, garden.lightPass]].map(([target, mesh]) => {
+    const s = new Scene();
+    s.add(mesh);
+    return [target, s];
+  });
   const camera = new OrthographicCamera(-1, 1, 0.5, -0.5, 0, 12);
   camera.position.set(0, -5 * Math.sin(TILT), 5 * COS);
   camera.lookAt(0, 0, 0);
 
   let aspect = 1;
   let view = null;
+  let drawn = 0; // frames since the layout
   let flowers = [];
   let extent = { left: -0.5, right: 0.5, y: 0 };
   let simT = 0;
@@ -64,6 +78,8 @@ else {
   let rain = null;
   let wave = null; // the bloom spreading after rain: { t, x, y }
   let wet = 0;
+  let soak = 0; // the wall itself: wets in seconds, dries slowly
+  let breeze = 0;
   let gold = 1;
   let look = 0;
   let fly = null; // the butterfly: { x, y, z, turn, to, t, rest }
@@ -99,6 +115,9 @@ else {
     camera.updateProjectionMatrix();
     garden.plane.scale.set(view.wide, view.tall, 1);
     U.view.value.set(view.wide, view.tall, 0, 0);
+    relief.setSize(Math.round((900 * view.wide) / view.tall), 900);
+    light.setSize(Math.round((600 * view.wide) / view.tall), 600);
+    drawn = 0;
     U.aspect.value = aspect;
     // Keep leaf shadows off the words on the wall.
     const calm = (el, u) => {
@@ -203,7 +222,9 @@ else {
       sweep(age - 1.8, 2.3, 0.2 + extent.tall * 0.25, 0.05, REST);
     }
     let on = null;
+    let pull = 0; // how fast the hand moves, screen heights a second
     for (const h of hands.values()) {
+      pull = Math.max(pull, Math.hypot(h.x - h.from.x, h.y - h.from.y) / DT);
       if (h.fresh > 0 || h.down) {
         life.plant(h.from, h, h.down ? 0.1 : 0.085, h.down ? 0.07 : 0.05, 1);
         on = h;
@@ -228,11 +249,16 @@ else {
     }
     if (on) {
       Object.assign(spot, { x: on.x, y: on.y });
-      if (life.at(on.x, on.y) > 0.3) sound.play('rustle', { t: simT, x: (on.x / aspect) * 2 });
     }
+    // A hand through the leaves is only air: a low, slow breeze that follows how fast it moves.
+    const swift = on && life.at(on.x, on.y) > 0.3 ? Math.min(1, pull * 1.1) : 0;
+    breeze += (swift - breeze) * (1 - Math.exp(-(swift > breeze ? 2.2 : 1.1) * DT));
+    if (breeze > 0.03) sound.loop('breeze', { gain: 0.085 * breeze, f: 300 + 160 * breeze, q: 0.4 });
     if (rain && !rain.over && !hands.has(rain.id) && rain.hand) stopRain(); // the hand left the window
     if (rain && !rain.hand && !rain.over && simT - rain.t > 1.5) stopRain();
     wet += ((rain && !rain.over ? 1 : 0) - wet) * (1 - Math.exp(-(rain && !rain.over ? 3.4 : 1.6) * DT));
+    soak += rain && !rain.over ? DT * wet * 0.34 : -DT * 0.13;
+    soak = Math.min(1, Math.max(0, soak));
     const wantGold = rain && !rain.over ? 0.5 : wave && simT - wave.t < 2.6 ? 1.16 : 1;
     gold += (wantGold - gold) * (1 - Math.exp(-(wantGold < 1 ? 3.2 : 2.2) * DT));
     if (wet > 0.05 && rain && !rain.over) sound.loop('rain', { gain: 0.16 * wet, f: 2300, q: 0.35 });
@@ -269,7 +295,7 @@ else {
     rnd = makeRandom(31);
     fly = null;
     nextFly = 4.5;
-    wet = look = 0;
+    wet = look = soak = breeze = 0;
     gold = 1;
     plantWord();
     spot.on = 0;
@@ -298,6 +324,8 @@ else {
     }
     U.gold.value = gold;
     U.rain.value = wet;
+    U.soak.value = soak;
+    for (const m of garden.shower) m.visible = wet > 0.01;
     U.look.value = reduced ? 0 : look;
     U.wave.value.set(wave?.x ?? 0, wave?.y ?? 0, wave ? (simT - wave.t) * 0.95 : 0, 0);
     U.hand.value.set(spot.x, spot.y, spot.on);
@@ -308,6 +336,14 @@ else {
     }
     life.write();
     lifeMap.needsUpdate = true;
+    // The relief and its light change slowly: they take turns, one a frame.
+    passes.forEach(([target, s], i) => {
+      if (!flags.freeze && drawn > 1 && drawn % 2 !== i) return;
+      renderer.setRenderTarget(target);
+      renderer.render(s, camera);
+    });
+    renderer.setRenderTarget(null);
+    drawn++;
     renderer.render(scene, camera);
   }
 
@@ -417,7 +453,7 @@ else {
   lab.plant = (x, y, r = 0.1) => life.plant({ x, y }, { x, y }, r, 1, 1);
   lab.bloom = bloomAll;
   lab.rain = (on = true) => (on ? startRain((extent.left + extent.right) / 2, extent.y, null) : rain && stopRain());
-  lab.garden = () => ({ word, rain: +wet.toFixed(3), raining: !!rain && !rain.over, butterfly: !!fly, life: life.amount(), open: flowers.filter((f) => f.open).length, flowers: flowers.length, marker, extent });
+  lab.garden = () => ({ word, rain: +wet.toFixed(3), soak: +soak.toFixed(3), raining: !!rain && !rain.over, butterfly: !!fly, life: life.amount(), open: flowers.filter((f) => f.open).length, flowers: flowers.length, marker, extent });
   lab.lifeAt = (x, y) => life.at(x, y);
   await startLoop(renderer, frame);
   setReady(backend);

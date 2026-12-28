@@ -2,6 +2,7 @@
 // (instanced blades and flowers that ask the life map how big they are).
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3, Vector4 } from 'three/webgpu';
 import { Fn, uniform, uniformArray, texture, uv, exp, screenCoordinate, attribute, positionGeometry, positionWorld, varying, vec2, vec3, vec4, float, floor, fract, sin, cos, abs, max, clamp, mix, dot, sqrt, normalize, smoothstep, length, Loop, If, Break, int } from 'three/tsl';
+import { noise } from '../../src/lab/noise.js';
 import { DEEP, BEVEL, rise } from './letters.js';
 
 export const TILT = 0.52; // the wall is seen from a little below, so plants stand out from it
@@ -12,14 +13,7 @@ const hash = (p) => {
   const b = a.add(dot(a, a.yzx.add(33.33)));
   return fract(b.x.add(b.y).mul(b.z));
 };
-const noise = (p) => {
-  const i = floor(p);
-  const f = fract(p);
-  const w = f.mul(f).mul(f.mul(-2).add(3));
-  return mix(mix(hash(i), hash(i.add(vec2(1, 0))), w.x), mix(hash(i.add(vec2(0, 1))), hash(i.add(vec2(1, 1))), w.x), w.y);
-};
-
-export function createGarden({ shape, life, blades, flowers }) {
+export function createGarden({ shape, life, relief, lightMap, blades, flowers, drops }) {
   const U = {
     view: uniform(new Vector4(1, 1, 0, 0)), // wide, tall
     time: uniform(0),
@@ -29,6 +23,7 @@ export function createGarden({ shape, life, blades, flowers }) {
     sun: uniform(new Vector3(-0.74, 0.5, 0.45)),
     gold: uniform(1), // sunlight: below 1 under a cloud, above 1 just after rain
     rain: uniform(0),
+    soak: uniform(0), // how wet the plaster has become; dries slowly
     wave: uniform(new Vector4(0, 0, 9, 0)), // the bloom that spreads after rain: x, y, radius
     calm: uniform(new Vector4()), // words on the wall: centre and half size; no leaf shadows there
     calm2: uniform(new Vector4()),
@@ -48,15 +43,20 @@ export function createGarden({ shape, life, blades, flowers }) {
     const t = clamp(d.div(BEVEL), 0, 1).oneMinus();
     return sqrt(t.mul(t).oneMinus().max(0)).mul(DEEP);
   };
-  // Letters, plus the moss on them: cushions rise where there is life.
-  const height = (p) => {
+  // Letters, plus the moss on them: cushions rise where there is life. Worked out once a frame into a
+  // small picture (relief), and the sunlight that reaches each place into another (lightMap): the wall
+  // and every plant then only have to look.
+  const flip = (q) => vec2(q.x, q.y.oneMinus()); // rendered pictures are stored top row first
+  const height = (p) => texture(relief, flip(uvOf(p))).level(0).r;
+  const heightOf = (p) => {
     const m = mapAt(p);
     const d = farOf(m);
     return stone(d).add(m.g.mul(smoothstep(0.12, 0.5, lifeAt(p))).mul(smoothstep(-0.004, 0.006, d)).mul(m.b.mul(0.8).add(0.6)).mul(0.0145));
   };
   const boxOf = (p, b) => smoothstep(0.09, 0, length(max(abs(p.sub(b.xy)).sub(b.zw), 0)));
   // Sunlight through a tree somewhere behind us: layers of soft holes, drifting with the wind.
-  const dapple = (p) => {
+  const dapple = (p) => texture(lightMap, flip(uvOf(p))).level(0).g;
+  const dappleOf = (p) => {
     const sway = vec2(sin(U.time.mul(0.47)), sin(U.time.mul(0.35).add(1))).mul(0.045);
     const a = noise(p.mul(2.6).add(sway.mul(1.8)).add(3));
     const b = noise(vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).mul(7.5).add(sway.mul(6)).add(11));
@@ -64,6 +64,38 @@ export function createGarden({ shape, life, blades, flowers }) {
     const leaves = smoothstep(0.37, 0.53, a.mul(0.5).add(b.mul(0.32)).add(d.mul(0.18)));
     return mix(leaves, float(1), max(boxOf(p, U.calm), boxOf(p, U.calm2)).mul(0.92));
   };
+
+  const here = () => uv().sub(0.5).mul(U.view.xy);
+  const flat = (node) => {
+    const m = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false });
+    m.colorNode = node;
+    m.vertexNode = vec4(positionGeometry.xy.mul(2), 0, 1);
+    const q = new Mesh(new PlaneGeometry(1, 1), m);
+    q.frustumCulled = false;
+    return q;
+  };
+  const reliefPass = flat(Fn(() => vec4(heightOf(here()), 0, 0, 1))());
+  // Low sun, long shadows, softer the further they fall; and the leaves the light comes through.
+  const lightPass = flat(Fn(() => {
+    const p = here().toVar();
+    const top = DEEP + 0.02;
+    const open = float(1).toVar();
+    If(mapAt(p).a.mul(0.3).lessThan(0.24), () => {
+      const z = height(p).toVar();
+      const jitter = hash(p.mul(1900)).sub(0.5).toVar();
+      Loop({ start: int(1), end: int(26), type: 'int' }, ({ i }) => {
+        const t = float(i).add(jitter).mul(0.0068);
+        const high = z.add(U.sun.z.mul(t)).add(0.0025).toVar();
+        // Above every letter, or already dark: nothing more to learn.
+        If(high.greaterThan(top + 0.004).or(open.lessThan(0.02)), () => {
+          Break();
+        });
+        const gap = high.sub(height(p.add(U.sun.xy.mul(t))));
+        open.assign(open.min(clamp(gap.div(t.mul(0.13)).add(1), 0, 1)));
+      });
+    });
+    return vec4(open, dappleOf(p), 0, 1);
+  })());
 
   // --- Wall ---
   const wall = new MeshBasicNodeMaterial();
@@ -93,44 +125,37 @@ export function createGarden({ shape, life, blades, flowers }) {
     const r = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8)));
     const grit = noise(r.mul(610)).sub(0.5).mul(0.7).add(noise(r.mul(9)).sub(0.5).mul(0.9));
     const n = normalize(vec3(height(p.sub(vec2(e, 0))).sub(height(p.add(vec2(e, 0)))).add(noise(r.mul(400)).sub(0.5).mul(0.0005)), height(p.sub(vec2(0, e))).sub(height(p.add(vec2(0, e)))).add(noise(r.mul(400).add(7)).sub(0.5).mul(0.0005)), 2 * e)).toVar();
-    // Low sun, long shadows, softer the further they fall.
-    const open = float(1).toVar();
-    If(empty.lessThan(0.24), () => {
-      const jitter = hash(p.mul(1900)).sub(0.5).toVar();
-      Loop({ start: int(1), end: int(26), type: 'int' }, ({ i }) => {
-        const t = float(i).add(jitter).mul(0.0068);
-        const high = z.add(U.sun.z.mul(t)).add(0.0025).toVar();
-        // Above every letter, or already dark: nothing more to learn.
-        If(high.greaterThan(top + 0.004).or(open.lessThan(0.02)), () => {
-          Break();
-        });
-        const gap = high.sub(height(p.add(U.sun.xy.mul(t))));
-        open.assign(open.min(clamp(gap.div(t.mul(0.13)).add(1), 0, 1)));
-      });
-    });
+    const sunlit = texture(lightMap, flip(uvOf(p))).level(0);
     const m = mapAt(p);
     const d = farOf(m);
     const grown = lifeAt(p);
     const near = smoothstep(-0.05, 0.0, d.add(z.mul(-0.6))).mul(smoothstep(0.02, 0, z)); // darkness in the corner where letter meets wall
-    const lit = clamp(dot(n, U.sun), 0, 1).mul(open).mul(dapple(p).mul(0.86).add(0.14)).mul(U.gold);
+    const lit = clamp(dot(n, U.sun), 0, 1).mul(sunlit.r).mul(sunlit.g.mul(0.86).add(0.14)).mul(U.gold);
     const sky = n.z.mul(0.3).add(0.62).add(n.y.mul(0.14)).add(n.x.mul(0.06));
     // Plaster: warm by the sun, cooler away from it, darker when wet.
     const across = smoothstep(-0.9, 1, p.x.div(U.aspect).mul(1.5).sub(p.y.mul(0.8)));
-    const plaster = mix(C.warm, C.cool, across).mul(grit.mul(0.045).add(1)).mul(U.rain.mul(-0.16).add(1));
+    const plaster = mix(C.warm, C.cool, across).mul(grit.mul(0.045).add(1)).toVar();
+    // Each drop leaves a dark spot that spreads; in the end they touch. They dry from the edge in.
+    If(U.soak.greaterThan(0.005), () => {
+      const wetAt = float(0).toVar();
+      for (const [scale, k] of [[31, 1], [47, 2], [71, 3]]) {
+        const g = vec2(p.x.add(k * 0.37), p.y).mul(scale);
+        const cell = floor(g);
+        const from = hash(cell.add(k * 19)).mul(0.8); // when its drop falls
+        const o = fract(g).sub(vec2(hash(cell.add(k * 7)), hash(cell.add(k * 11))).mul(0.44).add(0.28));
+        const R = smoothstep(from, from.add(0.3), U.soak).mul(0.27);
+        wetAt.assign(max(wetAt, smoothstep(R, R.mul(0.72), length(o)).mul(smoothstep(0, 0.05, R))));
+      }
+      wetAt.assign(max(wetAt, smoothstep(0.62, 1, U.soak).mul(0.75)));
+      plaster.mulAssign(mix(vec3(1), vec3(0.8, 0.785, 0.76), wetAt));
+    });
     // Moss: every cushion has its own green, light on top and dark between.
     const furry = noise(r.mul(420)).mul(0.5).add(noise(r.mul(230)).mul(0.5));
-    const green = mix(mix(C.deep, C.moss, smoothstep(0.1, 0.75, m.g.mul(0.8).add(furry.mul(0.35)))), C.olive, m.b.mul(0.75).mul(m.g)).mul(m.g.mul(0.75).add(0.35)).mul(U.rain.mul(-0.25).add(1));
+    const green = mix(mix(C.deep, C.moss, smoothstep(0.1, 0.75, m.g.mul(0.8).add(furry.mul(0.35)))), C.olive, m.b.mul(0.75).mul(m.g)).mul(m.g.mul(0.75).add(0.35)).mul(U.soak.mul(-0.25).add(1));
     const cover = smoothstep(0.16, 0.42, grown.add(m.g.sub(0.5).mul(0.2))).mul(smoothstep(-0.004, 0.005, d.add(m.g.mul(0.004))));
     const base = mix(plaster, green, cover);
     const col = base.mul(C.shade.mul(sky).mul(0.6).add(C.sun.mul(lit).mul(2.35))).toVar();
     col.mulAssign(near.mul(0.42).oneMinus());
-    // Drops land: small bright ticks that open and fade, each in its own time.
-    const tick = p.mul(26);
-    const tc = floor(tick);
-    const beat = U.time.mul(2.1).add(hash(tc.add(3)).mul(7));
-    const tq = length(fract(tick).sub(vec2(hash(tc.add(floor(beat))), hash(tc.add(floor(beat)).add(40))).mul(0.6).add(0.2)).mul(vec2(1, 1.25)));
-    const tr = fract(beat).mul(0.17);
-    col.addAssign(vec3(0.8, 0.86, 0.95).mul(smoothstep(0.022, 0.006, abs(tq.sub(tr)))).mul(fract(beat).oneMinus().pow(2)).mul(U.rain).mul(0.2));
     // Light that bounces off warm plaster and moss into the shadows.
     col.addAssign(base.mul(C.sun).mul(near.mul(0.08)));
     // Focus falls off toward the edges of the shot: the grain goes first.
@@ -261,6 +286,80 @@ export function createGarden({ shape, life, blades, flowers }) {
     return vec4(mix(petal, heart, button).mul(C.shade.mul(0.62).add(C.sun.mul(light).mul(1.16))).mul(U.fade), 1);
   })();
 
+  // --- Rain. We look down on the garden, so a drop starts large and near us, shrinks as it falls away,
+  // and lands: a ring and a few beads thrown up. Each instance lives through one drop after another. ---
+  const spotOf = attribute('seed', 'vec2');
+  const LIFE = 1.15; // seconds between two drops of one instance
+  const FALL = 0.27; // of which it falls for this share
+  const clock = U.time.div(LIFE).add(spotOf.y);
+  const turnNo = floor(clock);
+  const phase = fract(clock);
+  const land = vec2(hash(vec2(spotOf.x, turnNo)), hash(vec2(turnNo.add(9), spotOf.x))).sub(0.5).mul(vec2(U.aspect.mul(1.04), 1.18));
+  const ground = height(land).toVar();
+  const onScreen = (q, z) => vec2(q.x, q.y.mul(Math.cos(TILT)).add(z.mul(Math.sin(TILT)))); // heights, 0 in the middle
+  const clip = (s) => vec4(s.x.div(U.aspect).mul(2), s.y.mul(2), 0, 1);
+  const rainMaterial = () => new MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false });
+  const down = vec2(0.03, -0.42); // straight below our eye
+  const falling = rainMaterial();
+  falling.vertexNode = Fn(() => {
+    const end = onScreen(land, ground).toVar();
+    const near = (h) => float(1).div(h.oneMinus()); // how much larger at height h, our eye being at 1
+    const h = clamp(phase.div(FALL).oneMinus(), 0, 1).mul(0.74).toVar();
+    const tail = clamp(h.add(0.07), 0, 0.8);
+    const a = down.add(end.sub(down).mul(near(h)));
+    const b = down.add(end.sub(down).mul(near(tail)));
+    const dir = normalize(b.sub(a).add(vec2(0, 0.0001)));
+    const k = positionGeometry.y.add(0.5);
+    const thick = mix(near(h), near(tail), k).mul(0.0012);
+    const alive = phase.lessThan(FALL).select(float(1), float(0));
+    return clip(mix(a, b, k).add(vec2(dir.y, dir.x.negate()).mul(positionGeometry.x.mul(2)).mul(thick)).mul(alive).add(alive.oneMinus().mul(9)));
+  })();
+  falling.colorNode = Fn(() => {
+    const q = varying(positionGeometry.xy);
+    const far = varying(clamp(phase.div(FALL), 0, 1));
+    const across = smoothstep(0.5, 0.12, abs(q.x));
+    const along = smoothstep(-0.5, -0.38, q.y).mul(smoothstep(0.5, -0.3, q.y)); // bright head, fading tail
+    return vec4(vec3(0.93, 0.96, 1), across.mul(along).mul(far.mul(0.42).add(0.3)).mul(smoothstep(0, 0.15, far)).mul(U.rain).mul(U.fade));
+  })();
+  const splash = rainMaterial();
+  const SPLASH = 0.021;
+  const since = clamp(phase.sub(FALL).div(0.34), 0, 1);
+  const hits = phase.greaterThan(FALL).and(phase.lessThan(FALL + 0.34)).select(float(1), float(0));
+  splash.vertexNode = clip(onScreen(land, ground).add(positionGeometry.xy.mul(2).mul(SPLASH)).mul(hits).add(hits.oneMinus().mul(9)));
+  splash.colorNode = Fn(() => {
+    const q = varying(positionGeometry.xy.mul(2)).toVar();
+    const u = varying(since);
+    const id = varying(hash(vec2(spotOf.x.add(3), turnNo)));
+    const soft = varying(smoothstep(0.2, 0.5, lifeAt(land)).mul(smoothstep(-0.01, 0.01, farOf(mapAt(land))))); // moss swallows the ring
+    const out = u.oneMinus().mul(u.oneMinus()).oneMinus();
+    const flat = length(q.mul(vec2(1, 1 / Math.cos(TILT))));
+    const ring = smoothstep(0.085, 0.02, abs(flat.sub(out.mul(0.62).mul(id.mul(0.5).add(0.6))))).mul(u.oneMinus().pow(1.6)).mul(soft.mul(-0.7).add(1));
+    const beads = float(0).toVar();
+    for (let k = 0; k < 4; k++) {
+      const a = id.mul(40).add(k * 1.7);
+      const reach = fract(id.mul(17 + k * 5)).mul(0.45).add(0.3);
+      const at = vec2(cos(a), sin(a).mul(0.8)).mul(reach).mul(out).add(vec2(0, u.mul(u.oneMinus()).mul(1.9)));
+      beads.addAssign(smoothstep(0.075, 0.03, length(q.sub(at))));
+    }
+    const hit = smoothstep(0.2, 0, flat).mul(smoothstep(0.25, 0, u));
+    return vec4(vec3(0.95, 0.98, 1), clamp(ring.mul(0.6).add(beads.mul(u.oneMinus()).mul(0.75)).add(hit.mul(0.5)), 0, 0.9).mul(U.rain).mul(U.fade));
+  })();
+  const seeds = new Float32Array(drops * 2);
+  for (let i = 0; i < drops; i++) [seeds[i * 2], seeds[i * 2 + 1]] = [i + 1, (i * 0.618034) % 1];
+  const shower = [falling, splash].map((material, i) => {
+    const g = new InstancedBufferGeometry();
+    const q = new PlaneGeometry(1, 1);
+    g.index = q.index;
+    g.setAttribute('position', q.getAttribute('position'));
+    g.setAttribute('seed', new InstancedBufferAttribute(seeds, 2));
+    g.instanceCount = drops;
+    const m = new Mesh(g, material);
+    m.frustumCulled = false;
+    m.visible = false;
+    m.renderOrder = 7 - i;
+    return m;
+  });
+
   // --- In front of it all: ivy far out of focus, sun haze, rain, a lens. ---
   const lens = new MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false });
   lens.colorNode = Fn(() => {
@@ -277,18 +376,6 @@ export function createGarden({ shape, life, blades, flowers }) {
     over(vec3(0.075, 0.09, 0.1), corner.mul(0.62).add(U.gold.oneMinus().max(0).mul(0.16)));
     const glare = exp(length(p.sub(vec2(U.aspect.mul(-0.02), 1.06))).mul(-1.9)).mul(U.gold);
     over(vec3(1, 0.79, 0.5), glare.mul(0.4));
-    // Rain: hair-thin and slanted, in three depths; only the nearest is a little soft.
-    If(U.rain.greaterThan(0.01), () => {
-    for (const [cols, rows, speed, bright, thin, k] of [[210, 6.5, 2.6, 0.17, 0.13, 1], [120, 5.2, 3.3, 0.24, 0.1, 2], [44, 3.6, 4.4, 0.24, 0.05, 3]]) {
-      const x = p.x.add(p.y.mul(0.21)).mul(cols);
-      const lane = floor(x);
-      const y = p.y.mul(rows).add(U.time.mul(speed)).add(hash(vec2(lane, k)).mul(29));
-      const drop = hash(vec2(lane, floor(y)).add(k * 13));
-      const at = hash(vec2(lane, floor(y)).add(k * 29)).mul(0.6).add(0.2);
-      const line = smoothstep(thin * 1.9, thin * 0.5, abs(fract(x).sub(at))).mul(smoothstep(0.08, 0.5, fract(y))).mul(smoothstep(0.62, 0.54, fract(y))).mul(smoothstep(0.52, 0.56, drop));
-      over(vec3(0.88, 0.93, 0.98), line.mul(U.rain).mul(bright));
-    }
-    });
     // A branch close to the lens: long leaves, far out of focus. It keeps clear of the words.
 const clearOf = (b) => smoothstep(0.1, 0, length(max(abs(p.sub(b.xy)).sub(b.zw), 0)));
     const room = max(clearOf(U.free), clearOf(U.free2)).oneMinus();
@@ -417,5 +504,5 @@ const clearOf = (b) => smoothstep(0.1, 0, length(max(abs(p.sub(b.xy)).sub(b.zw),
     const S = flowerMesh.geometry.getAttribute('spot');
     return Array.from({ length: n }, (_, i) => ({ x: S.getX(i), y: S.getY(i), at: S.getW(i) + 0.1, open: false }));
   };
-  return { U, plane, mossMesh, flowerMesh, front, butterfly, sow };
+  return { U, reliefPass, lightPass, plane, mossMesh, flowerMesh, front, butterfly, shower, sow };
 }

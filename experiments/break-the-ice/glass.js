@@ -110,9 +110,95 @@ export function createGlass() {
     return fell * UNIT;
   };
 
+  // Water on a cold pane. Beads sit where they condense, held by the glass. They swallow each other
+  // where they touch, and one that grows too heavy lets go: it runs in fits and starts, takes every
+  // bead in its way, and leaves a wet line that breaks up into tiny beads again.
+  const born = [];
+  const MOST = 220;
+  G.bead = (x, y, r, random) => {
+    if (G.drops.length >= MOST) return;
+    G.drops.push({ x, y, r, v: 0, stop: 0, left: 0.02, heavy: 0.0064 + random() * 0.0032, seed: random(), side: random() * 6.3 });
+  };
+  G.water = (dt, random) => {
+    for (let k = 0; k < born.length; k += 2) {
+      // Mostly specks, some beads, now and then a full drop.
+      const u = random();
+      const v = random();
+      G.bead(born[k], born[k + 1], u < 0.64 ? 0.001 + v * 0.0013 : u < 0.9 ? 0.0023 + v * 0.0034 : 0.0056 + v * 0.0058, random);
+    }
+    const D = G.drops;
+    const { cols } = G;
+    for (const d of D) {
+      const cx = Math.min(cols - 1, Math.max(0, Math.floor(d.x * ROWS)));
+      const cy = Math.min(ROWS - 1, Math.max(0, Math.floor(d.y * ROWS)));
+      const i = cy * cols + cx;
+      const frozen = ice[i] > 0.3;
+      if (d.r > d.heavy) {
+        d.stop -= dt;
+        // The heavier, the faster; ice in the way holds it back.
+        const want = d.stop > 0 ? 0 : Math.min(0.4, 0.045 * (d.r / 0.0067) ** 2.3) * (0.85 + d.seed * 0.3) * (frozen ? 0.35 : 1);
+        d.v += (want - d.v) * (1 - Math.exp(-(want > d.v ? 4 : 11) * dt));
+        if (d.stop < -0.15 && random() < dt * 1.5) d.stop = 0.08 + random() ** 2 * 0.7;
+        const go = d.v * dt;
+        d.y -= go;
+        d.side += go * 38;
+        // Water follows water: an older wet track pulls the runner in.
+        const track = (wet[cx + 2 < cols ? i + 2 : i] - wet[cx > 1 ? i - 2 : i]) * 0.35;
+        d.x += (track + Math.sin(d.side) * 0.16 + Math.sin(d.side * 2.7 + d.seed * 9) * 0.1) * go;
+        d.r = Math.cbrt(Math.max(0, d.r ** 3 - go * 0.0000022)); // the trail costs it water
+        d.left -= go;
+        if (d.left < 0) {
+          d.left = 0.012 + random() * 0.034;
+          G.bead(d.x + (random() - 0.5) * d.r * 0.7, d.y + d.r * 2.1, 0.0011 + random() ** 2 * 0.0016, random);
+        }
+        // The clear track is as wide as the drop, with soft edges, so it never shows the grid.
+        const push = Math.min(1, d.v * 9) * dt;
+        const half = 0.6 + d.r * ROWS * 0.55;
+        for (let k = -2; k <= 2; k++) {
+          if (cx + k < 0 || cx + k >= cols) continue;
+          const near = Math.min(1, Math.max(0, half + 0.5 - Math.abs(cx + k + 0.5 - d.x * ROWS)));
+          if (!near) continue;
+          ice[i + k] = Math.max(0, ice[i + k] - 5.5 * near * push);
+          fog[i + k] *= 1 - Math.min(1, 26 * near * push);
+          wet[i + k] = Math.min(1, wet[i + k] + 4 * near * push);
+        }
+      } else {
+        d.v *= Math.exp(-14 * dt);
+        if (d.r > 0.0024) d.r += dt * wet[i] * 0.0011; // meltwater running down the glass feeds it
+        d.r -= dt * (frozen ? 0.0009 : 0.000045); // small ones dry up, or freeze into the ice again
+      }
+    }
+    // Touching beads become one.
+    for (let a = 0; a < D.length; a++) {
+      const p = D[a];
+      if (p.gone) continue;
+      for (let b = a + 1; b < D.length; b++) {
+        const q = D[b];
+        if (q.gone) continue;
+        const reach = (p.r + q.r) * 0.92;
+        const dx = p.x - q.x;
+        if (dx > reach || dx < -reach) continue;
+        const dy = p.y - q.y;
+        if (dx * dx + dy * dy > reach * reach) continue;
+        const [big, small] = p.r >= q.r ? [p, q] : [q, p];
+        const [m, n] = [big.r ** 3, small.r ** 3];
+        big.x += ((small.x - big.x) * n) / (m + n);
+        if (big.v < 0.02) big.y += ((small.y - big.y) * n) / (m + n);
+        big.r = Math.cbrt(m + n);
+        big.v = Math.max(big.v, small.v * 0.8);
+        big.gulp = 1; // it wobbles for a moment
+        small.gone = true;
+        if (small === p) break;
+      }
+    }
+    for (const d of D) d.gulp = (d.gulp ?? 0) * Math.exp(-7 * dt);
+    G.drops = D.filter((d) => !d.gone && d.r > 0.0009 && d.y > -0.03);
+  };
+
   /** One step. speed: how fast it freezes; clear: 0…1, how much the words keep warm. Returns the ice melted. */
   G.step = (dt, speed, clear, random, still) => {
     const { cols } = G;
+    born.length = 0;
     let melted = 0;
     let mx = 0;
     let my = 0;
@@ -127,6 +213,7 @@ export function createGlass() {
         let w = v;
         if (h > 0.05) {
           w = Math.max(0, v - h * 2.6 * dt);
+          if (!still && w < 0.12 && v - w > 0.002 && random() < 0.007) born.push((x + random()) / ROWS, (y + random()) / ROWS);
           melted += v - w;
           mx += (v - w) * x;
           my += (v - w) * y;
@@ -141,32 +228,7 @@ export function createGlass() {
     }
     [ice, next] = [next, ice];
     [melted, mx, my] = [melted * UNIT, mx * UNIT, my * UNIT];
-    // Meltwater gathers into drops that run down, clearing a thin path.
-    if (!still && melted > 0.35 && G.drops.length < 26 && random() < Math.min(0.5, melted * 0.05)) {
-      const j = () => random() - 0.5;
-      G.drops.push({ x: (mx / melted + 0.5) / ROWS + j() * Math.min(0.9, 0.14 + melted * 0.012), y: (my / melted + 0.5) / ROWS - 0.03 + j() * Math.min(0.5, 0.07 + melted * 0.006), r: 0.005 + random() * 0.0065, v: 0, hold: random() * 0.5, sway: random() * 6 });
-    }
-    for (const d of G.drops) {
-      d.hold -= dt;
-      if (d.hold < 0) {
-        d.v += (d.r * 46 - d.v) * (1 - Math.exp(-5 * dt)); // bigger drops run faster
-        if (random() < dt * 0.9) d.hold = 0.12 + random() * 0.5;
-      } else d.v *= Math.exp(-9 * dt);
-      const y0 = d.y;
-      d.y -= d.v * dt;
-      d.x += Math.sin(d.y * 60 + d.sway) * d.v * dt * 0.16;
-      d.r -= (y0 - d.y) * 0.0075;
-      const cx = Math.floor(d.x * ROWS);
-      const cy = Math.floor(d.y * ROWS);
-      for (let k = -1; k <= 1; k++) {
-        const i = cy * cols + cx + k;
-        if (cy < 0 || cy >= ROWS || cx + k < 0 || cx + k >= cols) continue;
-        ice[i] = Math.max(0, ice[i] - (k ? 1.2 : 5) * dt * Math.min(1, d.v * 12));
-        fog[i] *= k ? 0.9 : 0.5;
-        wet[i] = Math.min(1, wet[i] + (k ? 0.8 : 3.5) * dt * Math.min(1, d.v * 12));
-      }
-    }
-    G.drops = G.drops.filter((d) => d.r > 0.0032 && d.y > -0.03);
+    if (!still) G.water(dt, random);
     return { melted, x: melted ? (mx / melted + 0.5) / ROWS : 0 };
   };
 
