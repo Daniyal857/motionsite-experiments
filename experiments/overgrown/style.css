@@ -9,7 +9,7 @@
 .tools { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
 .tools label { display: grid; place-items: center; width: 24px; height: 48px; margin-right: -6px; color: #4A4526; cursor: text; }
 .tools input { width: 9.5ch; min-height: 44px; padding: 0 2px; font: 400 1.5rem/1 Georgia, 'Times New Roman', serif; color: #2B2A16; caret-color: #2F4A24; background: none; border: 0; border-bottom: 1.5px solid #6D6440; border-radius: 0; outline: none; }
-.tools input::placeholder { color: #38341C; }
+.tools input::placeholder { color: #2B2A16; }
 .tools input:focus { border-bottom: 2.5px solid #2F4A24; }
 .tools button { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 20px 0 14px; font: 600 1rem/1 var(--font); color: #FFFBEA; background: #2F4A24; border: 0; border-radius: 999px; box-shadow: 0 10px 26px rgb(47 58 24 / 0.32); cursor: pointer; }
 .tools button:hover { background: #3C5E2E; }

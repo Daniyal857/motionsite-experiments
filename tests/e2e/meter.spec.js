@@ -15,14 +15,14 @@ test('on a preview, a chip beside Theory opens the graph', async ({ page, lab })
   await expect(panel).toBeHidden();
 });
 
-test('visitors of the public site never see it, unless the address asks', async ({ page, baseURL }) => {
-  await page.route('https://someone.github.io/**', async (route) => {
+test('visitors of the public site or any other address never see it, unless they ask', async ({ page, baseURL }) => {
+  await page.route(/^https:\/\/(someone\.github\.io|lab\.example\.com)\//, async (route) => {
     const u = new globalThis.URL(route.request().url());
     const r = await fetch(new globalThis.URL(u.pathname, baseURL));
     await route.fulfill({ status: r.status, contentType: r.headers.get('content-type') ?? undefined, body: Buffer.from(await r.arrayBuffer()) });
   });
-  for (const [query, count] of [['?webgl', 0], ['?webgl&fps', 1]]) {
-    await page.goto(`https://someone.github.io${PATH}${query}`);
+  for (const [host, query, count] of [['someone.github.io', '?webgl', 0], ['lab.example.com', '?webgl', 0], ['someone.github.io', '?webgl&fps', 1]]) {
+    await page.goto(`https://${host}${PATH}${query}`);
     await page.waitForSelector('html[data-lab-ready]', { state: 'attached', timeout: 40000 });
     await expect(chip(page)).toHaveCount(count);
   }
