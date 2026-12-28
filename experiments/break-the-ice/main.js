@@ -70,7 +70,7 @@ else {
     fernMap.needsUpdate = true;
     glassMap.dispose();
     glassMap.image = { data: glass.data, width: glass.cols, height: glass.rows };
-    outside.setSize(Math.round(600 * Math.min(2, aspect)), 600);
+    outside.setSize(Math.round(420 * Math.min(2, aspect)), 420); // it is out of focus anyway
     // Lamps line a street that runs away to the right: small and high far off, big and low close by.
     const pick = makeRandom(23);
     const STREET = 28;
@@ -278,6 +278,7 @@ else {
     U.grain.value = Math.max(1, ratio);
   });
 
+  let drawn = 0;
   function frame(time) {
     pace();
     if (time < simT - 1e-6) reset();
@@ -310,9 +311,12 @@ else {
     U.hand.value.set(spot.x, spot.y, spot.warm);
     glass.write();
     glassMap.needsUpdate = true;
-    renderer.setRenderTarget(outside);
-    renderer.render(street, camera);
-    renderer.setRenderTarget(null);
+    // The street is soft and slow: every other frame is enough.
+    if (flags.freeze || drawn++ % 2 === 0) {
+      renderer.setRenderTarget(outside);
+      renderer.render(street, camera);
+      renderer.setRenderTarget(null);
+    }
     renderer.render(window_, camera);
   }
 
