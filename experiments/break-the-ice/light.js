@@ -53,21 +53,31 @@ export function createLight({ outside, ferns, glass }) {
     // The street's glow, low and to the right.
     const g = length(p.sub(vec2(U.aspect.mul(0.64), 0.16)).mul(vec2(0.62, 1.15)));
     col.addAssign(C.glow.mul(exp(g.mul(g).mul(-9))).mul(0.3));
-    // Two rows of houses against the sky, out of focus; a window goes on or off now and then.
-    for (const [row, wideHouse, base, vary, shade, move, size] of [[1, 0.23, 0.52, 0.3, 0.55, 0.008, 0.021], [2, 0.31, 0.36, 0.24, 1, 0.02, 0.029]]) {
-      const x = p.x.add(U.look.mul(move)).add(row * 3.7);
+    // Dusk still hangs behind the roofs, so the houses stand out as shapes.
+    col.addAssign(vec3(0.05, 0.062, 0.115).mul(smoothstep(0.86, 0.34, p.y)));
+    // Two rows of houses, out of focus. Windows sit in even rows; one goes on or off now and then.
+    for (const [row, wideHouse, base, vary, move, px, py, dim] of [[1, 0.27, 0.5, 0.2, 0.008, 0.0225, 0.031, 0.3], [2, 0.36, 0.34, 0.17, 0.02, 0.03, 0.041, 0.42]]) {
+      const x = p.x.add(U.look.mul(move)).add(row * 3.71);
       const house = floor(x.div(wideHouse));
-      const inHouse = fract(x.div(wideHouse));
-      const roof = float(base).add(hash(vec2(house, row)).mul(vary)).sub(smoothstep(0.0, 0.5, abs(inHouse.sub(0.5))).mul(hash(vec2(house, row + 9))).mul(0.05));
-      const wall = smoothstep(roof.add(0.012), roof.sub(0.012), p.y);
-      col.assign(mix(col, mix(vec3(0.0085, 0.0125, 0.026), col, 1 - shade * 0.92), wall));
-      const w = vec2(x.div(size), p.y.div(size * 1.35));
-      const c = floor(w);
-      const f = abs(fract(w).sub(0.5));
-      const shape = smoothstep(0.42, 0.18, f.x).mul(smoothstep(0.46, 0.24, f.y));
-      const mood = hash(c.add(floor(U.time.div(23).add(hash(c).mul(9))).mul(3)).add(row * 40));
-      const on = smoothstep(0.8, 0.84, mood).mul(smoothstep(0.02, 0.05, roof.sub(p.y))).mul(smoothstep(0.03, 0.09, inHouse).mul(smoothstep(0.97, 0.91, inHouse)));
-      col.addAssign(mix(vec3(1, 0.55, 0.2), vec3(0.42, 0.62, 1), smoothstep(0.68, 0.7, hash(c.add(77)))).mul(shape).mul(on).mul(wall).mul(0.42 * shade + 0.12));
+      const within = fract(x.div(wideHouse)).mul(wideHouse); // from the house's left wall
+      const roof = float(base).add(hash(vec2(house, row)).mul(vary));
+      const gable = max(float(0.045).sub(abs(within.sub(wideHouse / 2)).mul(0.42)), 0).mul(hash(vec2(house, row + 9)).greaterThan(0.45).select(float(1), float(0)));
+      const wall = smoothstep(roof.add(gable).add(0.007), roof.add(gable).sub(0.007), p.y).mul(smoothstep(0, 0.006, within)).mul(smoothstep(wideHouse, wideHouse - 0.006, within));
+      const shell = mix(vec3(0.02, 0.026, 0.05), vec3(0.0075, 0.0105, 0.021), row - 1);
+      col.assign(mix(col, shell, wall));
+      // Windows: whole columns only, and none near a wall or the roof.
+      const n = Math.floor((wideHouse - 0.05) / px);
+      const wx = within.sub((wideHouse - n * px) / 2).div(px);
+      const wy = roof.sub(0.022).sub(p.y).div(py);
+      const c = vec2(floor(wx), floor(wy));
+      const inside = wx.greaterThan(0).and(wx.lessThan(n)).and(wy.greaterThan(0)).select(float(1), float(0));
+      const f = vec2(abs(fract(wx).sub(0.5)), abs(fract(wy).sub(0.5)));
+      const pane = smoothstep(0.36, 0.1, length(vec2(max(f.x.sub(0.08), 0), max(f.y.sub(0.12), 0)))); // soft, rounded
+      const id = c.add(vec2(house.mul(17), row * 40));
+      const mood = hash(id.add(floor(U.time.div(23).add(hash(id).mul(9))).mul(3)));
+      const on = smoothstep(0.5, 0.56, mood).mul(hash(id.add(5)).mul(0.65).add(0.35));
+      const tone = mix(vec3(1, 0.53, 0.2), vec3(0.36, 0.56, 1), smoothstep(0.76, 0.78, hash(vec2(house, row + 21)).mul(0.6).add(hash(id.add(77)).mul(0.4))));
+      col.addAssign(tone.mul(pane).mul(on).mul(inside).mul(wall).mul(dim));
     }
     // Wet road.
     const road = smoothstep(0.25, 0.13, p.y);
@@ -153,7 +163,7 @@ export function createLight({ outside, ferns, glass }) {
     // Clear glass. Meltwater bends the view a little.
     const w = vec2(noise(p.mul(vec2(60, 24))).sub(0.5), noise(p.mul(vec2(50, 20)).add(5)).sub(0.5));
     const box = smoothstep(0.2, 0, length(max(abs(p.sub(U.quiet.xy)).sub(U.quiet.zw), 0))).toVar(); // 1 behind the words
-    const clear = street(st.add(w.mul(wet).mul(0.022)), wet.mul(1.6)).toVar();
+    const clear = street(st.add(w.mul(wet).mul(0.022)), wet.mul(1.4).add(0.75)).toVar();
     // Ice scatters whatever light is behind it, and catches the cold sky on its slopes.
     // Four taps with a little jitter hide the square texels of a blurred picture.
     const turn = hash(floor(screenCoordinate.xy.div(U.grain)).add(3)).sub(0.5).mul(0.02);
@@ -174,7 +184,8 @@ export function createLight({ outside, ferns, glass }) {
     const kd = length(p.sub(U.ring.xy));
     const wave = exp(kd.sub(U.ring.z.mul(1.1)).div(0.03).pow(2).negate()).mul(U.ring.w);
     ice.addAssign(C.ice.mul(wave).mul(0.35));
-    const cover = clamp(body.mul(0.98).add(thin), 0, 0.96);
+    // Thinner ice at the top of the pane, heavier toward the sill.
+    const cover = clamp(body.mul(0.98).add(thin).mul(mix(float(1.06), float(0.8), smoothstep(0.55, 1, st.y))), 0, 0.96);
     const col = mix(clear, ice, cover).toVar();
     // A bright wet lip where the ice is giving way.
     const lip = fern.mul(fern.oneMinus()).mul(4).mul(G.b.mul(1.4).add(0.12));
@@ -195,7 +206,7 @@ export function createLight({ outside, ferns, glass }) {
 
     // Fog on the clear glass: soft, a little uneven, thin where a finger has been.
     const mist = G.a.mul(cloud.mul(0.3).add(0.78)).mul(speck.mul(0.12).add(0.94));
-    col.assign(mix(col, wide.mul(1.15).add(behind.mul(0.35)).add(C.ice.mul(0.17)), clamp(mist.mul(0.72), 0, 0.72).mul(cover.oneMinus().mul(0.8).add(0.2))));
+    col.assign(mix(col, wide.mul(1.15).add(behind.mul(0.35)).add(C.ice.mul(0.17)), clamp(mist.mul(0.6), 0, 0.6).mul(cover.oneMinus().mul(0.8).add(0.2))));
     // The rim of a wiped line catches the light.
     const gx = texture(glass, st.add(vec2(float(0.004).div(U.aspect), 0))).a.sub(texture(glass, st.sub(vec2(float(0.004).div(U.aspect), 0))).a);
     const gy = texture(glass, st.add(vec2(0, 0.004))).a.sub(texture(glass, st.sub(vec2(0, 0.004))).a);
