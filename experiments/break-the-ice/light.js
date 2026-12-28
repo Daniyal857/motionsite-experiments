@@ -180,13 +180,14 @@ export function createLight({ outside, ferns, glass }) {
     const vig = smoothstep(1.02, 0.3, length(st.sub(0.5).mul(vec2(1.1, 1))));
     const all = col.mul(vig.mul(0.72).add(0.28)).toVar();
     all.assign(all.div(all.mul(0.22).add(1)));
+    const dither = hash(floor(screenCoordinate.xy.div(U.grain)).add(U.seed.mul(37))).sub(0.5); // film grain, 24 a second
+    all.assign(max(all.add(dither.mul(all.x.add(all.y).mul(0.045).add(0.01))), 0)); // before the cap, so no grain breaks it
     // The words: lamps melt into a glow there, and stay under 15 % luminance for contrast.
     const lum = dot(all, vec3(0.2126, 0.7152, 0.0722));
     all.mulAssign(mix(float(1), float(0.15).div(max(lum, 0.15)), smoothstep(0.84, 1, box)));
     all.mulAssign(smoothstep(U.bar.mul(0.3), U.bar.mul(2.2), st.y.oneMinus()).mul(0.82).add(0.18));
     all.mulAssign(U.fade);
-    const dither = hash(floor(screenCoordinate.xy.div(U.grain)).add(U.seed.mul(37))).sub(0.5); // film grain, 24 a second
-    return vec4(max(all.add(dither.mul(all.x.add(all.y).mul(0.045).add(0.01))), 0), 1);
+    return vec4(all, 1);
   })();
   // --- Things on and in front of the glass: small quads, so they cost only the pixels they cover. ---
   const quads = (n, material) => {

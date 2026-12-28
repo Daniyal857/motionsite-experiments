@@ -1,12 +1,13 @@
 // A frame-rate graph for us, not for visitors. A small "60 fps" chip in the top bar opens it.
-// Shown everywhere except the public site; there, add ?fps to the address. Never under ?freeze / ?t=.
+// Shown on our own machines and previews only; anywhere else, add ?fps to the address. Never under ?freeze / ?t=.
 import { flags, lab } from './hooks.js';
 
 const wanted = new URLSearchParams(location.search).has('fps');
+const ours = /^(localhost|127\.0\.0\.1)$|\.vercel\.app$/.test(location.hostname);
 const KEEP = 240; // frames in the graph
 
 export function mountMeter() {
-  if (flags.freeze || (!wanted && location.hostname.endsWith('github.io'))) return;
+  if (flags.freeze || (!wanted && !ours)) return;
   const bar = document.querySelector('.lab-bar');
   if (!bar) return;
   const chip = document.createElement('button');

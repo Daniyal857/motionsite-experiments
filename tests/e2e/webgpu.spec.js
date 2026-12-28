@@ -12,5 +12,11 @@ for (const exp of experiments) {
     const s = await lab.state();
     expect(s.backend).toBe('webgpu');
     expect(s.stats.calls).toBeGreaterThan(0);
+    // Shaders are compiled after the first frame: give them time, then look for real mistakes
+    // (a reserved word in WGSL once left visitors with no plants at all). Losing the device is
+    // this headless browser's own problem, not ours.
+    await page.waitForTimeout(1500);
+    const mistakes = await page.evaluate(() => __lab.errors.filter((e) => /WGSL|[Vv]alidation|ShaderModule|[Pp]ipeline/.test(e)).map((e) => e.slice(0, 300)));
+    expect(mistakes).toEqual([]);
   });
 }

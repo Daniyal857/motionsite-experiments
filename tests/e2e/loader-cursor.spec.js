@@ -26,7 +26,7 @@ test('test pages (?freeze, ?t) never show the loader', async ({ page }) => {
   await expect(page.locator('.lab-loader')).toHaveCount(0);
 });
 
-const OWN = { 'break-the-ice': '#pane' };
+const OWN = { 'break-the-ice': '#pane', 'light-harp': '#harp' };
 for (const [slug, area] of Object.entries(OWN)) {
   test(`${slug}: own cursor over the scene, the usual one over buttons and the bar`, async ({ page, lab }) => {
     await lab.open(`/experiments/${slug}/`, 'webgl&motion=full');

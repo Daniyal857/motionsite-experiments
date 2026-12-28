@@ -45,3 +45,7 @@
 .lab-bar { background: none; backdrop-filter: none; }
 .lab-back, .lab-credit { color: #C9CEDA; }
 .no-harp .lab-bar { background: var(--surface); }
+
+/* The cursor: a plectrum of light. */
+.pick .core { width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(5 6 10 / 0.5), 0 0 10px 2px var(--harp, #2446FF); }
+.pick .halo { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--harp-ring, #FF5A2A) 65%, transparent), transparent 68%); }
