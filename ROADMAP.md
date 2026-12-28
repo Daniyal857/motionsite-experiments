@@ -18,6 +18,21 @@ Status: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked
 | Vercel project linked to the repo, preview per branch | Lead (owner approved) | ✅ |
 | Preview-check tool (`npm run preview:check`) + Protection Bypass for Automation (owner approved) | Lead | ✅ |
 
+## Experiment bucket (owner request, 2026-12-28)
+Learned from [akella's Codevember 2026](https://akella.github.io/codevember-2026/) and [webgpu.toys](https://webgpu.toys/). Theirs are mostly made to watch; ours are played, and hold a real headline. Study the ideas, write our own code: akella's repository is PolyForm Noncommercial, so nothing is copied from it.
+
+| # | Experiment | What you do | Learned from | How we go further | Size | Status |
+|---|---|---|---|---|---|---|
+| 1 | **Break the Ice** (`break-the-ice`, "Frost") | Melt a frosted window with your hand; the ice grows back | Labradorite, Quartz | Ice grows as ferns, warm words keep themselves clear, it crackles | M | 🔄 building |
+| 2 | **Overgrown** | Plant moss and flowers on letters | Moss, Count | Type your own word and grow it | M | ⬜ |
+| 3 | **Curtain** | Pull and throw a silk curtain to reveal the page | Veil, Tension | The cloth answers your hand | L | ⬜ |
+| 4 | **Storm** | Tap clouds to throw lightning that lights the headline | Bolt | You control it, with thunder; flash limits are the hard part | L | ⬜ |
+| 5 | **Tide** | Drag through shallow water over the words | Caustic, Lagoon | Headline on the seabed, always settles to readable | M | ⬜ |
+| 6 | **Liquid Chrome** | Heat metal letters until they drip and re-form | Melt | Melts and heals; works with any logo | L | ⬜ |
+| 7 | **Sundial** | Move the sun until shadows spell words | Umbra | Starts at the visitor's real time of day; keep clear of Umbra's logo puzzle | M | ⬜ |
+
+Earlier ideas still on hold: Blobbles (colour mixing for kids), Night Garden, Particle Storm, Living Skin, Cursor Ink. Light Harp: a warmer string sound waits for the owner's A/B choice (`claude/light-harp-warm`).
+
 ## Live: https://daniyal857.github.io/motionsite-experiments/
 Published 2026-12-24, reviewed by QA and the Designer.
 
