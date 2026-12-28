@@ -33,6 +33,12 @@ test('typing plants a new word, puts it in the address and in the heading', asyn
   await page.evaluate(() => __lab.frame(200));
   const g = await garden(page);
   expect(g.open).toBeGreaterThan(g.flowers * 0.95);
+  // Pressing it again folds the flowers and opens them once more.
+  await page.getByRole('button', { name: 'Bloom' }).click();
+  await page.evaluate(() => __lab.frame(6));
+  expect((await garden(page)).open).toBeLessThan(g.flowers * 0.5);
+  await page.evaluate(() => __lab.frame(200));
+  expect((await garden(page)).open).toBeGreaterThan(g.flowers * 0.95);
 });
 
 test('a shared address opens with its word; markup and long words are tamed', async ({ page, lab }) => {

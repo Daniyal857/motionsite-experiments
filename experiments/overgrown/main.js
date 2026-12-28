@@ -212,13 +212,21 @@ else {
     }, 260);
   });
   field.addEventListener('focus', () => field.select());
+  const bloomAll = () => {
+    // Already in full bloom? Fold the flowers back first, so the button always answers.
+    if (flowers.length && flowers.filter((f) => f.open).length > flowers.length * 0.9) {
+      life.fill(REST);
+      for (const f of flowers) f.open = false;
+    }
+    full = simT;
+    if (reduced) life.fill(1);
+  };
   document.getElementById('tools').addEventListener('submit', (e) => {
     e.preventDefault();
     field.blur();
     if (lab.paused) document.querySelector('.lab-pause')?.click();
     sound.offer();
-    full = simT;
-    if (reduced) life.fill(1);
+    bloomAll();
   });
 
   layout();
@@ -231,7 +239,7 @@ else {
   });
 
   lab.plant = (x, y, r = 0.1) => life.plant({ x, y }, { x, y }, r, 1, 1);
-  lab.bloom = () => (full = simT);
+  lab.bloom = bloomAll;
   lab.garden = () => ({ word, life: life.amount(), open: flowers.filter((f) => f.open).length, flowers: flowers.length, marker, extent });
   lab.lifeAt = (x, y) => life.at(x, y);
   await startLoop(renderer, frame);
