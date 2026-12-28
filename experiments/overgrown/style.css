@@ -16,6 +16,7 @@
 .tools button:active { transform: translateY(1px); }
 .tools button:focus-visible { outline: 2px solid #2B2A16; outline-offset: 3px; }
 .lab-bar { background: rgb(30 32 20 / 0.86); }
+@media (max-width: 640px) { .foot { bottom: 96px; } }
 @media (max-height: 480px) { .foot { bottom: 12px; gap: 8px; } .foot p, .lead { display: none; } }
 .no-garden .plot, .no-garden .foot, .no-garden .lead { display: none; }
 .no-garden .lab-nogl.has-poster { background-size: cover; }

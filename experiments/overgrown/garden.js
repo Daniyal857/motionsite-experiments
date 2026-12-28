@@ -39,7 +39,7 @@ export function createGarden({ shape, life, blades, flowers }) {
     ivy: uniformArray(Array.from({ length: IVY }, () => new Vector4()), 'vec4'), // x, y, turn, size
   };
   const c = (h) => uniform(new Color(h));
-  const C = { warm: c('#FBEBCF'), cool: c('#DDE2DC'), shade: c('#8396BC'), sun: c('#FFD29A'), deep: c('#1F3A12'), moss: c('#4F7B22'), olive: c('#7D9A33'), tip: c('#DCE584'), stalk: c('#C8803A'), daisy: c('#FFFBEF'), poppy: c('#FF8E78'), rose: c('#D9503F'), eye: c('#7A2420'), corn: c('#93A8F5'), yolk: c('#FFB81F') };
+  const C = { warm: c('#FBEBCF'), cool: c('#DDE2DC'), shade: c('#8396BC'), sun: c('#FFD29A'), deep: c('#24391A'), moss: c('#4F7B22'), olive: c('#7D9A33'), tip: c('#DCE584'), stalk: c('#C8803A'), daisy: c('#FFFBEF'), poppy: c('#FF8E78'), rose: c('#D9503F'), eye: c('#7A2420'), corn: c('#93A8F5'), yolk: c('#FFB81F') };
   const uvOf = (p) => vec2(p.x.div(U.view.x).add(0.5), p.y.div(U.view.y).add(0.5));
   const mapAt = (p) => texture(shape, uvOf(p)).level(0);
   const lifeAt = (p) => texture(life, uvOf(p)).level(0).r;
@@ -52,7 +52,7 @@ export function createGarden({ shape, life, blades, flowers }) {
   const height = (p) => {
     const m = mapAt(p);
     const d = farOf(m);
-    return stone(d).add(m.g.mul(smoothstep(0.12, 0.5, lifeAt(p))).mul(smoothstep(-0.004, 0.006, d)).mul(0.013));
+    return stone(d).add(m.g.mul(smoothstep(0.12, 0.5, lifeAt(p))).mul(smoothstep(-0.004, 0.006, d)).mul(m.b.mul(0.8).add(0.6)).mul(0.0145));
   };
   const boxOf = (p, b) => smoothstep(0.09, 0, length(max(abs(p.sub(b.xy)).sub(b.zw), 0)));
   // Sunlight through a tree somewhere behind us: layers of soft holes, drifting with the wind.
@@ -71,7 +71,7 @@ export function createGarden({ shape, life, blades, flowers }) {
   wall.colorNode = Fn(() => {
     const p0 = positionWorld.xy;
     // Walk down the line of sight until it meets the relief.
-    const top = DEEP + 0.013;
+    const top = DEEP + 0.02;
     const z = float(top).toVar();
     const lean = Math.tan(TILT);
     const N = 26;
@@ -110,6 +110,13 @@ export function createGarden({ shape, life, blades, flowers }) {
     const base = mix(plaster, green, cover);
     const col = base.mul(C.shade.mul(sky).mul(0.6).add(C.sun.mul(lit).mul(2.35))).toVar();
     col.mulAssign(near.mul(0.42).oneMinus());
+    // Drops land: small bright ticks that open and fade, each in its own time.
+    const tick = p.mul(26);
+    const tc = floor(tick);
+    const beat = U.time.mul(2.1).add(hash(tc.add(3)).mul(7));
+    const tq = length(fract(tick).sub(vec2(hash(tc.add(floor(beat))), hash(tc.add(floor(beat)).add(40))).mul(0.6).add(0.2)).mul(vec2(1, 1.25)));
+    const tr = fract(beat).mul(0.17);
+    col.addAssign(vec3(0.8, 0.86, 0.95).mul(smoothstep(0.022, 0.006, abs(tq.sub(tr)))).mul(fract(beat).oneMinus().pow(2)).mul(U.rain).mul(0.2));
     // Light that bounces off warm plaster and moss into the shadows.
     col.addAssign(base.mul(C.sun).mul(near.mul(0.08)));
     // Focus falls off toward the edges of the shot: the grain goes first.
@@ -154,7 +161,7 @@ export function createGarden({ shape, life, blades, flowers }) {
     const out = dir.mul(habit.w.mul(t).add(bend.mul(habit.w).mul(0.7))).add(vec2(0.35, 0.12).mul(breeze(spot.xy)).mul(bend).mul(stalk.mul(0.5).add(0.2))).add(push(spot.xy).mul(bend).mul(1.4));
     const slim = mix(habit.y.mul(0.17).add(0.0009), float(0.0011).add(smoothstep(0.55, 0.75, t).mul(0.0034)), stalk);
     const q = spot.xy.add(out.mul(long)).add(across.mul(positionGeometry.x).mul(slim).mul(smoothstep(0, 0.05, g)));
-    const cushion = mapAt(spot.xy).g.mul(smoothstep(0.12, 0.5, lifeAt(spot.xy))).mul(0.0115);
+    const cushion = mapAt(spot.xy).g.mul(smoothstep(0.12, 0.5, lifeAt(spot.xy))).mul(mapAt(spot.xy).b.mul(0.8).add(0.6)).mul(0.013);
     return vec3(q, spot.z.add(cushion).sub(0.002).add(long.mul(t).mul(bend.mul(-0.3).add(1))));
   })();
   fibre.colorNode = Fn(() => {
@@ -256,12 +263,15 @@ export function createGarden({ shape, life, blades, flowers }) {
     over(vec3(0.075, 0.09, 0.1), corner.mul(0.62).add(U.gold.oneMinus().max(0).mul(0.16)));
     const glare = exp(length(p.sub(vec2(U.aspect.mul(-0.02), 1.06))).mul(-1.9)).mul(U.gold);
     over(vec3(1, 0.79, 0.5), glare.mul(0.4));
-    // Rain: thin, slanted, in three depths.
-    for (const [scale, speed, bright, k] of [[150, 2.3, 0.17, 1], [92, 2.9, 0.21, 2], [48, 3.8, 0.12, 3]]) {
-      const q = vec2(p.x.add(p.y.mul(0.24)).mul(scale), p.y.mul(float(scale).pow(0.35).mul(0.95)).add(U.time.mul(speed)).add(hash(vec2(floor(p.x.add(p.y.mul(0.24)).mul(scale)), k)).mul(9)));
-      const drop = hash(floor(q).add(k * 13));
-      const line = smoothstep(0.5, 0.36, abs(fract(q.x).sub(0.5))).mul(smoothstep(0, 0.35, fract(q.y))).mul(smoothstep(1, 0.75, fract(q.y))).mul(smoothstep(0.62, 0.66, drop));
-      over(vec3(0.86, 0.91, 0.98), line.mul(U.rain).mul(bright));
+    // Rain: hair-thin and slanted, in three depths; only the nearest is a little soft.
+    for (const [cols, rows, speed, bright, thin, k] of [[210, 6.5, 2.6, 0.17, 0.13, 1], [120, 5.2, 3.3, 0.24, 0.1, 2], [44, 3.6, 4.4, 0.24, 0.05, 3]]) {
+      const x = p.x.add(p.y.mul(0.21)).mul(cols);
+      const lane = floor(x);
+      const y = p.y.mul(rows).add(U.time.mul(speed)).add(hash(vec2(lane, k)).mul(29));
+      const drop = hash(vec2(lane, floor(y)).add(k * 13));
+      const at = hash(vec2(lane, floor(y)).add(k * 29)).mul(0.6).add(0.2);
+      const line = smoothstep(thin * 1.9, thin * 0.5, abs(fract(x).sub(at))).mul(smoothstep(0.08, 0.5, fract(y))).mul(smoothstep(0.62, 0.54, fract(y))).mul(smoothstep(0.52, 0.56, drop));
+      over(vec3(0.88, 0.93, 0.98), line.mul(U.rain).mul(bright));
     }
     // A branch close to the lens: long leaves, far out of focus. It keeps clear of the words.
 const clearOf = (b) => smoothstep(0.1, 0, length(max(abs(p.sub(b.xy)).sub(b.zw), 0)));
@@ -372,7 +382,7 @@ const clearOf = (b) => smoothstep(0.1, 0, length(max(abs(p.sub(b.xy)).sub(b.zw),
       const when = 0.05 + random() * 0.42;
       const free = Math.min(1, 0.45 + d / (0.016 * scale)); // near an edge plants keep to themselves
       if (random() < 0.017) return [0.3 + random() * 0.24, random() * 6.283, (0.016 + random() * 0.014) * scale, 2, 0.3 + random() * 0.5];
-      return [when, random() * 6.283, (0.0045 + random() ** 2 * 0.0085) * scale, random(), (0.35 + random() * 0.9) * free];
+      return [when, random() * 6.283, (0.0036 + random() ** 2 * 0.0062) * scale, random(), (0.35 + random() * 0.9) * free];
     });
     // Flowers grow in small families, sizes mixed, one kind leading.
     const homes = [];

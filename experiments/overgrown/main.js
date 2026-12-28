@@ -66,7 +66,7 @@ else {
   let gold = 1;
   let look = 0;
   let fly = null; // the butterfly: { x, y, z, turn, to, t, rest }
-  let nextFly = 9;
+  let nextFly = 4.5;
   let rnd = makeRandom(31);
 
   await document.fonts.load('800 100px Inter').catch(() => {});
@@ -267,7 +267,7 @@ else {
     simT = 0;
     rnd = makeRandom(31);
     fly = null;
-    nextFly = 9;
+    nextFly = 4.5;
     wet = look = 0;
     gold = 1;
     plantWord();
