@@ -6,6 +6,7 @@ import { startLoop } from '../../src/lab/clock.js';
 import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
 import { createSound } from '../../src/lab/sound.js';
 import { createCursor } from '../../src/lab/cursor.js';
+import { createPace } from '../../src/lab/pace.js';
 import { drawFerns } from './ferns.js';
 import { createGlass } from './glass.js';
 import { createLight, LAMPS, DROPS, FLAKES } from './light.js';
@@ -69,7 +70,7 @@ else {
     fernMap.needsUpdate = true;
     glassMap.dispose();
     glassMap.image = { data: glass.data, width: glass.cols, height: glass.rows };
-    outside.setSize(Math.round(600 * Math.min(2, aspect)), 600);
+    outside.setSize(Math.round(420 * Math.min(2, aspect)), 420); // it is out of focus anyway
     // Lamps line a street that runs away to the right: small and high far off, big and low close by.
     const pick = makeRandom(23);
     const STREET = 28;
@@ -272,24 +273,12 @@ else {
     if (glass.drops.some((d) => d.v > 0.2) && rnd() < DT * 0.8) sound.play('drip', { t: simT, x: pan, gain: 0.55 });
   }
 
-  // Keep it smooth: if frames take too long for two seconds, draw fewer pixels, a step at a time.
-  let ratio = renderer.getPixelRatio();
-  let slow = 0;
-  let checked = 0;
-  const pace = () => {
-    const now = performance.now();
-    if (flags.freeze || document.hidden || now - checked < 500) return;
-    checked = now;
-    slow = lab.fps() > 0 && lab.fps() < 46 ? slow + 1 : 0;
-    if (slow < 4 || ratio <= 0.75) return;
-    slow = 0;
-    ratio = Math.max(0.75, ratio * 0.8);
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(innerWidth, innerHeight);
+  const pace = createPace(renderer, (ratio) => {
     U.px.value = 1 / (innerHeight * ratio);
     U.grain.value = Math.max(1, ratio);
-  };
+  });
 
+  let drawn = 0;
   function frame(time) {
     pace();
     if (time < simT - 1e-6) reset();
@@ -322,9 +311,12 @@ else {
     U.hand.value.set(spot.x, spot.y, spot.warm);
     glass.write();
     glassMap.needsUpdate = true;
-    renderer.setRenderTarget(outside);
-    renderer.render(street, camera);
-    renderer.setRenderTarget(null);
+    // The street is soft and slow: every other frame is enough.
+    if (flags.freeze || drawn++ % 2 === 0) {
+      renderer.setRenderTarget(outside);
+      renderer.render(street, camera);
+      renderer.setRenderTarget(null);
+    }
     renderer.render(window_, camera);
   }
 

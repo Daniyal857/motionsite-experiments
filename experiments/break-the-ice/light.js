@@ -99,8 +99,10 @@ export function createLight({ outside, ferns, glass }) {
       const soft = exp(d.mul(d).mul(-1.1)).mul(0.62); // behind the words: a glow instead of a disc
       col.addAssign(T.xyz.mul(mix(disc, soft, T.w).add(exp(d.mul(-0.75)).mul(0.1))).mul(L.w));
       // Its reflection on the wet road.
-      const down = max(float(0.2).sub(p.y), 0);
+      If(p.y.lessThan(0.2), () => {
+      const down = float(0.2).sub(p.y);
       col.addAssign(T.xyz.mul(exp(p.x.sub(L.x).div(L.z.mul(0.8).add(0.006)).pow(2).negate())).mul(smoothstep(0, 0.03, down)).mul(exp(down.mul(-9))).mul(L.w).mul(0.075));
+      });
     });
     // Snow in three depths.
     for (const [scale, speed, size, bright, k] of [[5, 0.09, 0.055, 0.16, 1], [9, 0.075, 0.05, 0.2, 2], [16, 0.055, 0.05, 0.22, 3]]) {
@@ -161,7 +163,10 @@ export function createLight({ outside, ferns, glass }) {
     const n = normalize(vec3(slope.mul(-1.25).mul(fern).add(vec2(speck.sub(0.5), noise(p.mul(420).add(9)).sub(0.5)).mul(0.5).mul(rime.add(0.15))), 1)).toVar();
 
     // Clear glass. Meltwater bends the view a little.
-    const w = vec2(noise(p.mul(vec2(60, 24))).sub(0.5), noise(p.mul(vec2(50, 20)).add(5)).sub(0.5));
+    const w = vec2(0).toVar();
+    If(wet.greaterThan(0.02), () => {
+      w.assign(vec2(noise(p.mul(vec2(60, 24))).sub(0.5), noise(p.mul(vec2(50, 20)).add(5)).sub(0.5)));
+    });
     const box = smoothstep(0.2, 0, length(max(abs(p.sub(U.quiet.xy)).sub(U.quiet.zw), 0))).toVar(); // 1 behind the words
     const clear = street(st.add(w.mul(wet).mul(0.022)), wet.mul(1.4).add(0.75)).toVar();
     // Ice scatters whatever light is behind it, and catches the cold sky on its slopes.
