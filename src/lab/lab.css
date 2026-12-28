@@ -155,3 +155,9 @@ html:not(.lab-holiday) .holiday-only { display: none !important; }
   .lab-sound[aria-pressed='true'] .lab-sound-meter { position: absolute; bottom: -7px; height: 6px; color: var(--sound-accent); }
   .lab-sound-meter i { height: 6px; }
 }
+
+/* Custom cursors: see src/lab/cursor.js. The element's origin is the exact point. */
+.lab-cursor { position: fixed; left: 0; top: 0; z-index: 15; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity 120ms linear; will-change: transform; }
+.lab-cursor.on { opacity: 1; }
+.lab-cursor > * { position: absolute; left: 0; top: 0; }
+.lab-own-cursor { cursor: none !important; }

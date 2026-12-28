@@ -5,9 +5,10 @@ import { boot } from '../../src/lab/renderer.js';
 import { startLoop } from '../../src/lab/clock.js';
 import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
 import { createSound } from '../../src/lab/sound.js';
+import { createCursor } from '../../src/lab/cursor.js';
 import { drawFerns } from './ferns.js';
 import { createGlass } from './glass.js';
-import { createLight, LAMPS, DROPS } from './light.js';
+import { createLight, LAMPS, DROPS, FLAKES } from './light.js';
 import { voices, guards } from './sound.js';
 import poster from './thumb.webp';
 import './style.css';
@@ -20,6 +21,7 @@ const stage = document.getElementById('stage');
 const pane = document.getElementById('pane');
 const words = document.getElementById('words');
 const reduced = flags.reducedMotion;
+const handed = !!document.querySelector('.lab-loader'); // the loader is on screen: start lit, it fades into us
 
 const created = await boot(stage, (el) => showNoGL(el, { poster }));
 if (!created) document.documentElement.classList.add('no-ice');
@@ -100,7 +102,16 @@ else {
   // --- Time ---
   let simT = 0;
   let rnd = makeRandom(5);
-  let breath = null; // { t, x, y }
+  let breath = null; // { t, x, y, big }
+  let car = null; // { t, dir }
+  let nextCar = 7;
+  let walker = null; // { t, dir }
+  let nextWalk = 3.5;
+  let flakes = [];
+  let ring = null; // { t, x, y }
+  let idle = 0;
+  let doodle = null; // the one smile we draw to show that fog can be written on
+  let smiled = false;
   let quietFor = 0;
   let ghost = null;
   const intro = gsap.timeline({ paused: true });
@@ -110,6 +121,12 @@ else {
     rnd = makeRandom(5);
     breath = null;
     quietFor = 0;
+    car = walker = ring = doodle = null;
+    flakes = [];
+    nextCar = 7;
+    nextWalk = 3.5;
+    idle = 0;
+    smiled = false;
     ghost = null;
     look = 0;
     spot.warm = 0;
@@ -124,6 +141,34 @@ else {
   let look = 0;
   let touched = false;
 
+  const CROSS = 5.2; // seconds a car takes to pass
+  const callCar = (dir) => {
+    if (car) return false;
+    car = { t: simT, dir };
+    sound.play('car', { t: simT, x: -dir * 0.6 });
+    return true;
+  };
+  const exhale = (x, y) => {
+    const big = breath || simT - lastBreath < 7;
+    lastBreath = simT;
+    breath = { t: simT, x, y, big };
+    touched = true;
+    sound.play('breath', { t: simT });
+  };
+  let lastBreath = -99;
+  const knock = (x, y) => {
+    ring = { t: simT, x, y };
+    const fell = glass.crack({ x, y }, 0.13);
+    sound.play('knock', { t: simT, x: (x / aspect) * 2 - 1 });
+    const n = reduced ? 0 : Math.min(FLAKES, Math.round(fell / 9));
+    for (let k = 0; k < n && flakes.length < FLAKES; k++) {
+      const a = rnd() * 6.283;
+      const r = Math.sqrt(rnd()) * 0.11;
+      flakes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, v: rnd() * 0.12 - 0.05, drift: Math.cos(a) * 0.05, turn: rnd() * 6.283, spin: (rnd() - 0.5) * 9, size: 0.008 + rnd() ** 2 * 0.017 });
+    }
+    if (n > 3) sound.play('tinkle', { t: simT, n });
+  };
+
   function step() {
     simT += DT;
     const clear = reduced ? 1 : Math.min(1, Math.max(0, (simT - 0.7) / 0.5));
@@ -134,8 +179,19 @@ else {
       if (h.x === h.from.x && h.y === h.from.y) h.held += DT;
       else h.held = Math.max(0, h.held - DT * 3);
       if (h.fresh > 0 || h.down) {
-        glass.warm(h.from, h, 0.08 + Math.min(0.08, h.held * 0.06) + (h.down ? 0.02 : 0), h.down ? 1.6 : 1.4);
+        if (glass.fogAt(h.x, h.y) > 0.14 || h.writing > 0) {
+          // In fog a fingertip writes; the warmth of the whole hand would spoil the line.
+          h.writing = glass.fogAt(h.x, h.y) > 0.14 ? 0.25 : h.writing - DT;
+          glass.rub(h.from, h, 0.0135);
+          if (glass.drops.length < 20 && rnd() < Math.hypot(h.x - h.from.x, h.y - h.from.y) * 9) glass.drops.push({ x: h.x, y: h.y - 0.012, r: 0.0042 + rnd() * 0.003, v: 0, hold: 0.4 + rnd() * 2.5, sway: rnd() * 6 });
+          if (h.x !== h.from.x || h.y !== h.from.y) sound.play('squeak', { t: simT, x: (h.x / aspect) * 2 - 1 });
+        } else glass.warm(h.from, h, 0.08 + Math.min(0.08, h.held * 0.06) + (h.down ? 0.02 : 0), h.down ? 1.6 : 1.4);
         on = h;
+      }
+      // Hold still for a moment and you breathe on that spot.
+      if (h.down && h.held > 0.65 && !h.breathed && glass.fogAt(h.x, h.y) < 0.14) {
+        h.breathed = true;
+        exhale(h.x, h.y);
       }
       h.fresh -= DT;
       h.from = { x: h.x, y: h.y };
@@ -155,12 +211,54 @@ else {
       on = marker;
     }
     if (breath) {
+      // In, out, melt, afterglow.
       const age = simT - breath.t;
-      const r = 0.12 + 0.5 * (1 - Math.exp(-age * 2.2));
-      if (age > 0.3 && age < 1.5) glass.warm(breath, breath, r, 0.95);
-      else if (age <= 0.3) { /* the fog is still settling */ }
-      else breath = null;
+      const size = breath.big ? 1.25 : 1;
+      if (age > 0.4 && age < 1.5) glass.mist(breath, (0.2 + 0.56 * (1 - Math.exp(-(age - 0.4) * 2.6))) * size, 0.03);
+      if (age > 0.85 && age < 2.3) glass.thaw(breath, (0.12 + 0.4 * (1 - Math.exp(-(age - 0.85) * 2.1))) * size, 0.95);
+      if (age > 2.6) {
+        if (!smiled && !reduced) {
+          smiled = true;
+          doodle = { t: simT + 0.3, x: aspect < 1 ? aspect * 0.5 : aspect * 0.5 + 0.27, y: 0.23, last: null, stroke: -1 };
+        }
+        breath = null;
+      }
     }
+    if (doodle && simT > doodle.t) {
+      // Two eyes and a smile, drawn by nobody.
+      const e = (simT - doodle.t) / 1.5;
+      const stroke = e < 0.16 ? 0 : e < 0.32 ? 1 : 2;
+      const u = stroke === 2 ? (e - 0.38) / 0.62 : ((e % 0.16) / 0.16);
+      if (e > 1) doodle = null;
+      else if (u >= 0) {
+        const q = stroke < 2 ? { x: doodle.x + (stroke ? 0.026 : -0.026), y: doodle.y + 0.03 - u * 0.022 } : { x: doodle.x - Math.cos(Math.PI * u) * 0.055, y: doodle.y - 0.018 - Math.sin(Math.PI * u) * 0.036 };
+        glass.rub(doodle.stroke === stroke ? doodle.last : q, q, 0.011);
+        doodle.stroke = stroke;
+        doodle.last = q;
+      }
+    }
+    // The street has a life of its own.
+    idle = on || breath ? 0 : idle + DT;
+    if (!reduced) {
+      if (!car && simT > nextCar) callCar(rnd() < 0.5 ? 1 : -1);
+      if (car && simT - car.t > CROSS) {
+        car = null;
+        nextCar = simT + 22 + rnd() * 16;
+      }
+      if (!walker && simT > nextWalk) walker = { t: simT, dir: rnd() < 0.5 ? 1 : -1 };
+      if (walker && simT - walker.t > 15) {
+        walker = null;
+        nextWalk = simT + 20 + rnd() * 25;
+      }
+    }
+    for (const f of flakes) {
+      f.v += 0.95 * DT;
+      f.y -= f.v * DT;
+      f.x += f.drift * DT;
+      f.turn += f.spin * DT;
+    }
+    flakes = flakes.filter((f) => f.y > -0.06);
+    if (ring && simT - ring.t > 1) ring = null;
     if (on) Object.assign(spot, { x: on.x, y: on.y });
     spot.warm += ((on ? 1 : 0) - spot.warm) * (1 - Math.exp(-(on ? 9 : 2.4) * DT));
     look += (((on ?? { x: aspect / 2 }).x / aspect) * 2 - 1 - look) * (1 - Math.exp(-1.2 * DT));
@@ -174,16 +272,47 @@ else {
     if (glass.drops.some((d) => d.v > 0.2) && rnd() < DT * 0.8) sound.play('drip', { t: simT, x: pan, gain: 0.55 });
   }
 
+  // Keep it smooth: if frames take too long for two seconds, draw fewer pixels, a step at a time.
+  let ratio = renderer.getPixelRatio();
+  let slow = 0;
+  let checked = 0;
+  const pace = () => {
+    const now = performance.now();
+    if (flags.freeze || document.hidden || now - checked < 500) return;
+    checked = now;
+    slow = lab.fps() > 0 && lab.fps() < 46 ? slow + 1 : 0;
+    if (slow < 4 || ratio <= 0.75) return;
+    slow = 0;
+    ratio = Math.max(0.75, ratio * 0.8);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(innerWidth, innerHeight);
+    U.px.value = 1 / (innerHeight * ratio);
+    U.grain.value = Math.max(1, ratio);
+  };
+
   function frame(time) {
+    pace();
     if (time < simT - 1e-6) reset();
     intro.time(reduced ? intro.duration() : Math.min(time, intro.duration()));
     while (simT + DT <= time + 1e-9) step();
     const now = reduced ? 4 : simT;
     U.time.value = now;
     U.look.value = reduced ? 0 : look;
-    const fogAge = breath && !reduced ? simT - breath.t : 9;
-    U.fog.value.set(breath?.x ?? 0, breath?.y ?? 0, Math.min(1, fogAge / 0.22) * Math.max(0, 1 - Math.max(0, fogAge - 0.35) / 0.8));
-    U.fade.value = reduced ? 1 : Math.min(1, simT / 0.35);
+    U.seed.value = reduced ? 0 : Math.floor(simT * 24) % 97;
+    const carAge = car ? (simT - car.t) / CROSS : 0;
+    const ease = (e) => e * e * (3 - 2 * e);
+    const carOn = car ? ease(Math.min(1, carAge * 5)) * ease(Math.min(1, (1 - carAge) * 5)) : 0; // rises and falls over a second: never a flash
+    U.car.value.set(car ? aspect / 2 + car.dir * (carAge - 0.5) * (aspect + 0.5) : 0, 0.215, car?.dir ?? 1, carOn);
+    const walkAge = walker ? (simT - walker.t) / 15 : 0;
+    U.walk.value.set(walker ? aspect / 2 + walker.dir * (walkAge - 0.5) * (aspect + 0.3) : -1, simT * 5.4, walker ? 1 : 0);
+    U.sky.value = reduced ? 0 : ease(Math.min(1, Math.max(0, (idle - 40) / 12)));
+    const breathAge = breath ? simT - breath.t : 9;
+    U.dim.value = breathAge < 0.9 && !reduced ? 1 - 0.14 * Math.sin((Math.PI * breathAge) / 0.9) : 1;
+    const ringAge = ring ? simT - ring.t : 9;
+    U.ring.value.set(ring?.x ?? 0, ring?.y ?? 0, ringAge, ring && !reduced ? Math.max(0, 1 - ringAge * 1.6) : 0);
+    flakes.forEach((f, i) => U.flakes.array[i].set(f.x, f.y, f.turn, f.size));
+    U.falling.value = flakes.length;
+    U.fade.value = reduced || handed ? 1 : Math.min(1, simT / 0.35);
     lamps.forEach((l, i) => {
       const drift = reduced ? 0 : Math.sin(now * 0.05 + l.beat) * 0.012 * (1 + l.near * 2) - look * 0.035 * (0.3 + l.near);
       U.lamps.array[i].set(l.x + drift, l.y, l.r, l.b * (0.88 + 0.12 * Math.sin(now * (0.5 + (i % 5) * 0.17) + l.beat)));
@@ -204,11 +333,17 @@ else {
     const q = at(e);
     const h = hands.get(e.pointerId);
     if (!h) {
-      if (e.pointerType === 'mouse') hands.set(e.pointerId, { ...q, from: q, held: 0, fresh: 0, down: false });
+      // Also a finger that landed on the button and then slid onto the glass.
+      hands.set(e.pointerId, { ...q, from: q, held: 0, fresh: 0, down: false });
       return;
     }
     if (lab.paused || (h.x === q.x && h.y === q.y)) return;
     if (document.documentElement.classList.contains('lab-open') || e.target.closest?.('.lab-bar')) return Object.assign(h, q, { from: q });
+    // A quick sweep along the bottom of the window hails a car.
+    if (q.y < 0.22 && Math.abs(q.x - (h.runX ?? q.x)) > aspect * 0.34) {
+      callCar(Math.sign(q.x - h.runX));
+      h.runX = q.x;
+    } else if (q.y >= 0.22 || simT - (h.runT ?? -9) > 0.6) Object.assign(h, { runX: q.x, runT: simT });
     Object.assign(h, q, { fresh: 0.12 });
     touched = true;
     marker = null;
@@ -219,7 +354,13 @@ else {
     hands.set(e.pointerId, { ...q, from: q, held: 0, fresh: 0.12, down: true });
     touched = true;
     marker = null;
+    // Two quick taps in one place are a knock.
+    if (tap && e.timeStamp - tap.t < 380 && Math.hypot(q.x - tap.x, q.y - tap.y) < 0.06) {
+      knock(q.x, q.y);
+      tap = null;
+    } else tap = { ...q, t: e.timeStamp };
   });
+  let tap = null;
   const lift = (e) => {
     const h = hands.get(e.pointerId);
     if (!h) return;
@@ -230,11 +371,6 @@ else {
   addEventListener('pointercancel', lift);
   document.documentElement.addEventListener('pointerleave', () => hands.clear());
 
-  const exhale = (x, y) => {
-    breath = { t: simT, x, y };
-    touched = true;
-    sound.play('breath', { t: simT });
-  };
   document.getElementById('breathe').addEventListener('click', () => {
     if (lab.paused) document.querySelector('.lab-pause')?.click();
     sound.offer();
@@ -250,6 +386,8 @@ else {
       marker.warm = 0.3;
     } else if (e.key === ' ' || e.key === 'Enter') {
       if (!e.repeat) exhale(marker.x, marker.y);
+    } else if (e.key === 'k' || e.key === 'K') {
+      if (!e.repeat) knock(marker.x, marker.y);
     } else return;
     touched = true;
     e.preventDefault();
@@ -257,6 +395,28 @@ else {
 
   // The words shape the ice, so measure them in their real font; never wait long for it.
   await Promise.race([document.fonts.load('600 48px Inter').catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+  // A warm fingertip. Hold it still and its warmth gathers; press and it knocks.
+  createCursor({
+    area: pane,
+    className: 'finger',
+    html: '<i class="heat"></i><i class="tip"></i><i class="beat"></i>',
+    update(el, s) {
+      const gather = Math.min(1, Math.max(0, s.still - 0.12) / 1.1);
+      const lean = Math.min(1, s.speed / 1600);
+      const turn = Math.atan2(s.vy, s.vx);
+      el.children[0].style.transform = `translate(-50%, -50%) scale(${(0.42 + gather * 0.58 + (reduced ? 0 : Math.sin(s.t * 3.2) * 0.02)).toFixed(3)})`;
+      el.children[0].style.opacity = (0.4 + gather * 0.45).toFixed(3);
+      el.children[1].style.transform = `translate(-50%, -50%) rotate(${turn.toFixed(3)}rad) scale(${(1 + lean * 0.9 - s.squash * 0.25).toFixed(3)}, ${(1 - lean * 0.32 - s.squash * 0.25).toFixed(3)})`;
+    },
+  });
+  pane.addEventListener('pointerdown', () => {
+    const b = document.querySelector('.finger .beat');
+    if (!b || reduced) return;
+    b.classList.remove('go');
+    void b.offsetWidth; // restart the ripple
+    b.classList.add('go');
+  });
+
   layout();
   reset();
   let wait;
@@ -267,8 +427,12 @@ else {
 
   lab.melt = (x, y, r = 0.1) => glass.warm({ x, y }, { x, y }, r, 1.5);
   lab.breathe = () => exhale(aspect / 2, 0.5);
+  lab.knock = knock;
+  lab.car = (dir = 1) => callCar(dir);
+  lab.fog = (x, y) => (x === undefined ? glass.fogged() : glass.fogAt(x, y));
+  lab.wait = (s) => (idle = s);
   lab.ice = (x, y) => (x === undefined ? glass.amount() : glass.at(x, y));
-  lab.window = () => ({ drops: glass.drops.length, touched, marker, words: { ...U.quiet.value } });
+  lab.window = () => ({ drops: glass.drops.length, flakes: flakes.length, car: !!car, touched, marker, words: { ...U.quiet.value } });
   await startLoop(renderer, frame);
   setReady(backend);
 }

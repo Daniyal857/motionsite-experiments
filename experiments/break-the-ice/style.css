@@ -19,5 +19,13 @@
 .lab-bar { background: none; backdrop-filter: none; }
 .lab-back, .lab-credit { color: #D5DAE4; }
 .no-ice .pane, .no-ice .cta, .no-ice .hero p { display: none; }
+.no-ice .lab-bar { background: var(--surface); }
 .no-ice .lab-nogl.has-poster { background-size: cover; }
 @media (max-height: 480px) { .no-ice .hero { display: none; } }
+
+/* The cursor: a warm fingertip. */
+.finger .tip { width: 13px; height: 13px; border-radius: 50%; background: #FFD9A6; box-shadow: 0 0 0 1.5px rgb(40 18 4 / 0.55), 0 0 14px 3px rgb(255 160 70 / 0.75); }
+.finger .heat { width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, rgb(255 170 90 / 0.5), rgb(255 140 60 / 0.16) 45%, transparent 70%); }
+.finger .beat { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid rgb(255 236 210 / 0.9); opacity: 0; transform: translate(-50%, -50%); }
+.finger .beat.go { animation: finger-beat 420ms cubic-bezier(0.2, 0, 0, 1); }
+@keyframes finger-beat { from { opacity: 1; transform: translate(-50%, -50%) scale(0.6); } to { opacity: 0; transform: translate(-50%, -50%) scale(3); } }

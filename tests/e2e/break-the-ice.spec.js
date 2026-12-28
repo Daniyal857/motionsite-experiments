@@ -89,8 +89,8 @@ test('keyboard: arrows move a warm hand, Space breathes', async ({ page, lab }) 
   expect(await ice(page, m.x, m.y)).toBeLessThan(0.3);
   const before = await page.evaluate(() => __lab.ice());
   await page.keyboard.press('Space');
-  await page.evaluate(() => __lab.frame(60));
-  expect(await page.evaluate(() => __lab.ice())).toBeLessThan(before * 0.85);
+  await page.evaluate(() => __lab.frame(140)); // in, out, then it melts
+  expect(await page.evaluate(() => __lab.ice())).toBeLessThan(before * 0.9);
 });
 
 test('touch: a sideways swipe melts; up and down is left to the page', async ({ browser }) => {
@@ -123,4 +123,91 @@ test('reduced motion: a still window that still melts, without drops', async ({ 
   await page.evaluate(() => (__lab.melt(0.5, 0.85, 0.2), __lab.frame(40)));
   expect(await ice(page, 0.5, 0.85)).toBeLessThan(0.3);
   expect((await page.evaluate(() => __lab.window())).drops).toBe(0);
+});
+
+test('after a breath the glass fogs; a finger writes a thin line in it, without melting', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  expect(await page.evaluate(() => __lab.fog())).toBe(0);
+  await page.evaluate(() => (__lab.breathe(), __lab.frame(150)));
+  const fog = (x, y) => page.evaluate(([a, b]) => __lab.fog(a, b), [x, y]);
+  const y = 0.8; // above the words
+  const line = [0.8, y];
+  const beside = [0.8, y - 0.05];
+  expect(await fog(...line)).toBeGreaterThan(0.3);
+  await page.mouse.move(0.7 * 720, (1 - y) * 720);
+  for (let i = 1; i <= 12; i++) {
+    await page.mouse.move((0.7 + i * 0.02) * 720, (1 - y) * 720);
+    await page.evaluate(() => __lab.frame(1));
+  }
+  expect(await fog(...line)).toBeLessThan(0.1);
+  expect(await fog(...beside)).toBeGreaterThan(0.25);
+});
+
+test('a double tap knocks frost off the glass', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  const spot = [0.3, 0.7];
+  expect(await ice(page, ...spot)).toBeGreaterThan(0.5);
+  await page.mouse.dblclick(0.3 * 720, 0.3 * 720);
+  await page.evaluate(() => __lab.frame(1));
+  expect(await ice(page, ...spot)).toBeLessThan(0.1);
+  expect((await page.evaluate(() => __lab.window())).flakes).toBeGreaterThan(5);
+  await page.evaluate(() => __lab.frame(150));
+  expect((await page.evaluate(() => __lab.window())).flakes).toBe(0);
+});
+
+test('a quick sweep along the bottom hails a car, and its light never flashes', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  expect((await page.evaluate(() => __lab.window())).car).toBe(false);
+  await page.mouse.move(150, 650);
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(150 + i * 120, 650);
+    await page.evaluate(() => __lab.frame(1));
+  }
+  expect((await page.evaluate(() => __lab.window())).car).toBe(true);
+  // Brightness of the lower right corner over the whole pass (4.4 s). Three opposing changes a second
+  // for that long would be 26; a car should cause one rise and one fall, plus whatever the hand did.
+  const values = [];
+  for (let i = 0; i < 22; i++) {
+    const png = (await page.screenshot({ clip: { x: 900, y: 420, width: 340, height: 260 } })).toString('base64');
+    values.push(
+      await page.evaluate(async (d) => {
+        const im = new Image();
+        im.src = `data:image/png;base64,${d}`;
+        await im.decode();
+        const g = new OffscreenCanvas(1, 1).getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(im, 0, 0, 1, 1);
+        const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
+        return (0.2126 * r + 0.7152 * gr + 0.0722 * b) / 255;
+      }, png),
+    );
+    await page.evaluate(() => __lab.frame(12));
+  }
+  let turns = 0;
+  let from = values[0];
+  let dir = 0;
+  for (const v of values) {
+    if (Math.abs(v - from) > 0.05) {
+      const d = Math.sign(v - from);
+      if (d !== dir) turns++;
+      dir = d;
+      from = v;
+    } else if (Math.sign(v - from) === dir) from = v;
+  }
+  expect(turns).toBeLessThanOrEqual(4);
+});
+
+test('no WebGL: the top bar has its own background, so its text stays readable', async ({ page, lab }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await lab.open(URL, 'nogl', { ready: ['fallback'] });
+  expect(await page.locator('.lab-bar').evaluate((e) => getComputedStyle(e).backgroundColor)).not.toMatch(/, 0\)$|transparent/);
+});
+
+test('holding still breathes on that spot', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  await page.mouse.move(250, 200);
+  await page.mouse.down();
+  await page.evaluate(() => __lab.frame(130));
+  await page.mouse.up();
+  expect(await page.evaluate(() => __lab.fog())).toBeGreaterThan(0.02);
 });
