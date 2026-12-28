@@ -8,6 +8,7 @@ const GAMES = {
   'googly-machine': () => __lab.print(),
   'light-harp': () => __lab.pluck(6),
   overgrown: () => __lab.bloom(),
+  'break-the-ice': () => __lab.breathe(),
   'sdf-liquid': () => dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' })),
 };
 const url = (slug) => `/experiments/${slug}/`;

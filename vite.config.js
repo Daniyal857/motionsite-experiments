@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // Every folder in experiments/ with an index.html becomes its own page.
@@ -18,6 +18,20 @@ const credit = {
   name: 'credit',
   transformIndexHtml: (html) =>
     html.replace('</head>', '    <meta name="author" content="Daniyal Khan" />\n  </head>'),
+};
+
+// The loader runs before the bundle, so it lives in the page itself (src/lab/loader.js).
+const loader = {
+  name: 'loader',
+  transformIndexHtml(html, ctx) {
+    const slug = ctx.path.match(/experiments\/([^/]+)\//)?.[1];
+    if (!slug) return html;
+    const code = readFileSync(resolve(root, 'src/lab/loader.js'), 'utf8')
+      .replace(/^\s*\/\/.*\n/gm, '')
+      .replace(/\n\s*/g, '\n')
+      .replace("'SLUG'", () => JSON.stringify(slug));
+    return html.replace(/<body[^>]*>/, (b) => `${b}\n    <script>${code}</script>`);
+  },
 };
 
 // Link previews (X, Teams, Slack…): they need absolute URLs, so they always point at the public site.
@@ -45,7 +59,7 @@ const linkPreview = {
 
 export default defineConfig({
   base,
-  plugins: [credit, linkPreview],
+  plugins: [credit, loader, linkPreview],
   build: {
     target: 'es2022',
     // three/webgpu alone is ~900 kB raw (~255 kB gzip). Budget: 300 kB gzip per page (checked by QA).
