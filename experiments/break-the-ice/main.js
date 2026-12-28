@@ -94,7 +94,7 @@ else {
     U.grain.value = Math.max(1, renderer.getPixelRatio());
     U.bar.value = Math.max(0.001, document.querySelector('.lab-bar').offsetHeight / h);
     // A new window starts frozen, as it would be by now.
-    if (simT > 2 || reduced) glass.fill();
+    if (simT > 0.6 || reduced) glass.fill();
   };
 
   // --- Time ---
@@ -102,13 +102,17 @@ else {
   let rnd = makeRandom(5);
   let breath = null; // { t, x, y }
   let quietFor = 0;
+  let ghost = null;
   const intro = gsap.timeline({ paused: true });
-  intro.fromTo(words.children, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power3.out', stagger: 0.16 }, 1.55);
+  intro.fromTo(words.children, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power3.out', stagger: 0.14 }, 0.95);
   const reset = () => {
     simT = 0;
     rnd = makeRandom(5);
     breath = null;
     quietFor = 0;
+    ghost = null;
+    look = 0;
+    spot.warm = 0;
     glass.reset();
     if (reduced) glass.fill();
   };
@@ -122,9 +126,9 @@ else {
 
   function step() {
     simT += DT;
-    const clear = reduced ? 1 : Math.min(1, Math.max(0, (simT - 1.15) / 0.8));
+    const clear = reduced ? 1 : Math.min(1, Math.max(0, (simT - 0.7) / 0.5));
     // Frost races in at first, then takes its time.
-    const speed = simT < 1.5 && !reduced ? 1.05 : 0.085;
+    const speed = simT < 1.1 && !reduced ? 1.75 : 0.085;
     let on = null;
     for (const h of hands.values()) {
       if (h.x === h.from.x && h.y === h.from.y) h.held += DT;
@@ -136,6 +140,15 @@ else {
       h.fresh -= DT;
       h.from = { x: h.x, y: h.y };
     }
+    // The opening shows what to do: an unseen hand wipes once, low on the left.
+    const w = (simT - 1.55) / 0.75;
+    if (!reduced && !touched && w > 0 && w < 1) {
+      const e = w * w * (3 - 2 * w);
+      const q = { x: aspect * (0.08 + 0.3 * e), y: 0.1 + 0.2 * e + Math.sin(e * 6) * 0.03 };
+      glass.warm(ghost ?? q, q, 0.085, 1.5);
+      ghost = q;
+      on = q;
+    } else ghost = null;
     if (marker?.warm > 0) {
       glass.warm(marker, marker, 0.085, 1.4);
       marker.warm -= DT;
@@ -144,7 +157,8 @@ else {
     if (breath) {
       const age = simT - breath.t;
       const r = 0.12 + 0.5 * (1 - Math.exp(-age * 2.2));
-      if (age < 1.3) glass.warm(breath, breath, r, 0.95);
+      if (age > 0.3 && age < 1.5) glass.warm(breath, breath, r, 0.95);
+      else if (age <= 0.3) { /* the fog is still settling */ }
       else breath = null;
     }
     if (on) Object.assign(spot, { x: on.x, y: on.y });
@@ -167,7 +181,9 @@ else {
     const now = reduced ? 4 : simT;
     U.time.value = now;
     U.look.value = reduced ? 0 : look;
-    U.fade.value = reduced ? 1 : Math.min(1, simT / 0.7);
+    const fogAge = breath && !reduced ? simT - breath.t : 9;
+    U.fog.value.set(breath?.x ?? 0, breath?.y ?? 0, Math.min(1, fogAge / 0.22) * Math.max(0, 1 - Math.max(0, fogAge - 0.35) / 0.8));
+    U.fade.value = reduced ? 1 : Math.min(1, simT / 0.35);
     lamps.forEach((l, i) => {
       const drift = reduced ? 0 : Math.sin(now * 0.05 + l.beat) * 0.012 * (1 + l.near * 2) - look * 0.035 * (0.3 + l.near);
       U.lamps.array[i].set(l.x + drift, l.y, l.r, l.b * (0.88 + 0.12 * Math.sin(now * (0.5 + (i % 5) * 0.17) + l.beat)));
@@ -239,6 +255,8 @@ else {
     e.preventDefault();
   });
 
+  // The words shape the ice, so measure them in their real font; never wait long for it.
+  await Promise.race([document.fonts.load('600 48px Inter').catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   layout();
   reset();
   let wait;
@@ -246,7 +264,6 @@ else {
     clearTimeout(wait);
     wait = setTimeout(layout, 120);
   });
-  document.fonts.ready.then(layout);
 
   lab.melt = (x, y, r = 0.1) => glass.warm({ x, y }, { x, y }, r, 1.5);
   lab.breathe = () => exhale(aspect / 2, 0.5);

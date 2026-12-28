@@ -20,7 +20,7 @@ export function drawFerns(aspect, random) {
   const reach = H * Math.min(1, 0.62 + aspect * 0.12);
   // One curving line. Barbs leave it on both sides, curl forward, and carry finer barbs themselves.
   const grow = (x, y, a, len, t0, wide, bend, depth) => {
-    const step = [8, 6, 5][depth];
+    const step = [6, 5, 4][depth];
     const n = Math.max(2, Math.round(len / step));
     let skip = 0;
     let drift = 0;
@@ -33,12 +33,12 @@ export function drawFerns(aspect, random) {
       const t = t0 + ((i * step) / reach) * 0.8;
       strokes.push([x, y, nx, ny, wide * (1 - s * 0.85), t, depth]);
       if (depth < 2 && i > 1 && --skip < 0) {
-        skip = depth === 0 ? (random() < 0.35 ? 1 : 0) : 1 + (random() < 0.4 ? 1 : 0);
+        skip = depth === 0 ? (random() < 0.4 ? 1 : 0) : random() < 0.5 ? 1 : 0;
         const plume = depth === 0 ? len * 0.4 * Math.sin(Math.PI * (0.06 + 0.92 * s ** 0.85)) ** 1.1 : len * 0.34 * (1 - s) ** 0.8;
         for (const side of [-1, 1]) {
           if (random() < 0.16) continue;
           const l = plume * (0.45 + random() * 0.85);
-          if (l > 6) grow(nx, ny, a + side * (0.72 + random() * 0.4), l, t + 0.01 + random() * 0.02, wide * 0.5, -side * (0.012 + random() * 0.022), depth + 1);
+          if (l > 5) grow(nx, ny, a + side * (0.86 + random() * 0.24), l, t + 0.01 + random() * 0.02, wide * 0.6, -side * (0.006 + random() * 0.012), depth + 1);
         }
       }
       x = nx;
@@ -59,7 +59,15 @@ export function drawFerns(aspect, random) {
     else [x, y, a] = [-8, d - W, 0];
     const big = random() ** 1.7;
     const sweep = random() < 0.72 ? 1 : -1;
-    grow(x, y, a + sweep * (0.25 + random() * 0.6), reach * (0.16 + 0.78 * big), 0.02 + random() * 0.07, 2.6 + big * 3.2, -sweep * (0.004 + random() * 0.016), 0);
+    grow(x, y, a + sweep * (0.25 + random() * 0.6), reach * (0.16 + 0.78 * big), 0.02 + random() * 0.07, 1.7 + big * 1.5, -sweep * (0.002 + random() * 0.009), 0);
+  }
+  // Small crystals start anywhere, late: they fill the gaps and crowd the edge of the clear patch.
+  for (let k = 0; k < (W * H) / 9000; k++) {
+    const [x, y, a] = [random() * W, random() * H, random() * 6.283];
+    const arms = random() < 0.5 ? 2 : 3;
+    const size = 14 + random() ** 2 * 60;
+    const t = 0.34 + random() * 0.34;
+    for (let m = 0; m < arms; m++) grow(x, y, a + (m * 6.283) / arms, size * (0.6 + random() * 0.5), t, 1.1, (random() - 0.5) * 0.01, 1);
   }
   // Later ice lies under earlier ice, so the first to freeze always wins the pixel.
   strokes.sort((p, q) => q[5] - p[5]);
@@ -74,7 +82,7 @@ export function drawFerns(aspect, random) {
       g.stroke();
     }
   };
-  paint(2.6, 0.38);
+  paint(3, 0.3);
   paint(1, 1);
   return canvas;
 }

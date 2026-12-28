@@ -33,6 +33,7 @@ export function createLight({ outside, ferns, glass }) {
     bar: uniform(0.06),
     quiet: uniform(new Vector4()),
     fade: uniform(1),
+    fog: uniform(new Vector3()), // breath: x, y, strength
     hand: uniform(new Vector3()), // x, y, warmth
   };
   const C = Object.fromEntries(Object.entries({ night: '#02050D', dusk: '#0A1A3A', glow: '#7A4A12', ice: '#D3E6FF', cold: '#4F86D0', warm: '#FFB066' }).map(([k, v]) => [k, uniform(new Color(v))]));
@@ -81,11 +82,11 @@ export function createLight({ outside, ferns, glass }) {
     const fern = smoothstep(F.g, F.g.add(0.05), L).mul(smoothstep(0.02, 0.4, F.r)).toVar();
     const speck = noise(p.mul(420)).mul(0.6).add(noise(p.mul(170)).mul(0.4)).toVar();
     const cloud = noise(p.mul(9)).mul(0.6).add(noise(p.mul(23)).mul(0.4));
-    const late = cloud.mul(0.45).add(0.3);
+    const late = cloud.mul(0.42).add(0.14);
     const rime = smoothstep(late, late.add(0.4), L).mul(speck.mul(0.7).add(0.3)).toVar();
-    const thin = smoothstep(0.02, 0.55, L).mul(cloud.mul(0.34).add(0.3)); // a mist of frost between the crystals
+    const thin = smoothstep(0.015, 0.22, L).mul(cloud.mul(0.4).add(0.34)); // a mist of frost between the crystals
     const body = max(fern.mul(F.r.mul(0.55).add(0.45)), rime.mul(0.5)).toVar();
-    const n = normalize(vec3(slope.mul(-2.1).mul(fern).add(vec2(speck.sub(0.5), noise(p.mul(420).add(9)).sub(0.5)).mul(0.5).mul(rime.add(0.15))), 1)).toVar();
+    const n = normalize(vec3(slope.mul(-1.25).mul(fern).add(vec2(speck.sub(0.5), noise(p.mul(420).add(9)).sub(0.5)).mul(0.5).mul(rime.add(0.15))), 1)).toVar();
 
     // Clear glass. Meltwater bends the view a little.
     const w = vec2(noise(p.mul(vec2(60, 24))).sub(0.5), noise(p.mul(vec2(50, 20)).add(5)).sub(0.5));
@@ -98,7 +99,7 @@ export function createLight({ outside, ferns, glass }) {
     const behind = tap(0.014, 0.006).add(tap(-0.006, 0.014)).add(tap(-0.014, -0.006)).add(tap(0.006, -0.014)).mul(0.25);
     const wide = street(st, float(6));
     const sky = clamp(dot(n, normalize(vec3(-0.55, 0.75, 0.42))), 0, 1);
-    const ice = behind.mul(1.35).add(wide.mul(0.8)).add(C.cold.mul(0.13)).add(C.ice.mul(sky.mul(sky).mul(sky).mul(st.y.mul(0.3).add(0.5)))).toVar();
+    const ice = behind.mul(1.35).add(wide.mul(0.8)).mul(vec3(0.84, 0.96, 1.12)).add(C.cold.mul(0.13)).add(C.ice.mul(sky.mul(sky).mul(sky).mul(st.y.mul(0.22).add(0.62)))).toVar();
     // Crystal faces that happen to point at a lamp flash its colour.
     const facet = hash(floor(p.mul(520)));
     ice.addAssign(behind.add(C.ice.mul(0.12)).mul(smoothstep(0.965, 1, facet)).mul(2.6));
@@ -112,6 +113,20 @@ export function createLight({ outside, ferns, glass }) {
     const h = length(p.sub(U.hand.xy));
     col.addAssign(C.warm.mul(exp(h.mul(h).mul(-90))).mul(U.hand.z).mul(cover.mul(0.24).add(0.035)));
 
+    // Beads of melt: still, tiny lenses in cells, only where the glass is wet and the ice is gone.
+    const cellp = p.mul(62);
+    const cell = floor(cellp);
+    const br = hash(cell.add(5)).pow(2).mul(0.3).add(0.09);
+    const bq = fract(cellp).sub(vec2(hash(cell), hash(cell.add(9))).mul(0.62).add(0.19)).div(br).toVar();
+    const bd = length(bq);
+    const there = smoothstep(0.16, 0.3, wet.sub(hash(cell.add(13)).mul(0.5))).mul(smoothstep(0.14, 0.04, L)).mul(smoothstep(0.5, 0.56, hash(cell.add(21))));
+    const bead = street(st.sub(vec2(bq.x.div(U.aspect), bq.y).mul(0.05)), float(1.5)).mul(1.35).add(C.ice.mul(smoothstep(0.5, 0.15, length(bq.sub(vec2(-0.35, 0.4)))).mul(0.55))).add(C.ice.mul(smoothstep(0.55, 1, bd).mul(max(bq.y.sub(bq.x), 0)).mul(0.1)));
+    col.assign(mix(col, bead, smoothstep(1, 0.86, bd).mul(there)));
+
+    // Breath lands as fog first, then the warmth clears it.
+    const fogAt = length(p.sub(U.fog.xy));
+    col.assign(mix(col, wide.mul(0.9).add(C.ice.mul(0.3)), U.fog.z.mul(smoothstep(0.62, 0.05, fogAt)).mul(0.42)));
+
     // Drops: small lenses that show the street upside down.
     Loop({ start: int(0), end: int(DROPS), type: 'int' }, ({ i }) => {
       If(i.lessThan(U.count), () => {
@@ -121,7 +136,7 @@ export function createLight({ outside, ferns, glass }) {
         const r = length(vec2(q.x.mul(tail.mul(0.5).add(1)), q.y.sub(tail)));
         If(r.lessThan(1), () => {
           const lens = street(st.sub(vec2(q.x.div(U.aspect), q.y).mul(0.16).mul(r.mul(0.6).add(0.5))), float(1));
-          const inside = lens.mul(1.25).add(0.012).mul(smoothstep(1, 0.72, r).mul(0.55).add(0.45)).add(C.ice.mul(smoothstep(0.42, 0.2, length(q.sub(vec2(-0.32, 0.4)))).mul(0.6)));
+          const inside = lens.mul(1.7).add(wide.mul(0.25)).add(C.ice.mul(smoothstep(0.7, 1, r).mul(max(q.y.sub(q.x), 0)).mul(0.22))).add(C.ice.mul(smoothstep(0.42, 0.2, length(q.sub(vec2(-0.32, 0.4)))).mul(0.6)));
           col.assign(mix(inside, col, smoothstep(0.86, 1, r)));
         });
       });
@@ -132,7 +147,7 @@ export function createLight({ outside, ferns, glass }) {
     all.assign(all.div(all.mul(0.22).add(1)));
     // The words: lamps melt into a glow there, and stay under 15 % luminance for contrast.
     const lum = dot(all, vec3(0.2126, 0.7152, 0.0722));
-    all.mulAssign(mix(float(1), float(0.15).div(max(lum, 0.15)), smoothstep(0.5, 0.97, box)));
+    all.mulAssign(mix(float(1), float(0.15).div(max(lum, 0.15)), smoothstep(0.84, 1, box)));
     all.mulAssign(smoothstep(U.bar.mul(0.3), U.bar.mul(2.2), st.y.oneMinus()).mul(0.82).add(0.18));
     all.mulAssign(U.fade);
     const dither = hash(floor(screenCoordinate.xy.div(U.grain))).sub(0.5);

@@ -46,6 +46,18 @@ test('a hand melts the ice where it passes, and only there; the ice grows back',
   expect(await ice(page, 0.5, 0.82)).toBeGreaterThan(before * 0.8);
 });
 
+test('the opening wipes a hint once, and not after someone has touched the glass', async ({ page, lab }) => {
+  await lab.open(URL, 'webgl&freeze&t=1.5');
+  const spot = [0.35, 0.21];
+  const before = await ice(page, ...spot);
+  await page.evaluate(() => __lab.seek(2.6));
+  expect(await ice(page, ...spot)).toBeLessThan(before * 0.5);
+  await lab.open(URL, 'webgl&freeze&t=1.5');
+  await page.mouse.click(1200, 80);
+  await page.evaluate(() => __lab.frame(66));
+  expect(await ice(page, ...spot)).toBeGreaterThan(before * 0.8);
+});
+
 test('the words stay clear and readable, frozen or melted, at every size', async ({ page, lab }) => {
   for (const [width, height] of [[1440, 900], [390, 664], [844, 390]]) {
     await page.setViewportSize({ width, height });

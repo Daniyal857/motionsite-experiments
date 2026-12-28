@@ -24,8 +24,8 @@ export function createGlass() {
         let near = 9;
         for (const b of boxes) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(px - b.x) - b.w * 0.94) * 0.85, Math.max(0, Math.abs(py - b.y) - b.h * 0.8)));
         // 0 on the words, 1 away from them, with a wandering edge.
-        const wander = Math.sin(px * 13 + 1.3) * Math.sin(py * 17) * 0.03 + Math.sin(px * 31) * Math.sin(py * 27 + 2) * 0.018;
-        words[y * G.cols + x] = Math.min(1, Math.max(0, near + wander * Math.min(1, near * 14) - 0.004) / 0.17);
+        const wander = Math.sin(px * 13 + 1.3) * Math.sin(py * 17) * 0.03 + Math.sin(px * 31) * Math.sin(py * 27 + 2) * 0.018 + Math.sin(px * 71 + py * 40) * Math.sin(py * 83) * 0.01;
+        words[y * G.cols + x] = Math.min(1, Math.max(0, near + wander * Math.min(1, near * 14) - 0.002) / 0.12);
       }
     }
   };
@@ -84,7 +84,7 @@ export function createGlass() {
         else w = Math.max(limit, v - 0.75 * dt);
         next[i] = w;
         heat[i] = h * cool;
-        wet[i] *= dry;
+        wet[i] = Math.max(wet[i] * dry, clear * 0.55 * Math.max(0, 1 - Math.abs(words[i] - 0.2) * 4)); // always a little melt around the words
       }
     }
     [ice, next] = [next, ice];
