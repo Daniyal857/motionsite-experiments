@@ -91,7 +91,7 @@ export function createGarden({ shape, life, blades, flowers }) {
 
   // --- Shared by all plants ---
   const spot = attribute('spot', 'vec4'); // x, y, height of the wall there, when it sprouts
-  const trait = attribute('trait', 'vec4'); // turn, size, kind or tint, lean
+  const habit = attribute('habit', 'vec4'); // turn, size, kind or tint, lean
   const size = () => smoothstep(spot.w, spot.w.add(0.22), texture(life, uvOf(spot.xy)).level(0).r);
   const breeze = (p) => sin(U.time.mul(1.7).add(p.x.mul(7)).add(p.y.mul(4))).mul(0.6).add(sin(U.time.mul(3.1).add(p.x.mul(19))).mul(0.25)).mul(U.wind);
   const push = (p) => {
@@ -114,16 +114,16 @@ export function createGarden({ shape, life, blades, flowers }) {
   const t = positionGeometry.y;
   grass.positionNode = Fn(() => {
     const g = size();
-    const dir = vec2(cos(trait.x), sin(trait.x));
+    const dir = vec2(cos(habit.x), sin(habit.x));
     const across = vec2(dir.y.negate(), dir.x);
     const bend = t.mul(t);
-    const long = trait.y.mul(g);
-    const out = dir.mul(trait.w.mul(t).add(bend.mul(trait.w).mul(0.7))).add(vec2(0.35, 0.12).mul(breeze(spot.xy)).mul(bend).mul(0.5)).add(push(spot.xy).mul(bend).mul(1.5));
-    const q = spot.xy.add(out.mul(long)).add(across.mul(positionGeometry.x).mul(trait.y.mul(0.13).add(0.0014)).mul(g.mul(0.5).add(0.5)).mul(smoothstep(0, 0.05, g)));
+    const long = habit.y.mul(g);
+    const out = dir.mul(habit.w.mul(t).add(bend.mul(habit.w).mul(0.7))).add(vec2(0.35, 0.12).mul(breeze(spot.xy)).mul(bend).mul(0.5)).add(push(spot.xy).mul(bend).mul(1.5));
+    const q = spot.xy.add(out.mul(long)).add(across.mul(positionGeometry.x).mul(habit.y.mul(0.13).add(0.0014)).mul(g.mul(0.5).add(0.5)).mul(smoothstep(0, 0.05, g)));
     return vec3(q, spot.z.sub(0.002).add(long.mul(t).mul(bend.mul(-0.35).add(1))));
   })();
   grass.colorNode = Fn(() => {
-    const tint = varying(trait.z);
+    const tint = varying(habit.z);
     const h = varying(t);
     const p = varying(spot.xy);
     const foot = smoothstep(0, 0.8, h).mul(0.85).add(0.15);
@@ -148,8 +148,8 @@ export function createGarden({ shape, life, blades, flowers }) {
   head.setAttribute('position', new BufferAttribute(new Float32Array(verts), 3));
   head.setIndex(index);
   const bloom = new MeshBasicNodeMaterial({ side: DoubleSide });
-  const isPoppy = () => smoothstep(0.5, 0.6, trait.z).mul(smoothstep(1.6, 1.5, trait.z));
-  const isCorn = () => smoothstep(1.5, 1.6, trait.z);
+  const isPoppy = () => smoothstep(0.5, 0.6, habit.z).mul(smoothstep(1.6, 1.5, habit.z));
+  const isCorn = () => smoothstep(1.5, 1.6, habit.z);
   bloom.positionNode = Fn(() => {
     const g = size();
     const poppy = isPoppy();
@@ -157,8 +157,8 @@ export function createGarden({ shape, life, blades, flowers }) {
     const a = positionGeometry.x;
     const b = positionGeometry.y;
     const button = smoothstep(8.5, 8.6, positionGeometry.z);
-    const R = trait.y.mul(g);
-    const turn = trait.x.add(positionGeometry.z.mul(mix(float(Math.PI / 4), float((Math.PI * 2) / 5), poppy))); // coral has five petals, the others eight
+    const R = habit.y.mul(g);
+    const turn = habit.x.add(positionGeometry.z.mul(mix(float(Math.PI / 4), float((Math.PI * 2) / 5), poppy))); // coral has five petals, the others eight
     const wide = sin(a.pow(mix(float(0.9), float(1.5), corn)).mul(2.75)).add(0.06).mul(mix(mix(float(0.27), float(0.56), poppy), float(0.33), corn));
     const cup = a.mul(a).mul(mix(mix(float(0.16), float(0.72), poppy), float(0.42), corn)).add(g.oneMinus().mul(a).mul(1.2)); // petals open as it grows
     const spare = mix(float(1), smoothstep(4.6, 4.4, positionGeometry.z), poppy);
@@ -170,13 +170,13 @@ export function createGarden({ shape, life, blades, flowers }) {
     const h = mix(petal, dome, button);
     // The head looks toward the light and nods in the breeze.
     const nod = breeze(spot.xy).mul(0.006).mul(g);
-    const lift = trait.w.mul(g);
+    const lift = habit.w.mul(g);
     const at = vec3(spot.xy.add(vec2(-0.006, -0.012).mul(g)).add(push(spot.xy).mul(0.03)).add(vec2(nod, nod.mul(0.4))), spot.z.add(lift));
     const face = vec3(h.x, h.y.mul(0.93).add(h.z.mul(-0.28)), h.z.mul(0.95).add(h.y.mul(0.26)));
     return at.add(face.mul(R));
   })();
   bloom.colorNode = Fn(() => {
-    const kind = varying(trait.z);
+    const kind = varying(habit.z);
     const a = varying(positionGeometry.x);
     const b = varying(positionGeometry.y);
     const button = varying(smoothstep(8.5, 8.6, positionGeometry.z));
@@ -196,7 +196,7 @@ export function createGarden({ shape, life, blades, flowers }) {
     g.index = shape_.index;
     g.setAttribute('position', shape_.getAttribute('position'));
     g.setAttribute('spot', new InstancedBufferAttribute(new Float32Array(n * 4), 4));
-    g.setAttribute('trait', new InstancedBufferAttribute(new Float32Array(n * 4), 4));
+    g.setAttribute('habit', new InstancedBufferAttribute(new Float32Array(n * 4), 4));
     g.instanceCount = 0;
     const m = new Mesh(g, material);
     m.frustumCulled = false;
@@ -212,7 +212,7 @@ export function createGarden({ shape, life, blades, flowers }) {
     const taken = [];
     const scatter = (mesh, n, edge, make, apart) => {
       const S = mesh.geometry.getAttribute('spot');
-      const T = mesh.geometry.getAttribute('trait');
+      const T = mesh.geometry.getAttribute('habit');
       let k = 0;
       for (let tries = 0; k < n && tries < n * 40; tries++) {
         const x = (random() - 0.5) * view.wide;

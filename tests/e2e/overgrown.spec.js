@@ -103,3 +103,15 @@ test('reduced motion: grown and still from the start; planting still works', asy
   await page.evaluate(() => __lab.frame(2));
   expect((await garden(page)).open).toBeGreaterThan(50);
 });
+
+test('Enter right after typing plants the new word and blooms it', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  await page.getByRole('textbox', { name: 'Your word' }).click();
+  await page.keyboard.type('Rose');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400); // longer than the typing pause
+  await page.evaluate(() => __lab.frame(200));
+  const g = await garden(page);
+  expect(g.word).toBe('Rose');
+  expect(g.open).toBeGreaterThan(g.flowers * 0.9);
+});

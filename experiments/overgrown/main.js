@@ -199,17 +199,19 @@ else {
 
   // --- The word ---
   let wait;
+  const takeWord = () => {
+    clearTimeout(wait);
+    const next = tidy(field.value).trim();
+    if (!next || next === word) return;
+    word = next;
+    const url = new URL(location.href);
+    url.searchParams.set('word', word);
+    history.replaceState(null, '', url);
+    plantWord();
+  };
   field.addEventListener('input', () => {
     clearTimeout(wait);
-    wait = setTimeout(() => {
-      const next = tidy(field.value).trim();
-      if (!next || next === word) return;
-      word = next;
-      const url = new URL(location.href);
-      url.searchParams.set('word', word);
-      history.replaceState(null, '', url);
-      plantWord();
-    }, 260);
+    wait = setTimeout(takeWord, 260);
   });
   field.addEventListener('focus', () => field.select());
   const bloomAll = () => {
@@ -225,6 +227,7 @@ else {
     e.preventDefault();
     field.blur();
     if (lab.paused) document.querySelector('.lab-pause')?.click();
+    takeWord(); // Enter right after typing: plant the new word first, then bloom it
     sound.offer();
     bloomAll();
   });
