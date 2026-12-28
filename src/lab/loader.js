@@ -7,7 +7,7 @@
   var ask = new URLSearchParams(location.search);
   if (ask.has('freeze') || ask.has('t') || ask.has('nogl') || ask.has('webgpu')) return;
   var still = ask.get('motion') === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var c, g, w, h, born, gone;
+  var c, g, w, h, born, gone, help;
   var noise = function (i) {
     var s = Math.sin(i * 127.1) * 43758.5453;
     return s - Math.floor(s);
@@ -105,10 +105,27 @@
     if (gone) return;
     gone = true;
     c.style.opacity = 0;
+    if (help) help.remove();
     setTimeout(function () {
       c.remove();
     }, 420);
   };
+  // The page can't start (a file is missing after an update, or the connection is gone): say so.
+  var stuck = function () {
+    if (ready() || help) return;
+    help = document.createElement('button');
+    help.type = 'button';
+    help.textContent = 'This is taking too long. Reload';
+    help.style.cssText = 'position:fixed;left:50%;bottom:12vh;transform:translateX(-50%);z-index:10;min-height:46px;padding:0 22px;font:600 1rem/1 system-ui,sans-serif;color:#0B0D10;background:#fff;border:0;border-radius:999px;box-shadow:0 6px 24px rgb(0 0 0/.3);cursor:pointer';
+    help.onclick = function () {
+      location.reload();
+    };
+    document.body.append(help);
+  };
+  addEventListener('error', function (e) {
+    if (e.target && e.target.tagName === 'SCRIPT') setTimeout(stuck, 600);
+  }, true);
+  setTimeout(stuck, 20000);
   var draw = function () {
     if (!c.isConnected) return;
     var t = (performance.now() - born) / 1000;

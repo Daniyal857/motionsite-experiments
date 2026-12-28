@@ -1,20 +1,20 @@
 // Keeps an experiment smooth: when frames take too long for two seconds, it draws fewer pixels,
-// one step at a time. Call the returned function every frame. Does nothing under ?freeze / ?t=.
+// one step at a time, and goes back up when there is room. Call the returned function every frame.
+// Does nothing under ?freeze / ?t=.
 import { flags, lab } from './hooks.js';
+import { paceRule } from './pace-rule.js';
 
 export function createPace(renderer, onChange) {
   let ratio = renderer.getPixelRatio();
-  let slow = 0;
+  const next = paceRule(ratio);
   let checked = 0;
   return () => {
     const now = performance.now();
     if (flags.freeze || document.hidden || now - checked < 500) return;
     checked = now;
-    const fps = lab.fps();
-    slow = fps > 0 && fps < 46 ? slow + 1 : 0;
-    if (slow < 4 || ratio <= 0.75) return;
-    slow = 0;
-    ratio = Math.max(0.75, ratio * 0.8);
+    const want = next(lab.fps());
+    if (want === ratio) return;
+    ratio = want;
     renderer.setPixelRatio(ratio);
     renderer.setSize(innerWidth, innerHeight);
     onChange?.(ratio);
