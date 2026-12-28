@@ -30,6 +30,7 @@ const lead = document.getElementById('lead');
 const foot = document.getElementById('foot');
 let word = tidy(new URLSearchParams(location.search).get('word')).trim() || 'Grow';
 field.value = word;
+title.textContent = word;
 
 const created = await boot(stage, (el) => showNoGL(el, { poster }));
 if (!created) document.documentElement.classList.add('no-garden');
@@ -401,12 +402,17 @@ else {
 
   layout();
   let later;
+  let laidOut = innerWidth;
+  const refit = () => {
+    laidOut = innerWidth;
+    layout();
+  };
   addEventListener('resize', () => {
-    // A phone's keyboard changes the height: don't replant for that.
-    if (document.activeElement === field) return;
     clearTimeout(later);
-    later = setTimeout(layout, 140);
+    // A phone's keyboard changes only the height: don't replant for that. Turning the phone changes the width.
+    later = setTimeout(() => (document.activeElement !== field || innerWidth !== laidOut) && refit(), 140);
   });
+  field.addEventListener('blur', () => setTimeout(() => Math.abs(innerWidth / innerHeight - aspect) > 0.01 && refit(), 350));
 
   lab.plant = (x, y, r = 0.1) => life.plant({ x, y }, { x, y }, r, 1, 1);
   lab.bloom = bloomAll;

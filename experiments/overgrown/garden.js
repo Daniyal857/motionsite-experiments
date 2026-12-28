@@ -75,11 +75,17 @@ export function createGarden({ shape, life, blades, flowers }) {
     const z = float(top).toVar();
     const lean = Math.tan(TILT);
     const N = 26;
-    Loop({ start: int(0), end: int(N), type: 'int' }, () => {
-      If(height(vec2(p0.x, p0.y.sub(z.mul(lean)))).greaterThanEqual(z), () => {
-        Break();
+    // Most of the wall is empty: nothing to climb there, and further out no letter can shade it either.
+    const empty = mapAt(p0).a.mul(0.3).toVar();
+    If(empty.greaterThan(top * lean + 0.012), () => {
+      z.assign(0);
+    }).Else(() => {
+      Loop({ start: int(0), end: int(N), type: 'int' }, () => {
+        If(height(vec2(p0.x, p0.y.sub(z.mul(lean)))).greaterThanEqual(z), () => {
+          Break();
+        });
+        z.subAssign(top / N);
       });
-      z.subAssign(top / N);
     });
     z.assign(max(z, 0));
     const p = vec2(p0.x, p0.y.sub(z.mul(lean))).toVar();
@@ -89,10 +95,18 @@ export function createGarden({ shape, life, blades, flowers }) {
     const n = normalize(vec3(height(p.sub(vec2(e, 0))).sub(height(p.add(vec2(e, 0)))).add(noise(r.mul(400)).sub(0.5).mul(0.0005)), height(p.sub(vec2(0, e))).sub(height(p.add(vec2(0, e)))).add(noise(r.mul(400).add(7)).sub(0.5).mul(0.0005)), 2 * e)).toVar();
     // Low sun, long shadows, softer the further they fall.
     const open = float(1).toVar();
-    Loop({ start: int(1), end: int(26), type: 'int' }, ({ i }) => {
-      const t = float(i).add(hash(p.mul(1900)).sub(0.5)).mul(0.0068);
-      const gap = z.add(U.sun.z.mul(t)).add(0.0025).sub(height(p.add(U.sun.xy.mul(t))));
-      open.assign(open.min(clamp(gap.div(t.mul(0.13)).add(1), 0, 1)));
+    If(empty.lessThan(0.24), () => {
+      const jitter = hash(p.mul(1900)).sub(0.5).toVar();
+      Loop({ start: int(1), end: int(26), type: 'int' }, ({ i }) => {
+        const t = float(i).add(jitter).mul(0.0068);
+        const high = z.add(U.sun.z.mul(t)).add(0.0025).toVar();
+        // Above every letter, or already dark: nothing more to learn.
+        If(high.greaterThan(top + 0.004).or(open.lessThan(0.02)), () => {
+          Break();
+        });
+        const gap = high.sub(height(p.add(U.sun.xy.mul(t))));
+        open.assign(open.min(clamp(gap.div(t.mul(0.13)).add(1), 0, 1)));
+      });
     });
     const m = mapAt(p);
     const d = farOf(m);
@@ -174,7 +188,7 @@ export function createGarden({ shape, life, blades, flowers }) {
     const wet = rainAt(p);
     const body = mix(mix(C.deep, mix(C.moss, C.olive, own), smoothstep(0, 0.6, h)), C.tip, smoothstep(0.5, 1.2, h.mul(0.85).add(tint.mul(0.35))).mul(wet.mul(-0.45).add(1)));
     const hue = mix(body, mix(C.stalk.mul(0.55), C.stalk.mul(1.25), smoothstep(0.55, 0.8, h)), stalk);
-    const light = lightOn(p);
+    const light = varying(lightOn(spot.xy)); // once per corner, not per pixel
     // Low sun shines through thin leaves from behind.
     const through = C.tip.mul(h.mul(h)).mul(light).mul(0.42);
     // Dew: a few tips hold a drop that catches the sun, slowly, one after another.
@@ -243,7 +257,7 @@ export function createGarden({ shape, life, blades, flowers }) {
     const side = cos(which).mul(U.sun.x).add(sin(which).mul(U.sun.y)).mul(-0.24).add(0.96);
     const petal = hue.mul(smoothstep(0, 0.75, a).mul(0.42).add(0.6)).mul(vein.oneMinus()).mul(side);
     const heart = mix(mix(C.yolk, C.eye, poppy), C.yolk.mul(1.02), corn).mul(b.mul(-0.35).add(1.05));
-    const light = lightOn(p);
+    const light = varying(lightOn(spot.xy)); // once per corner, not per pixel
     return vec4(mix(petal, heart, button).mul(C.shade.mul(0.62).add(C.sun.mul(light).mul(1.16))).mul(U.fade), 1);
   })();
 
@@ -264,6 +278,7 @@ export function createGarden({ shape, life, blades, flowers }) {
     const glare = exp(length(p.sub(vec2(U.aspect.mul(-0.02), 1.06))).mul(-1.9)).mul(U.gold);
     over(vec3(1, 0.79, 0.5), glare.mul(0.4));
     // Rain: hair-thin and slanted, in three depths; only the nearest is a little soft.
+    If(U.rain.greaterThan(0.01), () => {
     for (const [cols, rows, speed, bright, thin, k] of [[210, 6.5, 2.6, 0.17, 0.13, 1], [120, 5.2, 3.3, 0.24, 0.1, 2], [44, 3.6, 4.4, 0.24, 0.05, 3]]) {
       const x = p.x.add(p.y.mul(0.21)).mul(cols);
       const lane = floor(x);
@@ -273,12 +288,14 @@ export function createGarden({ shape, life, blades, flowers }) {
       const line = smoothstep(thin * 1.9, thin * 0.5, abs(fract(x).sub(at))).mul(smoothstep(0.08, 0.5, fract(y))).mul(smoothstep(0.62, 0.54, fract(y))).mul(smoothstep(0.52, 0.56, drop));
       over(vec3(0.88, 0.93, 0.98), line.mul(U.rain).mul(bright));
     }
+    });
     // A branch close to the lens: long leaves, far out of focus. It keeps clear of the words.
 const clearOf = (b) => smoothstep(0.1, 0, length(max(abs(p.sub(b.xy)).sub(b.zw), 0)));
     const room = max(clearOf(U.free), clearOf(U.free2)).oneMinus();
     Loop({ start: int(0), end: int(IVY), type: 'int' }, ({ i }) => {
       const L = U.ivy.element(i);
-      const o = p.sub(L.xy.add(vec2(U.look.mul(-0.018), 0))).div(L.w);
+      const o = p.sub(L.xy.add(vec2(U.look.mul(-0.018), 0))).div(L.w).toVar();
+      If(dot(o, o).lessThan(1.35), () => {
       const cs = cos(L.z);
       const sn = sin(L.z);
       const q = vec2(o.x.mul(cs).add(o.y.mul(sn)), o.y.mul(cs).sub(o.x.mul(sn))); // x along the leaf, 0 at its stalk
@@ -287,6 +304,7 @@ const clearOf = (b) => smoothstep(0.1, 0, length(max(abs(p.sub(b.xy)).sub(b.zw),
       const leaf = smoothstep(0.1, -0.11, away);
       const lit = smoothstep(-0.16, 0.16, q.y.mul(cs).add(q.x.mul(sn).mul(0.25)));
       over(mix(vec3(0.02, 0.042, 0.014), vec3(0.17, 0.23, 0.05), lit.mul(U.gold.mul(0.85))), leaf.mul(0.9).mul(room));
+      });
     });
     const grain = hash(floor(screenCoordinate.xy).add(floor(U.time.mul(24)).mul(17))).sub(0.5);
     over(grain.greaterThan(0).select(vec3(1), vec3(0)), abs(grain).mul(0.05));

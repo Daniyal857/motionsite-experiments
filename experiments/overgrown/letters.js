@@ -77,6 +77,7 @@ export function carve(word, view, place) {
   transform(outside, w, h);
   const far = new Float32Array(w * h); // + inside, − outside, in screen heights
   for (let i = 0; i < far.length; i++) far[i] = (Math.sqrt(inside[i]) - Math.sqrt(outside[i])) / unit;
+  // Alpha: how far outside the letters, over a longer reach, so the shader can skip empty wall.
   // Red: distance. Green: moss cushions, small domes packed side by side. Blue: each cushion's own tint.
   const data = new Uint8Array(w * h * 4);
   const spike = (x, y, k) => {
@@ -89,6 +90,7 @@ export function carve(word, view, place) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       data[i * 4] = Math.max(0, Math.min(255, (far[i] / 0.08) * 127 + 128));
+      data[i * 4 + 3] = Math.max(0, Math.min(255, (-far[i] / 0.3) * 255));
       if (far[i] < -0.03) continue;
       const [cx, cy] = [x / cell, y / cell];
       const [ix, iy] = [Math.floor(cx), Math.floor(cy)];

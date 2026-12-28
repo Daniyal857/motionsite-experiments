@@ -183,3 +183,26 @@ test('the words on the wall stay readable, in sun and in rain, at every size', a
     }
   }
 });
+
+test('turning the phone while typing lays the garden out again', async ({ page, lab }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await lab.open(URL, HELD);
+  await page.getByRole('textbox', { name: 'Your word' }).focus();
+  await page.setViewportSize({ width: 664, height: 390 });
+  await expect.poll(async () => (await garden(page)).extent.right).toBeGreaterThan(0.45);
+});
+
+test('the top bar stays readable over the bright wall', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  for (const sel of ['.lab-back', '.lab-credit']) {
+    const ratio = await page.locator(sel).evaluate((el) => {
+      const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      const L = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const nums = (c) => c.match(/[\d.]+/g).map(Number);
+      const [r, g, b, a] = nums(getComputedStyle(document.querySelector('.lab-bar')).backgroundColor);
+      const over = [r, g, b].map((v) => v * a + 255 * (1 - a)); // worst case: pure white behind the bar
+      return (L(nums(getComputedStyle(el).color)) + 0.05) / (L(over) + 0.05);
+    });
+    expect(ratio, sel).toBeGreaterThan(4.5);
+  }
+});
