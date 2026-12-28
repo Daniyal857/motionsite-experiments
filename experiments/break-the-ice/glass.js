@@ -134,7 +134,7 @@ export function createGlass() {
         } else if (v < limit) w = Math.min(limit, v + speed * (0.2 + 0.8 * Math.min(1, near * 1.5)) * Math.max(0, 1 - fog[i] * 2.4) * dt);
         else w = Math.max(limit, v - 0.75 * dt);
         next[i] = w;
-        fog[i] = Math.max(0, fog[i] - (0.032 + (w > 0.12 ? 0.25 : 0)) * dt); // fog lifts in about half a minute
+        fog[i] = Math.max(0, fog[i] - (0.042 + (w > 0.12 ? 0.25 : 0)) * dt); // fog lifts in under half a minute
         heat[i] = h * cool;
         wet[i] = Math.max(wet[i] * dry, clear * 0.55 * Math.max(0, 1 - Math.abs(words[i] - 0.2) * 4)); // always a little melt around the words
       }
