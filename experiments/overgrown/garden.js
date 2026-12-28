@@ -137,16 +137,24 @@ export function createGarden({ shape, life, relief, lightMap, blades, flowers, d
     const plaster = mix(C.warm, C.cool, across).mul(grit.mul(0.045).add(1)).toVar();
     // Each drop leaves a dark spot that spreads; in the end they touch. They dry from the edge in.
     If(U.soak.greaterThan(0.005), () => {
-      const wetAt = float(0).toVar();
-      for (const [scale, k] of [[31, 1], [47, 2], [71, 3]]) {
-        const g = vec2(p.x.add(k * 0.37), p.y).mul(scale);
+      // Rain is never even: some places soak early, others stay dry for long.
+      const patch = noise(p.mul(3.1).add(5)).mul(0.5).add(noise(p.mul(8.3).add(17)).mul(0.32)).add(noise(p.mul(21)).mul(0.18)).toVar();
+      const early = smoothstep(0.3, 0.7, patch).toVar();
+      const w = p.add(vec2(noise(p.mul(95)), noise(p.mul(95).add(31))).sub(0.5).mul(0.0048)).toVar(); // ragged edges
+      const field_ = float(0).toVar();
+      for (const [scale, k, share] of [[29, 1, 0.55], [53, 2, 0.8], [88, 3, 0.9]]) {
+        const g = vec2(w.x.mul(0.8).sub(w.y.mul(0.6)).add(k * 0.37), w.x.mul(0.6).add(w.y.mul(0.8))).mul(scale);
         const cell = floor(g);
-        const from = hash(cell.add(k * 19)).mul(0.8); // when its drop falls
-        const o = fract(g).sub(vec2(hash(cell.add(k * 7)), hash(cell.add(k * 11))).mul(0.44).add(0.28));
-        const R = smoothstep(from, from.add(0.3), U.soak).mul(0.27);
-        wetAt.assign(max(wetAt, smoothstep(R, R.mul(0.72), length(o)).mul(smoothstep(0, 0.05, R))));
+        const from = hash(cell.add(k * 19)).mul(0.5).add(early.oneMinus().mul(0.55)); // when its drop falls
+        const o = fract(g).sub(vec2(hash(cell.add(k * 7)), hash(cell.add(k * 11))).mul(0.5).add(0.25));
+        const large = hash(cell.add(k * 23));
+        const R = smoothstep(from, from.add(0.3), U.soak).mul(large.mul(large).mul(0.3).add(0.12)).mul(hash(cell.add(k * 29)).lessThan(share).select(float(1), float(0)));
+        const near = clamp(length(o).div(R.mul(1.7).add(0.0001)).oneMinus(), 0, 1);
+        field_.addAssign(near.mul(1.35));
       }
-      wetAt.assign(max(wetAt, smoothstep(0.62, 1, U.soak).mul(0.75)));
+      // Neighbours flow together where their edges meet; the ground between them darkens last.
+      field_.addAssign(smoothstep(early.oneMinus().mul(0.75).add(0.15), early.oneMinus().mul(0.75).add(0.75), U.soak).mul(0.62));
+      const wetAt = smoothstep(0.42, 0.72, field_).mul(sunlit.g.mul(0.3).add(0.7));
       plaster.mulAssign(mix(vec3(1), vec3(0.8, 0.785, 0.76), wetAt));
     });
     // Moss: every cushion has its own green, light on top and dark between.

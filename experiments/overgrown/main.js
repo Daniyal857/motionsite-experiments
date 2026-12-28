@@ -257,7 +257,7 @@ else {
     if (rain && !rain.over && !hands.has(rain.id) && rain.hand) stopRain(); // the hand left the window
     if (rain && !rain.hand && !rain.over && simT - rain.t > 1.5) stopRain();
     wet += ((rain && !rain.over ? 1 : 0) - wet) * (1 - Math.exp(-(rain && !rain.over ? 3.4 : 1.6) * DT));
-    soak += rain && !rain.over ? DT * wet * 0.34 : -DT * 0.13;
+    soak += rain && !rain.over ? DT * wet * 0.42 : -DT * 0.13;
     soak = Math.min(1, Math.max(0, soak));
     const wantGold = rain && !rain.over ? 0.5 : wave && simT - wave.t < 2.6 ? 1.16 : 1;
     gold += (wantGold - gold) * (1 - Math.exp(-(wantGold < 1 ? 3.2 : 2.2) * DT));
