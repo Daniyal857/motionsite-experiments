@@ -11,8 +11,6 @@ export const voices = {
     k.noise({ at: 0.42, f: 560, to: 1050, q: 0.7, dur: 1.25, gain: 0.34, attack: 0.3 });
     k.noise({ at: 0.46, f: 2300, to: 1500, q: 0.6, dur: 1.0, gain: 0.1, attack: 0.28 });
   },
-  // A fingertip through fog: more skin than glass.
-  squeak: (k) => k.noise({ f: some(900, 1300), to: some(1300, 1700), q: 0.6, dur: 0.16, gain: 0.05, attack: 0.06 }),
   knock: (k) => {
     for (const at of [0, 0.004]) k.tone({ at, f: at ? 262 : 178, to: at ? 236 : 160, dur: 0.16, gain: at ? 0.16 : 0.42, attack: 0.002 });
     k.tone({ f: 2100, to: 2020, dur: 0.05, gain: 0.12, attack: 0.001 });
@@ -34,4 +32,4 @@ export const voices = {
     k.tone({ at: at + 0.02, f: f * 2.4, dur: 0.05, gain: 0.07, attack: 0.002 });
   },
 };
-export const guards = { breath: 0.6, drip: 0.18, squeak: 0.13, knock: 0.1, powder: 0.2, car: 2 };
+export const guards = { breath: 0.6, drip: 0.18, knock: 0.1, powder: 0.2, car: 2 };

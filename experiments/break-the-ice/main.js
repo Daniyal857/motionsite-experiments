@@ -128,6 +128,7 @@ else {
   let doodle = null; // the one smile we draw to show that fog can be written on
   let smiled = false;
   let thaw = 0;
+  let brush = 0;
   let ghost = null;
   const intro = gsap.timeline({ paused: true });
   intro.fromTo(words.children, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power3.out', stagger: 0.14 }, 0.95);
@@ -135,7 +136,7 @@ else {
     simT = 0;
     rnd = makeRandom(5);
     breath = null;
-    thaw = 0;
+    thaw = brush = 0;
     car = walker = ring = doodle = null;
     flakes = [];
     nextCar = 7;
@@ -190,6 +191,7 @@ else {
     // Frost races in at first, then takes its time.
     const speed = simT < 1.1 && !reduced ? 1.75 : 0.085;
     let on = null;
+    let stroke = 0; // how fast a finger writes in the fog, 0 … 1
     for (const h of hands.values()) {
       if (h.x === h.from.x && h.y === h.from.y) h.held += DT;
       else h.held = Math.max(0, h.held - DT * 3);
@@ -199,7 +201,7 @@ else {
           h.writing = glass.fogAt(h.x, h.y) > 0.14 ? 0.25 : h.writing - DT;
           glass.rub(h.from, h, 0.0135);
           if (!reduced && rnd() < Math.hypot(h.x - h.from.x, h.y - h.from.y) * 26) glass.bead(h.x + (rnd() - 0.5) * 0.012, h.y - 0.011 - rnd() * 0.004, 0.0016 + rnd() ** 2 * 0.0048, rnd);
-          if (h.x !== h.from.x || h.y !== h.from.y) sound.play('squeak', { t: simT, x: (h.x / aspect) * 2 - 1 });
+          stroke = Math.max(stroke, Math.min(1, Math.hypot(h.x - h.from.x, h.y - h.from.y) / DT / 0.9));
         } else glass.warm(h.from, h, 0.08 + Math.min(0.08, h.held * 0.06) + (h.down ? 0.02 : 0), h.down ? 1.6 : 1.4);
         on = h;
       }
@@ -283,6 +285,13 @@ else {
     // Melting is a warm hush, like a slow breath: louder and a little brighter the more gives way.
     thaw += (Math.min(1, melted / 9) - thaw) * (1 - Math.exp(-(melted > 0.3 ? 5 : 2.2) * DT));
     if (thaw > 0.03 && simT > 2) sound.loop('melt', { gain: 0.085 * thaw, f: 320 + 220 * thaw, q: 0.45 });
+    // Writing in fog: one long brush of air with a low warm note far beneath it, rising and sinking with the
+    // finger. No beginnings and ends, so it never scratches.
+    brush += (stroke - brush) * (1 - Math.exp(-(stroke > brush ? 3.2 : 1.5) * DT));
+    if (brush > 0.02 && simT > 2) {
+      sound.loop('brush', { gain: 0.075 * brush, f: 240 + 170 * brush, q: 0.35 });
+      sound.loop('under', { gain: 0.035 * brush, f: 146.8, tone: true });
+    }
     if (glass.drops.some((d) => d.v > 0.2) && rnd() < DT * 0.55) sound.play('drip', { t: simT, x: pan, gain: 0.55 });
   }
 
