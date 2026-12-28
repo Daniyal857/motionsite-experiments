@@ -30,6 +30,11 @@ else {
   const { renderer, backend } = created;
   const sound = createSound({ voices, guards, accent: '#FFC68A', maxVoices: 9 });
   const glass = createGlass();
+  // Fine enough for this soft picture; more pixels would only cost frames.
+  if (!flags.freeze && renderer.getPixelRatio() > 1.5) {
+    renderer.setPixelRatio(1.5);
+    renderer.setSize(innerWidth, innerHeight);
+  }
   const quad = (material) => {
     const s = new Scene();
     s.add(new Mesh(new PlaneGeometry(2, 2), material));
@@ -42,9 +47,18 @@ else {
   const glassMap = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat, UnsignedByteType);
   glassMap.minFilter = glassMap.magFilter = LinearFilter;
 
-  const { U, outsideNode, windowNode } = createLight({ outside: outside.texture, ferns: fernMap, glass: glassMap });
+  const { U, outsideNode, windowNode, lamps: lights, shine, walker: figure, drops, flakes: chips } = createLight({ outside: outside.texture, ferns: fernMap, glass: glassMap });
   const street = quad(new MeshBasicNodeMaterial({ colorNode: outsideNode }));
   const window_ = quad(new MeshBasicNodeMaterial({ colorNode: windowNode }));
+  street.add(lights, shine, figure);
+  window_.add(drops, chips);
+  const fill = (mesh, list, put) => {
+    const { place, extra } = mesh.geometry.attributes;
+    list.forEach((d, i) => put(d, i, place, extra));
+    mesh.geometry.instanceCount = list.length;
+    mesh.visible = list.length > 0;
+    place.needsUpdate = extra.needsUpdate = true;
+  };
 
   // --- Layout ---
   let aspect = 1;
@@ -88,7 +102,7 @@ else {
     lamps.forEach((l, i) => {
       const off = Math.hypot(Math.max(0, Math.abs(l.x - Q.x) - Q.z), Math.max(0, Math.abs(l.y - Q.y) - Q.w));
       const soft = Math.max(0, 1 - off / 0.14);
-      U.tones.array[i].set(...l.tone, soft);
+      l.soft = soft;
       l.r *= 1 + soft * 0.5;
       l.b *= 1 - soft * 0.78; // dim at the source, so the brightness cap never flattens them
     });
@@ -113,7 +127,7 @@ else {
   let idle = 0;
   let doodle = null; // the one smile we draw to show that fog can be written on
   let smiled = false;
-  let quietFor = 0;
+  let thaw = 0;
   let ghost = null;
   const intro = gsap.timeline({ paused: true });
   intro.fromTo(words.children, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power3.out', stagger: 0.14 }, 0.95);
@@ -121,7 +135,7 @@ else {
     simT = 0;
     rnd = makeRandom(5);
     breath = null;
-    quietFor = 0;
+    thaw = 0;
     car = walker = ring = doodle = null;
     flakes = [];
     nextCar = 7;
@@ -167,7 +181,7 @@ else {
       const r = Math.sqrt(rnd()) * 0.11;
       flakes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, v: rnd() * 0.12 - 0.05, drift: Math.cos(a) * 0.05, turn: rnd() * 6.283, spin: (rnd() - 0.5) * 9, size: 0.008 + rnd() ** 2 * 0.017 });
     }
-    if (n > 3) sound.play('tinkle', { t: simT, n });
+    if (n > 3) sound.play('powder', { t: simT });
   };
 
   function step() {
@@ -184,7 +198,7 @@ else {
           // In fog a fingertip writes; the warmth of the whole hand would spoil the line.
           h.writing = glass.fogAt(h.x, h.y) > 0.14 ? 0.25 : h.writing - DT;
           glass.rub(h.from, h, 0.0135);
-          if (glass.drops.length < 20 && rnd() < Math.hypot(h.x - h.from.x, h.y - h.from.y) * 9) glass.drops.push({ x: h.x, y: h.y - 0.012, r: 0.0042 + rnd() * 0.003, v: 0, hold: 0.4 + rnd() * 2.5, sway: rnd() * 6 });
+          if (!reduced && rnd() < Math.hypot(h.x - h.from.x, h.y - h.from.y) * 26) glass.bead(h.x + (rnd() - 0.5) * 0.012, h.y - 0.011 - rnd() * 0.004, 0.0016 + rnd() ** 2 * 0.0048, rnd);
           if (h.x !== h.from.x || h.y !== h.from.y) sound.play('squeak', { t: simT, x: (h.x / aspect) * 2 - 1 });
         } else glass.warm(h.from, h, 0.08 + Math.min(0.08, h.held * 0.06) + (h.down ? 0.02 : 0), h.down ? 1.6 : 1.4);
         on = h;
@@ -266,11 +280,10 @@ else {
 
     const { melted, x } = glass.step(DT, speed, clear, rnd, reduced);
     const pan = (x / aspect) * 2 - 1;
-    if (melted > 1.2 && simT > 2) sound.play('crack', { t: simT, x: pan, hard: Math.min(1, melted / 14) });
-    if (melted > 0.4) quietFor = 0;
-    else quietFor += DT;
-    if (simT > 3 && quietFor > 0.8 && quietFor < 11 && rnd() < DT * 1.1) sound.play('freeze', { t: simT, x: rnd() * 2 - 1, gain: 0.6 });
-    if (glass.drops.some((d) => d.v > 0.2) && rnd() < DT * 0.8) sound.play('drip', { t: simT, x: pan, gain: 0.55 });
+    // Melting is a warm hush, like a slow breath: louder and a little brighter the more gives way.
+    thaw += (Math.min(1, melted / 9) - thaw) * (1 - Math.exp(-(melted > 0.3 ? 5 : 2.2) * DT));
+    if (thaw > 0.03 && simT > 2) sound.loop('melt', { gain: 0.17 * thaw, f: 480 + 420 * thaw, q: 0.45 });
+    if (glass.drops.some((d) => d.v > 0.2) && rnd() < DT * 0.55) sound.play('drip', { t: simT, x: pan, gain: 0.55 });
   }
 
   const pace = createPace(renderer, (ratio) => {
@@ -293,21 +306,21 @@ else {
     const carOn = car ? ease(Math.min(1, carAge * 5)) * ease(Math.min(1, (1 - carAge) * 5)) : 0; // rises and falls over a second: never a flash
     U.car.value.set(car ? aspect / 2 + car.dir * (carAge - 0.5) * (aspect + 0.5) : 0, 0.215, car?.dir ?? 1, carOn);
     const walkAge = walker ? (simT - walker.t) / 15 : 0;
+    figure.visible = !!walker;
     U.walk.value.set(walker ? aspect / 2 + walker.dir * (walkAge - 0.5) * (aspect + 0.3) : -1, simT * 5.4, walker ? 1 : 0);
     U.sky.value = reduced ? 0 : ease(Math.min(1, Math.max(0, (idle - 40) / 12)));
     const breathAge = breath ? simT - breath.t : 9;
     U.dim.value = breathAge < 0.9 && !reduced ? 1 - 0.14 * Math.sin((Math.PI * breathAge) / 0.9) : 1;
     const ringAge = ring ? simT - ring.t : 9;
     U.ring.value.set(ring?.x ?? 0, ring?.y ?? 0, ringAge, ring && !reduced ? Math.max(0, 1 - ringAge * 1.6) : 0);
-    flakes.forEach((f, i) => U.flakes.array[i].set(f.x, f.y, f.turn, f.size));
-    U.falling.value = flakes.length;
     U.fade.value = reduced || handed ? 1 : Math.min(1, simT / 0.35);
-    lamps.forEach((l, i) => {
+    fill(lights, lamps, (l, i, place, extra) => {
       const drift = reduced ? 0 : Math.sin(now * 0.05 + l.beat) * 0.012 * (1 + l.near * 2) - look * 0.035 * (0.3 + l.near);
-      U.lamps.array[i].set(l.x + drift, l.y, l.r, l.b * (0.88 + 0.12 * Math.sin(now * (0.5 + (i % 5) * 0.17) + l.beat)));
+      place.setXYZW(i, l.x + drift, l.y, l.r, l.b * (0.88 + 0.12 * Math.sin(now * (0.5 + (i % 5) * 0.17) + l.beat)));
+      extra.setXYZW(i, ...l.tone, l.soft);
     });
-    glass.drops.forEach((d, i) => i < DROPS && U.drops.array[i].set(d.x, d.y, d.r, d.v));
-    U.count.value = Math.min(DROPS, glass.drops.length);
+    fill(drops, glass.drops.slice(0, DROPS), (d, i, place, extra) => (place.setXYZW(i, d.x, d.y, d.r, d.v), extra.setXYZW(i, d.seed, (d.gulp ?? 0) * Math.sin(simT * 34), 0, 0)));
+    fill(chips, flakes, (f, i, place, extra) => (place.setXYZW(i, f.x, f.y, f.turn, f.size), extra.setXYZW(i, i, 0, 0, 0)));
     U.hand.value.set(spot.x, spot.y, spot.warm);
     glass.write();
     glassMap.needsUpdate = true;
@@ -424,7 +437,7 @@ else {
   lab.fog = (x, y) => (x === undefined ? glass.fogged() : glass.fogAt(x, y));
   lab.wait = (s) => (idle = s);
   lab.ice = (x, y) => (x === undefined ? glass.amount() : glass.at(x, y));
-  lab.window = () => ({ drops: glass.drops.length, flakes: flakes.length, car: !!car, touched, marker, words: { ...U.quiet.value } });
+  lab.window = () => ({ drops: glass.drops.length, running: glass.drops.filter((d) => d.v > 0.03).length, largest: Math.max(0, ...glass.drops.map((d) => d.r)), flakes: flakes.length, car: !!car, touched, marker, words: { ...U.quiet.value } });
   await startLoop(renderer, frame);
   setReady(backend);
 }
