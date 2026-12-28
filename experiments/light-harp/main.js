@@ -5,6 +5,7 @@ import { boot } from '../../src/lab/renderer.js';
 import { startLoop } from '../../src/lab/clock.js';
 import { mountChrome, showNoGL } from '../../src/lab/chrome.js';
 import { createSound } from '../../src/lab/sound.js';
+import { createCursor } from '../../src/lab/cursor.js';
 import { voices, guards, noteHz } from './sound.js';
 import { createLight } from './light.js';
 import { ANGLES, makeStrings, layoutStrings, locate, countFor, pluck, stepStrings } from './strings.js';
@@ -274,6 +275,21 @@ else {
     if (harp.matches(':focus-visible') && chosen < 0) chosen = mid();
   });
   harp.addEventListener('blur', () => (chosen = -1));
+
+  // A plectrum of light: it stretches with speed, and gathers when you hold still.
+  createCursor({
+    area: harp,
+    className: 'pick',
+    html: '<i class="halo"></i><i class="core"></i>',
+    update(el, s) {
+      const quick = Math.min(1, s.speed / 1800);
+      const calm = Math.min(1, Math.max(0, s.still - 0.2) / 0.6);
+      const turn = Math.atan2(s.vy, s.vx).toFixed(3);
+      el.children[0].style.transform = `translate(-50%, -50%) rotate(${turn}rad) scale(${(1 + quick * 1.2 + s.squash * 0.3).toFixed(3)}, ${(1 - quick * 0.35 + s.squash * 0.3).toFixed(3)})`;
+      el.children[0].style.opacity = (0.5 + calm * 0.4).toFixed(3);
+      el.children[1].style.transform = `translate(-50%, -50%) rotate(${turn}rad) scale(${(1 + quick * 1.5 - s.squash * 0.3).toFixed(3)}, ${(1 - quick * 0.3 - s.squash * 0.3).toFixed(3)})`;
+    },
+  });
 
   // --- Choices in the Theory panel ---
   const paint = (now) => {

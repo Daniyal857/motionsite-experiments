@@ -10,13 +10,14 @@
     <main class="lab-stage" id="stage"></main>
     <h2 class="sr" id="grown">Grow</h2>
     <div class="plot" id="plot" role="group" tabindex="0" aria-label="Letters you can plant. Arrow keys move and plant, Space plants."></div>
-    <section class="foot" aria-label="Your word">
-      <p>Type a word. Touch it, and it blooms.</p>
+    <p class="lead" id="lead">Leave something to grow.</p>
+    <section class="foot" id="foot" aria-label="Your word">
       <form class="tools" id="tools" autocomplete="off">
-        <label for="word" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.500 16.500l.8-3.600L13.400 3.800a1.600 1.600 0 0 1 2.300 0l.5.500a1.600 1.600 0 0 1 0 2.300L7.100 15.700zM11.800 5.400l2.800 2.800"/></svg></label>
-        <input id="word" name="word" type="text" maxlength="12" aria-label="Your word" placeholder="Your word" spellcheck="false" autocapitalize="off" enterkeyhint="done" />
-        <button type="submit">Bloom</button>
+        <label for="word"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3.500 16.500l.8-3.600L13.400 3.800a1.600 1.600 0 0 1 2.300 0l.5.500a1.600 1.600 0 0 1 0 2.300L7.100 15.700zM11.800 5.400l2.800 2.800"/></svg><span class="sr">Your word</span></label>
+        <input id="word" name="word" type="text" maxlength="12" placeholder="Your word" spellcheck="false" autocapitalize="off" enterkeyhint="done" />
+        <button type="submit"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><g id="p"><ellipse cx="12" cy="6.200" rx="2.700" ry="4.300"/><ellipse cx="12" cy="17.800" rx="2.700" ry="4.300"/><ellipse cx="6.200" cy="12" rx="4.300" ry="2.700"/><ellipse cx="17.800" cy="12" rx="4.300" ry="2.700"/></g><circle cx="12" cy="12" r="2.600" fill="#FFC23D"/></svg>Bloom</button>
       </form>
+      <p>Touch the letters. Hold still, and it rains.</p>
     </section>
     <template id="theory">
       <h2>1. Any word becomes a wall</h2>
@@ -28,25 +29,33 @@
       <h2>2. Light and shadow by walking</h2>
       <p>
         For each pixel, the shader walks down the line of sight until it meets the letters, then walks from there toward
-        the sun. If something is in the way, the pixel is in shade. The moving patches of light are sunlight through
-        the leaves of a tree you never see.
+        a low evening sun. If something is in the way, the pixel is in shade: that is where the long shadows come from.
+        The moving patches of light are sunlight through the leaves of a tree you never see.
       </p>
       <h2>3. A map of life</h2>
       <p>
         A coarse grid remembers how alive each patch is. Your hand raises it, and living patches slowly spread to their
-        neighbours. Each of the 26,000 blades and 300 flowers has its own moment to sprout, reads the map, and works out
-        its own size. That happens on the graphics card, so nobody has to move the plants one by one.
+        neighbours. Moss swells into small cushions there, and each of the 32,000 fibres and 300 flowers has its own
+        moment to sprout, reads the map, and works out its own size. That happens on the graphics card, so nobody has to
+        move the plants one by one.
       </p>
       <h2>4. A flower is a note</h2>
       <p>
         When a flower opens it plays a note: low on the left of the word, high on the right, from a five-note scale. So
         every word has its own small melody, depending on where you touch it.
       </p>
-      <h2>Controls</h2>
+      <h2>5. Shot like a film</h2>
       <p>
-        Type up to 12 characters. Move your hand over the letters to plant them, or press <strong>Bloom</strong> for all
-        of it. The address of the page keeps your word, so you can send it to someone. With the keyboard: Tab to the
-        letters, arrow keys move and plant. <code>P</code> pauses, <code>T</code> opens this panel.
+        One warm sun, cool shade, leaves far out of focus near the lens, and an opening that pulls into focus as the
+        light swings round. Rain follows the same rules as everything else: it dims the sun, darkens the moss and folds
+        the petals; then a wave runs out from your hand, and everything it touches opens.
+      </p>
+      <h2>Things to try</h2>
+      <p>
+        Type up to 12 characters. Move your hand over the letters to plant them. Hold still over the word and it rains;
+        let go, and everything blooms. <strong>Bloom</strong> does the same with one press. The address of the page
+        keeps your word, so you can send it to someone. With the keyboard: Tab to the letters, arrow keys move and
+        plant. <code>P</code> pauses, <code>T</code> opens this panel.
       </p>
     </template>
     <script type="module" src="./main.js"></script>

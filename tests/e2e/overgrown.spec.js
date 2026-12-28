@@ -11,9 +11,9 @@ test('it grows green by itself; flowers open only where a hand has been', async 
   expect(before.life).toBeGreaterThan(0.4);
   expect(before.open).toBe(0);
   expect(before.flowers).toBeGreaterThan(80);
-  await page.mouse.move(250, 290);
+  await page.mouse.move(280, 330);
   for (let i = 1; i <= 14; i++) {
-    await page.mouse.move(250 + i * 14, 290 + (i % 2) * 40);
+    await page.mouse.move(280 + i * 14, 330 + (i % 2) * 40);
     await page.evaluate(() => __lab.frame(3));
   }
   await page.evaluate(() => __lab.frame(20));
@@ -30,14 +30,14 @@ test('typing plants a new word, puts it in the address and in the heading', asyn
   expect(new globalThis.URL(page.url()).searchParams.get('word')).toBe('Afiniti');
   expect((await garden(page)).open).toBe(0);
   await page.getByRole('button', { name: 'Bloom' }).click();
-  await page.evaluate(() => __lab.frame(200));
+  await page.evaluate(() => __lab.frame(330)); // a short shower, then the wave
   const g = await garden(page);
   expect(g.open).toBeGreaterThan(g.flowers * 0.95);
-  // Pressing it again folds the flowers and opens them once more.
+  // Pressing it again: rain folds the flowers, then they open once more.
   await page.getByRole('button', { name: 'Bloom' }).click();
-  await page.evaluate(() => __lab.frame(6));
-  expect((await garden(page)).open).toBeLessThan(g.flowers * 0.5);
-  await page.evaluate(() => __lab.frame(200));
+  await page.evaluate(() => __lab.frame(60));
+  expect((await garden(page)).open).toBeLessThan(g.flowers * 0.2);
+  await page.evaluate(() => __lab.frame(300));
   expect((await garden(page)).open).toBeGreaterThan(g.flowers * 0.95);
 });
 
@@ -82,9 +82,9 @@ test('touch: a sideways swipe plants; up and down is left to the page', async ({
   await expect(page.locator('#plot')).toHaveCSS('touch-action', 'pan-y');
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  await touch('touchStart', 40, 215);
+  await touch('touchStart', 40, 265);
   for (let x = 60; x <= 350; x += 15) {
-    await touch('touchMove', x, 215);
+    await touch('touchMove', x, 265);
     await page.evaluate(() => __lab.frame(3));
   }
   await touch('touchEnd');
@@ -110,8 +110,76 @@ test('Enter right after typing plants the new word and blooms it', async ({ page
   await page.keyboard.type('Rose');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400); // longer than the typing pause
-  await page.evaluate(() => __lab.frame(200));
+  await page.evaluate(() => __lab.frame(330));
   const g = await garden(page);
   expect(g.word).toBe('Rose');
   expect(g.open).toBeGreaterThan(g.flowers * 0.9);
+});
+
+test('holding still over the word brings rain; moving on brings the sun and opens the flowers', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  await page.mouse.move(500, 330);
+  await page.mouse.move(520, 340);
+  await page.evaluate(() => __lab.frame(130));
+  let g = await garden(page);
+  expect(g.raining).toBe(true);
+  expect(g.open).toBeLessThan(g.flowers * 0.2);
+  await page.mouse.move(700, 120);
+  await page.evaluate(() => __lab.frame(2));
+  expect((await garden(page)).raining).toBe(false);
+  await page.evaluate(() => __lab.frame(240));
+  g = await garden(page);
+  expect(g.open).toBeGreaterThan(g.flowers * 0.95);
+  expect(g.rain).toBeLessThan(0.05);
+});
+
+test('a mouse left resting on the word gets one shower, not endless rain', async ({ page, lab }) => {
+  await lab.open(URL, HELD);
+  await page.mouse.move(500, 330);
+  await page.mouse.move(520, 340);
+  let showers = 0;
+  let before = false;
+  for (let i = 0; i < 40; i++) {
+    await page.evaluate(() => __lab.frame(30)); // 20 s in all
+    const { raining } = await garden(page);
+    if (raining && !before) showers++;
+    before = raining;
+  }
+  expect(showers).toBe(1);
+  expect(before).toBe(false);
+});
+
+test('the words on the wall stay readable, in sun and in rain, at every size', async ({ page, lab }) => {
+  const contrast = async (sel) => {
+    const el = page.locator(sel);
+    const clip = await el.boundingBox();
+    const ink = await el.evaluate((e) => getComputedStyle(e).color.match(/[\d.]+/g).map(Number));
+    await page.addStyleTag({ content: `${sel} { color: transparent !important; caret-color: transparent !important }` });
+    const png = (await page.screenshot({ clip })).toString('base64');
+    return page.evaluate(
+      async ([data, ink]) => {
+        const im = new Image();
+        im.src = `data:image/png;base64,${data}`;
+        await im.decode();
+        const g = new OffscreenCanvas(im.width, im.height).getContext('2d');
+        g.drawImage(im, 0, 0);
+        const px = g.getImageData(0, 0, im.width, im.height).data;
+        const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        const L = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+        const all = [];
+        for (let i = 0; i < px.length; i += 12) all.push(L(px[i], px[i + 1], px[i + 2]));
+        all.sort((a, b) => a - b);
+        return (all[Math.floor(all.length * 0.02)] + 0.05) / (L(...ink) + 0.05);
+      },
+      [png, ink],
+    );
+  };
+  for (const [width, height] of [[1440, 900], [390, 664]]) {
+    for (const wet of [false, true]) {
+      await page.setViewportSize({ width, height });
+      await lab.open(URL, HELD);
+      if (wet) await page.evaluate(() => (__lab.rain(), __lab.frame(70)));
+      for (const sel of ['#lead', '.foot p']) expect(await contrast(sel), `${sel} ${width} ${wet ? 'rain' : 'sun'}`).toBeGreaterThan(4.5);
+    }
+  }
 });

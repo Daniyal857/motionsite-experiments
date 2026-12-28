@@ -1,20 +1,26 @@
-.lab-stage { background: #E3E6DA; }
+.lab-stage { background: #E6E6DA; overflow: hidden; }
 .plot { position: fixed; inset: 0; z-index: 4; touch-action: pan-y; cursor: crosshair; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 .plot:focus { outline: none; }
 .plot:focus-visible { outline: 2px solid #1D3312; outline-offset: -6px; border-radius: 12px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.foot { position: fixed; left: 0; right: 0; bottom: 9vh; z-index: 5; display: grid; justify-items: center; gap: 18px; padding: 0 20px; text-align: center; pointer-events: none; }
-.foot p { margin: 0; max-width: 40ch; padding: 8px 18px; font-size: clamp(1.0625rem, 1.6vw, 1.375rem); line-height: 1.35; font-weight: 500; color: #1D2A14; background: rgb(250 250 243 / 0.88); border-radius: 14px; }
-.tools { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 6px; background: #FFFCF5; border-radius: 999px; box-shadow: 0 14px 40px rgb(44 56 32 / 0.24); }
-.tools label { display: grid; place-items: center; width: 40px; height: 48px; margin: 0 -10px 0 8px; color: #4E5A47; cursor: text; }
-.tools input { width: 11ch; min-height: 40px; margin: 0 10px 0 4px; padding: 0 4px; caret-color: #2F4A24; font: 600 1.125rem/1 var(--font); color: #1D2A14; background: none; border: 0; border-bottom: 2px solid #A89F8E; border-radius: 0; outline: none; }
-.tools input::placeholder { color: #6A7060; }
-.tools button { min-height: 48px; padding: 0 24px; font: 600 1rem/1 var(--font); color: #fff; background: #2C5A17; border: 0; border-radius: 999px; cursor: pointer; }
-.tools button:hover { background: #38701E; }
-.tools input:focus { border-bottom-color: #2C5A17; }
-.tools:has(input:focus) { box-shadow: 0 0 0 2px #2F4A24, 0 14px 40px rgb(44 56 32 / 0.24); }
-.tools button:focus-visible { outline: 2px solid #1D3312; outline-offset: 2px; }
-.lab-bar { background: rgb(28 34 24 / 0.86); }
-@media (max-height: 480px) { .foot { bottom: 12px; gap: 8px; } .foot p { display: none; } }
-.no-garden .plot, .no-garden .foot { display: none; }
+.lead { position: fixed; left: 0; right: 0; top: calc(56px + 6.5vh); z-index: 5; width: fit-content; margin: 0 auto; padding: 0 20px; font: italic 400 clamp(1.625rem, 3.1vw, 2.75rem)/1.15 Georgia, 'Times New Roman', serif; letter-spacing: -0.01em; text-align: center; color: #2B2A16; pointer-events: none; }
+.foot { position: fixed; left: 0; right: 0; bottom: 7.5vh; z-index: 5; display: grid; justify-items: center; gap: 14px; width: fit-content; margin: 0 auto; padding: 0 16px; text-align: center; pointer-events: none; }
+.foot p { margin: 0; font: italic 400 clamp(1rem, 1.35vw, 1.1875rem)/1.35 Georgia, 'Times New Roman', serif; color: #26240F; }
+.tools { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
+.tools label { display: grid; place-items: center; width: 24px; height: 48px; margin-right: -6px; color: #4A4526; cursor: text; }
+.tools input { width: 9.5ch; min-height: 44px; padding: 0 2px; font: 400 1.5rem/1 Georgia, 'Times New Roman', serif; color: #2B2A16; caret-color: #2F4A24; background: none; border: 0; border-bottom: 1.5px solid #6D6440; border-radius: 0; outline: none; }
+.tools input::placeholder { color: #5F593A; }
+.tools input:focus { border-bottom: 2.5px solid #2F4A24; }
+.tools button { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 20px 0 14px; font: 600 1rem/1 var(--font); color: #FFFBEA; background: #2F4A24; border: 0; border-radius: 999px; box-shadow: 0 10px 26px rgb(47 58 24 / 0.32); cursor: pointer; }
+.tools button:hover { background: #3C5E2E; }
+.tools button:active { transform: translateY(1px); }
+.tools button:focus-visible { outline: 2px solid #2B2A16; outline-offset: 3px; }
+.lab-bar { background: rgb(30 32 20 / 0.86); }
+@media (max-height: 480px) { .foot { bottom: 12px; gap: 8px; } .foot p, .lead { display: none; } }
+.no-garden .plot, .no-garden .foot, .no-garden .lead { display: none; }
 .no-garden .lab-nogl.has-poster { background-size: cover; }
+
+/* The cursor: a seed on the wind. */
+.seed svg { overflow: visible; filter: drop-shadow(0 1px 1.5px rgb(40 40 10 / 0.75)); }
+.seed .hairs { transform-origin: 0 0; }
+.seed .ring { width: 74px; height: 74px; border-radius: 50%; border: 2px solid rgb(220 229 132 / 0.95); box-shadow: 0 0 0 1px rgb(40 58 18 / 0.4), inset 0 0 16px rgb(160 200 70 / 0.5); opacity: 0; }

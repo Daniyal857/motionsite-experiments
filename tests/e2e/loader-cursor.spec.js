@@ -25,14 +25,14 @@ test('test pages (?freeze, ?t) never show the loader', async ({ page }) => {
   await expect(page.locator('.lab-loader')).toHaveCount(0);
 });
 
-const OWN = { 'break-the-ice': '#pane' };
+const OWN = { 'break-the-ice': '#pane', overgrown: '#plot', 'light-harp': '#harp' };
 for (const [slug, area] of Object.entries(OWN)) {
   test(`${slug}: own cursor over the scene, the usual one over buttons and the bar`, async ({ page, lab }) => {
     await lab.open(`/experiments/${slug}/`, 'webgl&motion=full');
     const on = page.locator('.lab-cursor.on');
     await expect(on).toHaveCount(0);
-    await page.mouse.move(200, 300);
-    await page.mouse.move(230, 320);
+    await page.mouse.move(200, 400);
+    await page.mouse.move(230, 420);
     await expect(on).toHaveCount(1);
     await expect(page.locator(area)).toHaveCSS('cursor', 'none');
     // The point is exact.
