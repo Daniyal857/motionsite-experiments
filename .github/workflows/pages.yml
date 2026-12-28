@@ -1,4 +1,4 @@
-# Public site: builds main with the GitHub Pages base path and deploys it.
+# The site moved to https://daniyal857.github.io/lab/. This keeps the old addresses working: every page forwards.
 # Vercel keeps serving private per-PR previews.
 name: Deploy to GitHub Pages
 on:
@@ -25,6 +25,7 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /motionsite-experiments/
+      - run: node scripts/forward.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

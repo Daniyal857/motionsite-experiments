@@ -1,5 +1,7 @@
 # Motionsite Experiments
 
+**The site has moved to https://daniyal857.github.io/lab/** ([repository](https://github.com/Daniyal857/lab)). This repository now only forwards the old addresses.
+
 The owner's side-project lab for motion and real-time graphics:
 - animation (GSAP, scroll and timeline choreography, procedural motion);
 - the theory behind it: shaders, rendering techniques, maths, write-ups;
